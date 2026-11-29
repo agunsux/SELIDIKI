@@ -1,0 +1,311 @@
+{
+  "info": {
+    "name": "SELIDIKI v1 ? Flutter MVP",
+    "description": "Direct hardened backend at v1.0-mvp-ready. Set baseUrl to the backend origin, without /api/v1. Set userJwt through a local Postman environment or Vault; never export real tokens. Scan and entity checks can alternatively use X-API-Key with bearer auth disabled; never ship a pilot key in Flutter. Fixtures are synthetic. The report writes to SQLite and is not a production smoke test.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "userJwt",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "allowStagingReport",
+      "value": "false",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health ? SQLite WAL",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200 JSON\", () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+              "pm.test(\"SQLite WAL ready\", () => pm.expect(pm.response.json().db).to.eql(\"wal_ok\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ScanScreen ? phishing and OTP",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{userJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/scam/analyze",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "scam",
+            "analyze"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Rekening Anda akan diblokir. Klik tautan ini: https://bank-demo.invalid/verifikasi lalu kirim kode OTP ke +6281100000001.\",\n  \"source\": \"chat\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200 JSON\", () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+              "pm.test(\"Explainable risk score\", () => pm.expect(pm.response.json().risk.score).to.be.within(0, 100));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "EntityCheckScreen ? phone",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{userJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/entity/check",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "entity",
+            "check"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"PHONE\",\n  \"value\": \"+6281100000001\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200 JSON\", () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+              "pm.test(\"Explainable risk score\", () => pm.expect(pm.response.json().risk.score).to.be.within(0, 100));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "EntityCheckScreen ? bank account",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{userJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/entity/check",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "entity",
+            "check"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"BANK_ACCOUNT\",\n  \"bankCode\": \"BCA\",\n  \"value\": \"0000000007\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200 JSON\", () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+              "pm.test(\"Explainable risk score\", () => pm.expect(pm.response.json().risk.score).to.be.within(0, 100));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ReportScreen ? submit phishing report (local/staging only)",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{userJwt}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/reports",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reports"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"PHONE\",\n  \"value\": \"+6281100000001\",\n  \"category\": \"phishing\",\n  \"province\": \"Jawa Barat\",\n  \"description\": \"Akun mengaku sebagai petugas bank dan meminta kode OTP melalui tautan verifikasi palsu.\",\n  \"evidenceMetadata\": {\n    \"kind\": \"screenshot\"\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Creates a PENDING report. Run only on local or staging. Repeating it with the same user and entity returns 409."
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const base = pm.variables.replaceIn(\"{{baseUrl}}\");",
+              "if (!/^https?:\\/\\/(?:localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2)(?::\\d+)?\\/?$/i.test(base) && (pm.variables.get(\"allowStagingReport\") !== \"true\" || /(?:^|\\/)selidiki-api-id\\.fly\\.dev(?::|[/?#]|$)/i.test(base))) {",
+              "  console.warn(\"Report skipped. Use a local backend or explicitly enable writes for a verified staging origin.\");",
+              "  pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201 JSON\", () => { pm.response.to.have.status(201); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+              "pm.test(\"Pending receipt\", () => pm.expect(pm.response.json().status).to.eql(\"PENDING\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
