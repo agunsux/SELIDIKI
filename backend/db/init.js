@@ -12,7 +12,7 @@ async function main() {
     console.log('Database initialized successfully');
   } catch (err) {
     console.error('Error during DB init:', err);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     await knex.destroy();
   }

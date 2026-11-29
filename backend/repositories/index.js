@@ -52,5 +52,10 @@ module.exports = {
 
   // Lifecycle / testing hooks (encapsulated inside repositories/)
   ensureSchema: () => sqliteDb.ensureReady(),
+  checkSqliteWal: async () => {
+    const db = await sqliteDb.ensureReady();
+    const [row] = await db.raw('PRAGMA journal_mode');
+    return row?.journal_mode === 'wal';
+  },
   setDatabase: (customKnex) => sqliteDb.setDb(customKnex),
 };

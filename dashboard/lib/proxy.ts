@@ -1,0 +1,89 @@
+import 'server-only';
+
+const noStore = { 'Cache-Control': 'private, no-store, max-age=0' };
+export const proxyError = (status: number, error: string) => Response.json({ error }, { status, headers: noStore });
+export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const idPattern = /^(?:\d{1,15}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i;
+const consumer = new Set(['entity/check', 'scam/analyze', 'reports', 'disputes']);
+const MAX_BODY = 64 * 1024;
+const upstreamErrors: Record<number, string> = { 400: 'DATA_TIDAK_VALID', 401: 'MASUK_DIPERLUKAN', 403: 'AKSES_DITOLAK', 404: 'TIDAK_DITEMUKAN', 409: 'DATA_DUPLIKAT', 422: 'DATA_TIDAK_VALID', 429: 'BATAS_PERMINTAAN' };
+
+async function readBody(req: Request) {
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type') || '')) throw new Error('415');
+  if (Number(req.headers.get('content-length')) > MAX_BODY) throw new Error('413');
+  if (!req.body) throw new Error('400');
+  const reader = req.body.getReader();
+  let size = 0;
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let body = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) { await reader.cancel(); throw new Error('413'); }
+      body += decoder.decode(value, { stream: true });
+    }
+    const data = JSON.parse(body + decoder.decode());
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('400');
+    return JSON.stringify(data);
+  } finally { reader.releaseLock(); }
+}
+
+async function upstream(path: string, method: string, admin: boolean, bearer?: string, body?: string) {
+  const key = process.env.SELIDIKI_INTERNAL_API_KEY?.trim();
+  const base = process.env.SELIDIKI_API_BASE_URL?.trim();
+  if (!base || (!admin && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
+  try {
+    const origin = new URL(base);
+    if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password || origin.search || origin.hash || origin.pathname !== '/') {
+      return proxyError(503, 'LAYANAN_BELUM_SIAP');
+    }
+    const headers = new Headers({ Accept: 'application/json' });
+    if (!admin && key) headers.set('X-API-Key', key);
+    if (bearer) headers.set('Authorization', bearer);
+    if (body) headers.set('Content-Type', 'application/json');
+    const res = await fetch(new URL(`/api/v1/${path}`, origin), {
+      method, body, headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return proxyError(res.status, upstreamErrors[res.status] || 'LAYANAN_GAGAL');
+    if (!res.headers.get('content-type')?.includes('application/json')) return proxyError(502, 'LAYANAN_GAGAL');
+    return Response.json(await res.json(), { status: res.status, headers: noStore });
+  } catch { return proxyError(502, 'LAYANAN_GAGAL'); }
+}
+
+export function readMerchant(slug: string, bearer?: string) {
+  if (slug.length > 100 || !slugPattern.test(slug)) return proxyError(404, 'TIDAK_DITEMUKAN');
+  return upstream(`merchants/${slug}`, 'GET', false, bearer);
+}
+
+export async function dispatch(req: Request, segments: string[]) {
+  const [first, topic, id] = segments;
+  const method = req.method;
+  const admin = first === 'admin';
+  const bearer = /^Bearer [A-Za-z0-9._~-]+$/i.test(req.headers.get('authorization') || '') ? req.headers.get('authorization')! : undefined;
+  if (method === 'GET' && segments.length === 2 && first === 'merchants') return readMerchant(topic, bearer);
+  const queue = admin && (topic === 'reports' || topic === 'disputes');
+  const readQueue = method === 'GET' && queue && segments.length === 2;
+  const patchQueue = method === 'PATCH' && queue && segments.length === 3 && idPattern.test(id);
+  const write = method === 'POST' && (consumer.has(segments.join('/')) || (admin && segments.length === 2 && topic === 'merchants'));
+  if (!readQueue && !patchQueue && !write) return proxyError(404, 'TIDAK_DITEMUKAN');
+  if (admin && !bearer) return proxyError(401, 'MASUK_DIPERLUKAN');
+  const query = new URLSearchParams();
+  if (readQueue) {
+    const given = new URL(req.url).searchParams;
+    for (const name of ['status', 'limit']) {
+      if (given.getAll(name).length > 1) return proxyError(400, 'DATA_TIDAK_VALID');
+      if (given.has(name)) query.set(name, given.get(name)!);
+    }
+  }
+  let body: string | undefined;
+  if (method !== 'GET') {
+    try { body = await readBody(req); }
+    catch (err) {
+      const status = err instanceof Error && ['413', '415'].includes(err.message) ? Number(err.message) : 400;
+      return proxyError(status, status === 413 ? 'DATA_TERLALU_BESAR' : 'DATA_TIDAK_VALID');
+    }
+  }
+  return upstream(segments.join('/') + (query.size ? `?${query}` : ''), method, admin, bearer, body);
+}

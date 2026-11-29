@@ -19,6 +19,7 @@ const VelocityService = require('../velocity/VelocityService');
 const CommunityConfidenceService = require('../trust/CommunityConfidenceService');
 const FraudDataCollector = require('../data/FraudDataCollector');
 const BankValidationService = require('./bankValidationService');
+const { paidApiCallsEnabled } = require('../config/paidApiCalls');
 const {
   scoreToRiskLabel,
   buildDisplayMessage,
@@ -56,6 +57,10 @@ class EntityCheckService {
     let validationCached = false;
 
     if (normalized.type === 'BANK_ACCOUNT') {
+      if (!paidApiCallsEnabled()) {
+        accountHolderName = null;
+        nameValidated = false;
+      }
       const bankValidation = await BankValidationService.validateAccount({
         bankCode: normalized.bankCode,
         accountNumber: normalized.accountNumber,

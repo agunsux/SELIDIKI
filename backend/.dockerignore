@@ -1,0 +1,12 @@
+node_modules/
+test/
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/*.db
+sqlite-data/
+.env*
+coverage/
+seeds/*.local.json
+seeds/*.local.csv
+*.log

@@ -9,6 +9,25 @@ const { NotFoundError, ValidationError } = require('../utils/errors');
 const VALID_DISPUTE_STATUSES = ['OPEN', 'UNDER_REVIEW', 'RESOLVED_CLEARED', 'REJECTED'];
 
 class DisputeRepository {
+  async listForModeration({ status, limit }) {
+    const db = await sqliteDb.ensureReady();
+    const rows = await db('disputes as d')
+      .leftJoin('entities as e', 'e.id', 'd.entity_id')
+      .select('d.id', 'd.entity_id', 'e.entity_type', 'e.bank_code', 'e.masked_display',
+        'd.status', 'd.reason', 'd.evidence_ref', 'd.created_at')
+      .where('d.status', status)
+      .orderBy([{ column: 'd.created_at', order: 'desc' }, { column: 'd.id', order: 'desc' }])
+      .limit(limit);
+    return rows.map(row => ({
+      id: row.id,
+      entity: { id: row.entity_id, type: row.entity_type, bankCode: row.bank_code, maskedDisplay: row.masked_display },
+      status: row.status,
+      reason: row.reason,
+      evidence_ref: row.evidence_ref,
+      created_at: row.created_at,
+    }));
+  }
+
   async createDispute({ entityId, claimantContactHash, reason, evidenceRef = null }, trx = null) {
     const db = trx || (await sqliteDb.ensureReady());
     const now = new Date().toISOString();

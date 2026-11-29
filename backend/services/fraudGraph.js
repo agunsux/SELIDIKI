@@ -3,6 +3,7 @@
  * FraudGraph Service — Delegated strictly through repositories/index.js (no direct DB access).
  */
 const { phoneRepo, bankAccountRepo, reportRepo } = require('../repositories');
+const logger = require('../utils/logger');
 
 async function getPhoneProfile(phoneHash) {
   try {
@@ -25,8 +26,8 @@ async function getPhoneProfile(phoneHash) {
       last_activity: profile.lastActivity || null,
       first_reported: profile.firstReported || null,
     };
-  } catch (err) {
-    console.error('getPhoneProfile error:', err);
+  } catch {
+    logger.error('getPhoneProfile failed');
     return { risk_score: 0, reports_count: 0, category: null, signals: [] };
   }
 }
@@ -42,8 +43,8 @@ async function getAccountProfile(accountHash, bankCode) {
       reports_count: profile.reportsCount || 0,
       categories: profile.categories || [],
     };
-  } catch (err) {
-    console.error('getAccountProfile error:', err);
+  } catch {
+    logger.error('getAccountProfile failed');
     return { risk_score: 0, reports_count: 0, categories: [] };
   }
 }
@@ -55,8 +56,8 @@ async function createFraudReport(reportData) {
 async function getTrendingReports({ limit = 10, category }) {
   try {
     return await reportRepo.findTrending({ limit, category });
-  } catch (err) {
-    console.error('getTrendingReports error:', err);
+  } catch {
+    logger.error('getTrendingReports failed');
     return [];
   }
 }

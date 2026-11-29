@@ -1,5 +1,15 @@
 require('dotenv').config({ path: __dirname + '/.env' });
 
+const logger = require('./utils/logger');
+if (process.env.NODE_ENV === 'production') {
+  try {
+    require('./scripts/verifyProdEnv')();
+  } catch (err) {
+    logger.error(err.message);
+    process.exit(1);
+  }
+}
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -32,6 +42,7 @@ const metricsCollector = new MetricsCollector();
 
 const RuntimeValidator = require('./runtime/RuntimeValidator');
 const StartupReport = require('./runtime/StartupReport');
+const ProductionHealthService = require('./services/productionHealthService');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -68,7 +79,7 @@ try {
 app.use(helmet());
 app.use(compression());
 app.use(cors({
-  origin: [
+  origin: process.env.CORS_ORIGIN?.split(',').map(origin => origin.trim()).filter(Boolean) || [
     'https://selidiki.id',
     'https://admin.selidiki.id',
     'http://localhost:5173',
@@ -189,61 +200,14 @@ app.get('/', (req, res) => {
 });
 
 /**
- * GET /health — Comprehensive health check (heavy, validates all dependencies)
+ * GET /health — Local SQLite WAL and bank validation configuration probe
  */
 app.get('/health', async (req, res) => {
   try {
-    const checks = {};
-    let postgresHealth = 'healthy';
-    let firestoreHealth = 'healthy';
-    let shadowHealth = 'healthy';
-
-    try {
-      const db = require('./utils/db');
-      await db.query('SELECT 1');
-    } catch { postgresHealth = 'unhealthy'; }
-
-    try {
-      const admin = require('firebase-admin');
-      if (admin.apps.length === 0) firestoreHealth = 'unhealthy';
-    } catch { firestoreHealth = 'unhealthy'; }
-
-    try {
-      const shadowManager = require('./utils/shadowManager');
-      if (shadowManager.isCircuitOpen()) shadowHealth = 'circuit_breaker_open';
-    } catch { shadowHealth = 'unhealthy'; }
-
-    const { flags } = require('./config/featureFlags');
-    const db = require('./utils/db');
-    const shadowManager = require('./utils/shadowManager');
-
-    checks.postgres = postgresHealth;
-    checks.firestore = firestoreHealth;
-    checks.shadow = shadowHealth;
-    checks.migration = flags.DATABASE_SWITCHING ? 'active' : 'inactive';
-    checks.repository = 'healthy';
-
-    const overallStatus = (postgresHealth === 'healthy' && firestoreHealth === 'healthy') ? 'healthy' : 'degraded';
-
-    res.json({
-      status: overallStatus,
-      timestamp: new Date().toISOString(),
-      uptime: Math.round((Date.now() - startTime) / 1000),
-      checks,
-      telemetry: {
-        provider: flags.FIRESTORE ? (flags.POSTGRES ? 'DUAL' : 'FIRESTORE') : 'POSTGRES',
-        shadow_mode: flags.SHADOW_MODE,
-        circuit_breaker: { open: shadowManager.isCircuitOpen() },
-        pool: {
-          total: db.pool ? db.pool.totalCount || 0 : 0,
-          idle: db.pool ? db.pool.idleCount || 0 : 0,
-          waiting: db.pool ? db.pool.waitingCount || 0 : 0,
-          active: db.pool ? (db.pool.totalCount || 0) - (db.pool.idleCount || 0) : 0,
-        }
-      }
-    });
+    const health = await ProductionHealthService.getHealth();
+    res.status(health.status === 'ok' ? 200 : 503).json(health);
   } catch (err) {
-    res.status(500).json({ status: 'unhealthy', error: err.message, timestamp: new Date().toISOString() });
+    res.status(503).json({ status: 'unavailable', timestamp: new Date().toISOString() });
   }
 });
 
@@ -368,7 +332,7 @@ app.use((err, req, res, next) => {
     });
   }
 
-  console.error('Error:', err.stack || err.message);
+  logger.error('Unhandled API error');
   return res.status(500).json({
     error: 'INTERNAL_SERVER_ERROR',
     message: process.env.NODE_ENV === 'development' ? err.message : 'Terjadi kesalahan pada server',

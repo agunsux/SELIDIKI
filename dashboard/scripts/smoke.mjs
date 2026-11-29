@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const dashboard = join(root, 'dashboard');
+const dbPath = join(root, 'backend', 'data', 'db.sqlite');
+const jobs = [];
+const temp = await mkdtemp(join(tmpdir(), 'selidiki-stage-c-'));
+const sqlite = require('sqlite3');
+const digest = async () => createHash('sha256').update(await readFile(dbPath)).digest('hex');
+const before = await digest();
+const jwtSecret = randomBytes(32).toString('hex');
+const pilot = randomBytes(32).toString('hex');
+const jwt = require('jsonwebtoken');
+const token = (uid, role) => jwt.sign({ uid, role }, jwtSecret, { expiresIn: '5m' });
+const admin = token('stage-c-moderator', 'admin');
+const user = token('stage-c-reporter', 'user');
+const phone = '+6281100000001';
+
+async function freePort() {
+  const socket = net.createServer();
+  await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  return port;
+}
+function start(args, cwd, env) {
+  const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore','pipe','pipe'], windowsHide: true });
+  const job = { child, log: '' };
+  child.stdout.on('data', chunk => { job.log = `${job.log}${chunk}`.slice(-6000); });
+  child.stderr.on('data', chunk => { job.log = `${job.log}${chunk}`.slice(-6000); });
+  jobs.push(job);
+  return job;
+}
+async function ready(url, job) {
+  for (let i = 0; i < 100; i++) {
+    if (job.child.exitCode !== null) throw new Error(`Process exited (${job.child.exitCode})`);
+    const response = await fetch(url, { signal: AbortSignal.timeout(1000) }).catch(() => null);
+    if (response?.ok) { await response.body?.cancel(); return; }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error('Timed out waiting for HTTP server');
+}
+async function readOnly(filename, task) {
+  const db = new sqlite.Database(filename, sqlite.OPEN_READONLY);
+  const all = (sql, args = []) => new Promise((resolve,reject) => db.all(sql,args,(err,rows) => err ? reject(err) : resolve(rows)));
+  try { return await task(all); }
+  finally { await new Promise((resolve,reject) => db.close(err => err ? reject(err) : resolve())); }
+}
+
+try {
+  const backendPort = await freePort();
+  const webPort = await freePort();
+  const backend = `http://127.0.0.1:${backendPort}`;
+  const web = `http://127.0.0.1:${webPort}`;
+  const env = {
+    ...process.env, NODE_ENV:'production', VERCEL:'', JWT_SECRET:jwtSecret, CORS_ORIGIN:web, PILOT_API_KEYS:pilot,
+    ENTITY_HMAC_SECRET:randomBytes(32).toString('hex'), SQLITE_DB_PATH:join(temp,'smoke.sqlite'), PORT:String(backendPort),
+    BANK_VALIDATION_API_KEY:' ', GEMINI_API_KEY:' ', FIREBASE_CLIENT_EMAIL:' ', FIREBASE_PRIVATE_KEY:' ', GOOGLE_APPLICATION_CREDENTIALS:' ',
+    ENABLE_DATABASE_SWITCHING:'false', ENABLE_POSTGRES:'false', ENABLE_FIRESTORE:'true', DATABASE_PROVIDER:'FIRESTORE',
+  };
+  // No real credentials are inherited by Next. The seed CLI only writes to the temporary DB.
+  const seed = spawnSync(process.execPath, ['backend/scripts/seedInitialData.js'], { cwd:root, env:{ ...env, NODE_ENV:'test' }, encoding:'utf8' });
+  assert.equal(seed.status, 0, seed.stderr);
+  console.log(`Temp seed: ${seed.stdout.trim()}`);
+  const api = start(['backend/server.js'], root, env);
+  await ready(`${backend}/health`, api);
+  const frontend = start([require.resolve('next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(webPort)], dashboard, {
+    ...process.env, NODE_ENV:'production', NEXT_TELEMETRY_DISABLED:'1', SELIDIKI_API_BASE_URL:backend, SELIDIKI_INTERNAL_API_KEY:pilot,
+  });
+  await ready(web, frontend);
+  async function bff(path, method = 'GET', body, bearer, status = 200, extra = {}) {
+    const response = await fetch(`${web}/api/selidiki/${path}`, { method, headers:{ ...(body ? {'Content-Type':'application/json'} : {}), ...(bearer ? {Authorization:`Bearer ${bearer}`} : {}), ...extra }, body:body ? JSON.stringify(body) : undefined });
+    const text = await response.text();
+    assert.equal(response.status,status,`${method} ${path} returned ${response.status}`);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert(!text.includes(pilot) && !text.includes(admin));
+    return JSON.parse(text);
+  }
+  const check = () => bff('entity/check','POST',{type:'PHONE',value:phone});
+  await bff('admin/reports', 'GET', undefined, undefined, 401, {'X-API-Key':pilot});
+  await bff('admin/reports', 'GET', undefined, user, 403);
+  await bff('admin/reports?status=PENDING&status=APPROVED','GET',undefined,admin,400);
+  await bff('entity/check','POST',{type:'PHONE',value:phone},undefined,200,{'X-API-Key':'browser-value-is-not-forwarded'});
+  console.log('BFF: browser key ignored; anonymous admin 401; user admin 403; duplicate filter 400; no-store');
+  const queue = await bff('admin/reports?status=PENDING&limit=100','GET',undefined,admin);
+  const fixture = queue.reports.find(r => r.entity.type === 'PHONE' && r.entity.maskedDisplay.endsWith('0001'));
+  assert(fixture);
+  // Pending reports can contribute to velocity, but not to approved-report score.
+  assert.equal((await check()).risk.breakdown.reports,0);
+  await bff(`admin/reports/${fixture.id}`,'PATCH',{status:'APPROVED',scoreDelta:75},admin);
+  const high = await check();
+  assert.equal(high.risk.label,'RISIKO_TINGGI'); assert(high.risk.score >= 75);
+  assert.deepEqual(Object.keys(high.risk.breakdown).sort(),['base','content','reports','velocity']);
+  assert.equal(high.velocity.reportsLast24h,1); assert.equal(high.confidence.factors.uniqueReporters,1);
+  console.log(`Seeded high risk: ${JSON.stringify({risk:high.risk,velocity:high.velocity,confidence:high.confidence})}`);
+  const analysis = await bff('scam/analyze','POST',{text:`Buka undangan.apk. Wajib DP dulu, tidak bisa COD. BCA 0000000007. WA ${phone}.`});
+  const signals = analysis.signals.map(s => s.code);
+  assert(signals.includes('APK_MALWARE_LURE') && signals.includes('NON_ESCROW_DP_PRESSURE_COD_REFUSAL'));
+  assert.deepEqual(analysis.extractedEntities.map(e => e.type).sort(),['BANK_ACCOUNT','PHONE']);
+  console.log(`Chat: ${analysis.risk.score}/100; ${signals.join(', ')}; ${analysis.extractedEntities.map(e => e.maskedDisplay).join(', ')}`);
+  const reportInput = { type:'PHONE', value:phone, category:'dp_scam', province:'Jawa Barat', description:'Skenario uji sintetis.' };
+  await bff('reports','POST',reportInput,undefined,401);
+  const report = await bff('reports','POST',reportInput,user,201);
+  await bff('reports','POST',reportInput,user,409);
+  assert.equal(report.status,'PENDING'); assert.equal((await check()).risk.breakdown.reports,high.risk.breakdown.reports);
+  const approval = await bff(`admin/reports/${report.reportId}`,'PATCH',{status:'APPROVED',scoreDelta:10},admin);
+  assert(approval.auditId && approval.scoreUpdate.historyId);
+  assert.equal(approval.scoreUpdate.newScore,approval.scoreUpdate.previousScore + 10);
+  assert.equal((await check()).risk.breakdown.reports,approval.scoreUpdate.newScore);
+  await bff(`admin/reports/${report.reportId}`,'PATCH',{status:'APPROVED',scoreDelta:10},admin,409);
+  const ledger = await readOnly(env.SQLITE_DB_PATH, all => all('SELECT previous_score, delta, new_score FROM risk_score_history WHERE id = ?', [approval.scoreUpdate.historyId]));
+  assert.deepEqual(ledger,[{ previous_score:approval.scoreUpdate.previousScore, delta:10, new_score:approval.scoreUpdate.newScore }]);
+  console.log(`Report: HTTP 201 ${report.status}; duplicate 409; approved ledger ${JSON.stringify(ledger[0])}; repeat approval 409`);
+  const dispute = await bff('disputes','POST',{type:'PHONE',value:phone,claimantContact:'fixture@example.invalid',reason:'Skenario koreksi sintetis.'},undefined,201);
+  assert.equal((await check()).disputeStatus,'OPEN');
+  assert((await bff('admin/disputes?status=OPEN','GET',undefined,admin)).disputes.some(d => d.id === dispute.disputeId));
+  console.log(`Dispute: HTTP 201 ${dispute.status}; lookup OPEN; listed in admin queue`);
+  await bff(`admin/disputes/${dispute.disputeId}`,'PATCH',{status:'RESOLVED_CLEARED'},admin);
+  assert.equal((await check()).disputeStatus,'RESOLVED_CLEARED');
+  const slug = 'kopi-bandung-official';
+  await bff('admin/merchants','POST',{slug,businessName:'Kopi Bandung',category:'Kedai kopi',city:'Bandung',officialPhone:'+6281100000025',officialBankCode:'BCA',officialBankAccount:'0000000025',verificationLevel:'PILOT'},admin,201);
+  const merchant = await bff(`merchants/${slug}`);
+  assert(merchant.verified && merchant.status === 'CLEAN');
+  const response = await fetch(`${web}/toko/${slug}`);
+  const html = await response.text();
+  assert(response.ok && html.includes('Usaha terverifikasi') && html.includes('Kopi Bandung') && html.includes('BCA ****0025') && !html.includes(pilot));
+  const missing = await fetch(`${web}/toko/toko-tidak-ada`);
+  assert.equal(missing.status,404); assert((await missing.text()).includes('Toko tidak ditemukan.'));
+  console.log(`Merchant: HTTP ${response.status} /toko/${slug}; ${merchant.name}, ${merchant.city}, ${merchant.officialChannels.accountMasked}; missing HTTP ${missing.status}`);
+  const manifest = await (await fetch(`${web}/manifest.json`)).json();
+  assert.equal(manifest.display,'standalone');
+  for (const icon of manifest.icons) {
+    const png = Buffer.from(await (await fetch(`${web}${icon.src}`)).arrayBuffer());
+    const [w,h] = icon.sizes.split('x').map(Number);
+    assert.equal(png.readUInt32BE(16),w); assert.equal(png.readUInt32BE(20),h);
+  }
+  assert((await fetch(`${web}/sw.js`)).ok);
+  assert((await fetch(`${web}/opengraph-image`)).ok);
+  console.log('PWA: manifest standalone; PNG icons 192×192 and 512×512; service worker and OpenGraph image HTTP 200');
+  if (process.env.SELIDIKI_SMOKE_BROWSER) {
+    const { chromium } = require('playwright-core');
+    const browser = await chromium.launch({ executablePath: process.env.SELIDIKI_SMOKE_BROWSER, headless:true });
+    try {
+      const page = await browser.newPage({ viewport:{ width:375, height:812 } });
+      await page.goto(web);
+      await page.getByRole('button',{name:/Pindai Teks Chat/}).click();
+      await page.getByRole('button',{name:'Undangan APK',exact:true}).click();
+      await page.getByRole('button',{name:'Pindai pesan',exact:true}).click();
+      await page.getByRole('button',{name:'Cek Entitas Ini',exact:true}).click();
+      await page.getByRole('heading',{name:'+62811****0001',exact:true}).waitFor();
+      await page.getByRole('link',{name:'Ajukan Sanggahan / Koreksi',exact:true}).click();
+      const prefilled = page.getByRole('textbox',{name:'Nomor HP atau WhatsApp'});
+      await page.waitForFunction(value => [...document.querySelectorAll('input')].some(input => input.value === value), phone);
+      assert.equal(await prefilled.inputValue(),phone);
+      assert(!page.url().includes('62811'));
+      await page.goto(`${web}/lapor`);
+      assert.equal(await page.locator('select[name="province"] option:not([disabled])').count(),38);
+      await page.goto(`${web}/admin`);
+      await page.getByLabel('Token akses moderator').fill(admin);
+      await page.getByRole('button',{name:'Masuk',exact:true}).click();
+      await page.getByRole('heading',{name:'Laporan menunggu tinjauan'}).waitFor();
+      assert(await page.evaluate(value => sessionStorage.getItem('selidiki-moderator') === value && !Object.values(localStorage).includes(value), admin));
+      await page.getByRole('button',{name:'Keluar',exact:true}).click();
+      await page.getByRole('heading',{name:'Masuk sebagai moderator'}).waitFor();
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('selidiki-moderator')),null);
+      await page.goto(web);
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      for (const width of [375,1280]) {
+        await page.setViewportSize({width,height:812});
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+      console.log('Chromium: chat → one-click lookup → in-memory dispute prefill; 38 provinces; admin session/logout; service worker active; 375px and 1280px without overflow');
+    } finally { await browser.close(); }
+  }
+} catch (err) {
+  console.error(err);
+  for (const job of jobs) console.error(job.log);
+  process.exitCode = 1;
+} finally {
+  for (const { child } of jobs) {
+    if (child.exitCode === null && child.signalCode === null) { const exit = once(child,'exit'); child.kill(); await exit; }
+  }
+  await rm(temp,{recursive:true,force:true,maxRetries:4,retryDelay:100});
+  const rows = await readOnly(dbPath, async all => {
+    const tables = await all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
+    const result = {};
+    for (const { name } of tables) result[name] = (await all(`SELECT count(*) AS n FROM "${name.replaceAll('"','""')}"`))[0].n;
+    return result;
+  });
+  assert(Object.values(rows).every(n => n === 0));
+  assert.equal(await digest(),before);
+  console.log(`Default SQLite (read-only): ${JSON.stringify(rows)}`);
+  console.log(`Default SQLite SHA256 unchanged: ${before}`);
+}

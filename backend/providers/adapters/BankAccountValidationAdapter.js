@@ -5,24 +5,32 @@
  * Compatible with Api.co.id (or similar Indonesia bank validation REST API).
  * - Guarantees ZERO paid HTTP calls in NODE_ENV === 'test' or when API key is unset.
  * - Gracefully falls back to { accountHolderName: null, nameValidated: false }.
+ * BANK_VALIDATION_PROVIDER is the registry ID for the Api.co.id-compatible adapter.
+ * BANK_VALIDATION_API_URL overrides its endpoint; BANK_VALIDATION_API_KEY enables it.
+ * BANK_VALIDATION_TIMEOUT_MS is a positive integer, default 4000 ms.
  */
 
+const { paidApiCallsEnabled } = require('../../config/paidApiCalls');
+
 class BankAccountValidationAdapter {
+  static get timeoutMs() {
+    const value = Number(process.env.BANK_VALIDATION_TIMEOUT_MS);
+    return Number.isInteger(value) && value > 0 && value <= 2147483647 ? value : 4000;
+  }
+
   constructor(options = {}) {
-    this.id = options.id || 'indonesia_bank_validation';
-    this._apiKey = options.apiKey ?? (process.env.BANK_VALIDATION_API_KEY || process.env.APICOID_API_KEY || '');
+    this.id = options.id || process.env.BANK_VALIDATION_PROVIDER?.trim() || 'indonesia_bank_validation';
+    this._apiKey = options.apiKey;
     this._baseUrl =
       options.baseUrl ||
       process.env.BANK_VALIDATION_API_URL ||
       'https://use.api.co.id/validation/indonesia-bank-account';
-    this._timeoutMs = options.timeoutMs || 4000;
+    this._timeoutMs = options.timeoutMs || BankAccountValidationAdapter.timeoutMs;
     this._initialized = false;
   }
 
   _isLiveEnabled() {
-    if (process.env.NODE_ENV === 'test') return false;
-    const key = this._apiKey || process.env.BANK_VALIDATION_API_KEY || process.env.APICOID_API_KEY || '';
-    return key.trim().length > 0;
+    return paidApiCallsEnabled() && Boolean((this._apiKey ?? process.env.BANK_VALIDATION_API_KEY).trim());
   }
 
   async initialize() {
@@ -45,17 +53,17 @@ class BankAccountValidationAdapter {
       };
     }
 
-    const apiKey = this._apiKey || process.env.BANK_VALIDATION_API_KEY || process.env.APICOID_API_KEY;
-    const url = new URL(this._baseUrl);
-    url.searchParams.set('bank_code', String(bankCode).toLowerCase());
-    url.searchParams.set('account_number', String(accountNumber));
-
+    const apiKey = (this._apiKey ?? process.env.BANK_VALIDATION_API_KEY).trim();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this._timeoutMs);
 
     try {
+      const url = new URL(this._baseUrl);
+      url.searchParams.set('bank_code', String(bankCode).toLowerCase());
+      url.searchParams.set('account_number', String(accountNumber));
       const response = await fetch(url.toString(), {
         method: 'GET',
+        redirect: 'error',
         headers: {
           'x-api-co-id': apiKey,
           Accept: 'application/json',

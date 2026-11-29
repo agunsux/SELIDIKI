@@ -1,5 +1,6 @@
 // db/knex.js
 const knex = require('knex');
+const fs = require('node:fs');
 const path = require('path');
 
 function configureSqlitePragmas(conn, done) {
@@ -16,7 +17,9 @@ function configureSqlitePragmas(conn, done) {
 }
 
 function createKnexInstance(filename) {
-  const dbPath = filename || process.env.SQLITE_DB_PATH || path.resolve(__dirname, '../data/db.sqlite');
+  const configuredPath = filename || process.env.SQLITE_DB_PATH || path.resolve(__dirname, '../data/db.sqlite');
+  const dbPath = configuredPath === ':memory:' ? configuredPath : path.resolve(configuredPath);
+  if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   return knex({
     client: 'sqlite3',
     connection: {

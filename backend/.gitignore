@@ -1,11 +1,16 @@
 .vercel
 node_modules/
-data/
+/data/*
+!/data/*.js
+/sqlite-data/
 *.log
 .env
 .env.local
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
 seeds/*.local.json
 seeds/*.local.csv

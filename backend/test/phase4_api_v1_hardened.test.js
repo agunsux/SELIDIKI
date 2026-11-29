@@ -56,6 +56,122 @@ describe('Phase 4 — Hardened API v1 Contract, Bank Provider & E2E Flow', () =>
     await knexFactory.destroy().catch(() => {});
   });
 
+  describe('Stage B admin queues and pilot merchants', () => {
+    const merchant = {
+      slug: ' Toko-Demo ', businessName: 'Toko Demo', category: 'Elektronik', city: 'Bandung',
+      officialPhone: '+6281100000025', officialBankCode: 'bca', officialBankAccount: '0000000025',
+      verificationLevel: 'PILOT',
+    };
+    const asAdmin = req => req.set('Authorization', `Bearer ${adminToken}`);
+
+    test('minted short-lived founder token passes admin report queue auth', async () => {
+      const mintAdminToken = require('../scripts/mintAdminToken');
+      const token = mintAdminToken({ sub: 'admin-founder', expires: '12h' }, { JWT_SECRET });
+      const claims = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+      expect(claims).toMatchObject({ sub: 'admin-founder', uid: 'admin-founder', role: 'admin' });
+      expect(claims.exp - claims.iat).toBe(43_200);
+      expect(() => mintAdminToken(undefined, {})).toThrow('JWT_SECRET must be set');
+      expect(() => mintAdminToken({ expires: '13h' }, { JWT_SECRET })).toThrow('Invalid --expires');
+      const res = await request(app).get('/api/v1/admin/reports').set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ reports: [] });
+    });
+
+    test.each([
+      ['get', '/api/v1/admin/reports'],
+      ['get', '/api/v1/admin/disputes'],
+      ['post', '/api/v1/admin/merchants'],
+    ])('%s %s requires an admin JWT', async (method, url) => {
+      expect((await request(app)[method](url)).status).toBe(401);
+      expect((await request(app)[method](url).set('X-API-Key', pilotKey)).status).toBe(401);
+      expect((await request(app)[method](url).set('Authorization', `Bearer ${userToken}`)).status).toBe(403);
+    });
+
+    test('reports queue filters status and limit with masked entities and evidence metadata', async () => {
+      const fields = { type: 'PHONE', value: merchant.officialPhone, category: 'apk_malware', province: 'Banten', evidenceMetadata: { kind: 'screenshot' } };
+      const submit = token => request(app).post('/api/v1/reports').set('Authorization', `Bearer ${token}`).send(fields);
+      const [older, newer] = [await submit(userToken), await submit(secondUserToken)];
+      expect([older.status, newer.status]).toEqual([201, 201]);
+      let response = await asAdmin(request(app).get('/api/v1/admin/reports?status=PENDING&limit=1'));
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body.reports).toEqual([expect.objectContaining({
+        id: newer.body.reportId,
+        entity: expect.objectContaining({ maskedDisplay: newer.body.entity.maskedDisplay }),
+        category: fields.category, province: fields.province, evidenceMetadata: fields.evidenceMetadata,
+        created_at: newer.body.submittedAt,
+      })]);
+      expect(response.text).not.toContain(merchant.officialPhone);
+      expect(response.text).not.toMatch(/reporterId|targetHash/);
+      expect((await asAdmin(request(app).get('/api/v1/admin/reports?limit=101'))).status).toBe(400);
+      response = await asAdmin(request(app).get('/api/v1/admin/reports?status=APPROVED'));
+      expect(response.body.reports).toEqual([]);
+    });
+
+    test('dispute queue includes reason, masked entity and evidence reference without claimant data', async () => {
+      const fields = { type: 'PHONE', value: merchant.officialPhone, claimantContact: 'claimant@example.invalid', reason: 'Nomor tersebut baru saya gunakan.', evidenceRef: 'object:test-proof' };
+      const submitted = await request(app).post('/api/v1/disputes').send(fields);
+      expect(submitted.status).toBe(201);
+      const queue = async status => asAdmin(request(app).get(`/api/v1/admin/disputes?status=${status}&limit=50`));
+      const open = await queue('OPEN');
+      expect(open.status).toBe(200);
+      expect(open.body.disputes).toEqual([expect.objectContaining({
+        id: submitted.body.disputeId, status: 'OPEN', reason: fields.reason, evidence_ref: fields.evidenceRef,
+        entity: expect.objectContaining({ maskedDisplay: submitted.body.entity.maskedDisplay }),
+      })]);
+      expect(open.text).not.toMatch(/claimant|contactHash/i);
+      expect((await asAdmin(request(app).patch(`/api/v1/admin/disputes/${submitted.body.disputeId}`)).send({ status: 'UNDER_REVIEW' })).status).toBe(200);
+      expect((await queue('OPEN')).body.disputes).toEqual([]);
+      expect((await queue('UNDER_REVIEW')).body.disputes[0].id).toBe(submitted.body.disputeId);
+      expect((await queue('UNKNOWN')).status).toBe(400);
+    });
+
+    test('creates then updates the same normalized merchant, returning only masked channels', async () => {
+      const upsert = data => asAdmin(request(app).post('/api/v1/admin/merchants')).send(data);
+      const created = await upsert(merchant);
+      expect(created.status).toBe(201);
+      expect(created.body.merchant).toMatchObject({
+        slug: 'toko-demo', businessName: merchant.businessName, city: 'Bandung', verificationLevel: 'PILOT',
+        officialBankCode: 'BCA', trustBadge: 'VERIFIED_MERCHANT', officialBankAccountMasked: 'BCA ****0025',
+      });
+      expect(created.text).not.toContain(merchant.officialPhone);
+      expect(created.text).not.toContain(merchant.officialBankAccount);
+      expect(created.text).not.toMatch(/Hash/);
+      const updated = await upsert({ ...merchant, city: 'Bogor' });
+      expect(updated.status).toBe(200);
+      expect(updated.body.merchant).toMatchObject({ id: created.body.merchant.id, verifiedAt: created.body.merchant.verifiedAt, city: 'Bogor' });
+      expect((await repositories.merchantRepo.findBySlug('toko-demo')).city).toBe('Bogor');
+      expect((await upsert({ ...merchant, officialBankAccount: 'bad' })).status).toBe(400);
+    });
+  });
+
+  test('Stage B demo seed is idempotent even after moderation and never sets risk directly', async () => {
+    const seed = require('../scripts/seedInitialData');
+    expect(await seed()).toEqual({ cases: 25, inserted: 50, skipped: 0 });
+    const reports = await testDb('fraud_reports').select('*');
+    expect(reports).toHaveLength(50);
+    expect(reports.every(report => report.status === 'PENDING')).toBe(true);
+    expect(await testDb('entities').whereNot('risk_score', 0)).toHaveLength(0);
+    await testDb('fraud_reports').where({ id: reports[0].id }).update({ status: 'REJECTED' });
+    expect(await seed()).toEqual({ cases: 25, inserted: 0, skipped: 50 });
+    expect(await testDb('fraud_reports')).toHaveLength(50);
+  });
+
+  test.each([['test', 'dummy-canonical-key'], ['production', '']])('Stage B bank adapter makes zero fetches in %s with protected configuration', async (nodeEnv, key) => {
+    const Adapter = require('../providers/adapters/BankAccountValidationAdapter');
+    const savedEnv = process.env;
+    const fetch = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('unexpected live provider attempt'));
+    process.env = { ...savedEnv, NODE_ENV: nodeEnv, BANK_VALIDATION_API_KEY: key, APICOID_API_KEY: 'dummy-legacy-key' };
+    try {
+      expect(await new Adapter({ apiKey: 'dummy-explicit-key' }).lookup({ bankCode: 'BCA', accountNumber: '0000000025' }))
+        .toMatchObject({ nameValidated: false, fallback: true });
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      process.env = savedEnv;
+      fetch.mockRestore();
+    }
+  });
+
   describe('POST /api/v1/entity/check — Contract, Auth & Non-Definitive Labels', () => {
     test('rejects unauthenticated requests with 401 and invalid API key with 401', async () => {
       const r1 = await request(app)

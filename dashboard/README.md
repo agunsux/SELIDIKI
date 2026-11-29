@@ -1,0 +1,25 @@
+# SELIDIKI Check
+
+`dashboard` is the Next.js frontend workspace. The root Vercel configuration remains reserved for the legacy API project; select `dashboard` as the Root Directory for the new Vercel project and allow access to the root workspace lockfile. Use the Next.js preset and Node.js 22 or 24. Do not deploy the SQLite backend to this frontend project.
+
+From the repository root:
+
+```sh
+npm ci
+npm run build
+npm run scan --workspace dashboard
+npm run smoke --workspace dashboard
+npm test --workspace backend -- --runInBand
+```
+
+The smoke test starts both local servers, exercises the built frontend and BFF against a temporary SQLite DB, and checks the default DB read-only. To also run the browser interactions, set `SELIDIKI_SMOKE_BROWSER` to an absolute path to a local Chrome or Chromium executable. For deployment, the backend image keeps its runtime data modules under `/app/data` and uses a separate persistent volume at `/var/lib/selidiki` for SQLite.
+
+## Environment
+
+| Runtime | Variables |
+| --- | --- |
+| VPS / Railway backend | `NODE_ENV=production`, `PORT` (platform-provided on Railway), `SQLITE_DB_PATH` (absolute path on writable persistent volume), `ENTITY_HMAC_SECRET` (at least 32 characters), `JWT_SECRET`, `PILOT_API_KEYS` (include the BFF key), `CORS_ORIGIN` (frontend origin) |
+| Optional backend settings | `SUPABASE_JWT_SECRET` if using Supabase JWTs; `BANK_VALIDATION_PROVIDER`, `BANK_VALIDATION_API_URL`, `BANK_VALIDATION_API_KEY`, `BANK_VALIDATION_TIMEOUT_MS` if enabling bank-name validation |
+| Vercel frontend | `SELIDIKI_API_BASE_URL` (reachable HTTPS backend origin, no path), `SELIDIKI_INTERNAL_API_KEY` (matching backend pilot key), `SELIDIKI_SITE_URL` (canonical HTTPS frontend origin for previews) |
+
+The frontend does not issue login credentials. The backend operator supplies short-lived user and moderator JWTs. The report form does not persist its JWT; the admin panel stores its bearer token in session storage until logout or tab close. Public check and chat endpoints remain callable through the BFF; the internal key authenticates the BFF to the backend, not individual visitors. Apply deployment-side abuse controls before enabling metered providers. Use free hosting only where the plan terms permit the intended use.

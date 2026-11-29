@@ -2,6 +2,7 @@
 // Intelligence API routes exposing fraud analytics, graph, velocity, trust, and history.
 
 const express = require('express');
+const logger = require('../utils/logger');
 const router = express.Router();
 const GraphQueryService = require('../graph/GraphQueryService');
 const VelocityService = require('../velocity/VelocityService');
@@ -36,7 +37,7 @@ router.get('/entity/:hash', async (req, res) => {
       timestamp: new Date().toISOString(),
     }, 'Intelligence data retrieved successfully');
   } catch (err) {
-    console.error('Intelligence entity error:', err);
+    logger.error('Intelligence entity lookup failed');
     res.apiError(err.message, 'Failed to retrieve intelligence data', 500);
   }
 });
@@ -51,7 +52,7 @@ router.get('/confidence/:hash', async (req, res) => {
     const trust = await TrustScoreCalculator.calculateTrust(hash);
     res.apiSuccess(trust, 'Trust score calculated');
   } catch (err) {
-    console.error('Confidence error:', err);
+    logger.error('Confidence lookup failed');
     res.apiError(err.message, 'Failed to calculate confidence', 500);
   }
 });
@@ -66,7 +67,7 @@ router.get('/velocity/:hash', async (req, res) => {
     const velocity = await velocityService.calculateVelocity(hash);
     res.apiSuccess(velocity, 'Velocity data retrieved');
   } catch (err) {
-    console.error('Velocity error:', err);
+    logger.error('Velocity lookup failed');
     res.apiError(err.message, 'Failed to calculate velocity', 500);
   }
 });
@@ -95,7 +96,7 @@ router.get('/graph/:entity', async (req, res) => {
       },
     }, 'Graph data retrieved');
   } catch (err) {
-    console.error('Graph error:', err);
+    logger.error('Graph lookup failed');
     res.apiError(err.message, 'Failed to retrieve graph data', 500);
   }
 });
@@ -122,7 +123,7 @@ router.get('/history/:entity', async (req, res) => {
       total_events: events.length,
     }, 'History retrieved');
   } catch (err) {
-    console.error('History error:', err);
+    logger.error('History lookup failed');
     res.apiError(err.message, 'Failed to retrieve history', 500);
   }
 });
@@ -145,7 +146,7 @@ router.get('/cluster/:entity', async (req, res) => {
       risk_assessment: clusterRisk,
     }, 'Cluster analysis retrieved');
   } catch (err) {
-    console.error('Cluster error:', err);
+    logger.error('Cluster lookup failed');
     res.apiError(err.message, 'Failed to analyze cluster', 500);
   }
 });

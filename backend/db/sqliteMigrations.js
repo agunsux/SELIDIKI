@@ -177,6 +177,8 @@ async function ensureHardeningSchema(knex) {
       table.string('slug', 128).unique().notNullable();
       table.string('name', 255).notNullable();
       table.string('category', 64);
+      table.string('city', 128);
+      table.string('verification_level', 64);
       table.string('official_phone_masked', 64);
       table.string('official_phone_hash', 128);
       table.string('official_bank_code', 32);
@@ -189,7 +191,16 @@ async function ensureHardeningSchema(knex) {
       table.string('updated_at', 64).notNullable();
       table.index(['slug']);
     });
+  } else {
+    for (const [column, length] of [['city', 128], ['verification_level', 64]]) {
+      if (!(await knex.schema.hasColumn('merchants', column))) {
+        await knex.schema.alterTable('merchants', table => table.string(column, length));
+      }
+    }
   }
+
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_fraud_reports_queue ON fraud_reports (status, created_at, id)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_disputes_queue ON disputes (status, created_at, id)');
 
   // 7. Append-Only Lookup Logs (FraudDataCollector)
   if (!(await knex.schema.hasTable('lookup_logs'))) {

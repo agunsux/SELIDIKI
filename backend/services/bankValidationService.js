@@ -12,8 +12,9 @@ const ProviderRegistry = require('../providers/ProviderRegistry');
 const BankAccountValidationAdapter = require('../providers/adapters/BankAccountValidationAdapter');
 const CacheProvider = require('../utils/cacheProvider');
 const { bankValidationCacheRepo } = require('../repositories');
+const { paidApiCallsEnabled } = require('../config/paidApiCalls');
 
-const DEFAULT_PROVIDER_ID = 'indonesia_bank_validation';
+const DEFAULT_PROVIDER_ID = new BankAccountValidationAdapter().id;
 const CAPABILITY = 'bank_account_validation';
 const CATEGORY = 'bank';
 const VALIDATED_TTL_SECONDS = 24 * 60 * 60; // 24h
@@ -27,7 +28,7 @@ function ensureDefaultProviderRegistered() {
       version: '1.0.0',
       category: CATEGORY,
       capabilities: [CAPABILITY],
-      timeout: 4000,
+      timeout: BankAccountValidationAdapter.timeoutMs,
       rateLimit: 60,
       enabled: true,
       priority: 100,
@@ -47,7 +48,7 @@ class BankValidationService {
   static async validateAccount({ bankCode, accountNumber, lookupHash }) {
     ensureDefaultProviderRegistered();
 
-    if (!bankCode || !accountNumber || !lookupHash) {
+    if ((!paidApiCallsEnabled() && process.env.NODE_ENV !== 'test') || !bankCode || !accountNumber || !lookupHash) {
       return {
         accountHolderName: null,
         nameValidated: false,

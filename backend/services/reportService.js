@@ -14,6 +14,8 @@ const {
 } = require('../repositories');
 const EntityNormalizer = require('../utils/entityNormalizer');
 const { ValidationError, UnprocessableEntityError } = require('../utils/errors');
+const parseQueueQuery = require('../utils/adminQueueQuery');
+const { createHash } = require('node:crypto');
 
 const VALID_CATEGORIES = Object.freeze([
   'marketplace_scam',
@@ -32,6 +34,48 @@ const VALID_CATEGORIES = Object.freeze([
 const DEFAULT_APPROVAL_DELTA = 10;
 
 class ReportService {
+  static async seedInitialCases(cases, { synthetic }) {
+    if (!Array.isArray(cases) || cases.length === 0) throw new ValidationError('Invalid seed cases');
+    const namespace = synthetic ? 'DEMO' : 'LOCAL';
+    const seen = new Set();
+    const records = cases.flatMap(row => {
+      const { id, phone, bankCode, account, category, province, description } = row || {};
+      if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id) || seen.has(id) ||
+          !VALID_CATEGORIES.includes(category) || typeof description !== 'string' ||
+          !description.trim() || description.length > 2000 || typeof province !== 'string' ||
+          !province.trim() || province.length > 64 || Boolean(bankCode) !== Boolean(account)) {
+        throw new ValidationError('Invalid or duplicate seed case');
+      }
+      seen.add(id);
+      if (synthetic && (!/^\+62811000000(?:0[1-9]|1\d|2[0-5])$/.test(phone) ||
+          !/^(?:BCA|BRI|DANA)$/.test(bankCode) || !/^0{8,13}(?:0[1-9]|1\d|2[0-5])$/.test(account))) {
+        throw new ValidationError('Invalid synthetic seed identifier');
+      }
+      const entries = [];
+      if (phone) entries.push(EntityNormalizer.normalizePhone(phone));
+      if (account) entries.push(EntityNormalizer.normalizeBankAccount(account, bankCode));
+      if (!entries.length) throw new ValidationError('Seed case has no entity');
+      return entries.map(entity => ({
+        trackingId: `SEED-${namespace}-${createHash('sha256').update(`${id}:${entity.type}`).digest('hex').slice(0, 40)}`,
+        entityType: entity.type,
+        lookupHash: entity.lookupHash,
+        bankCode: entity.bankCode,
+        maskedDisplay: entity.maskedDisplay,
+        reporterId: EntityNormalizer.computeScopedHash('seed-reporter', `${namespace}:${id}`),
+        category,
+        province: province.trim(),
+        description: description.trim(),
+        evidence: { source: synthetic ? 'synthetic_demo' : 'local_curated', synthetic },
+      }));
+    });
+    const result = await communityReportRepo.insertSeedReports(records, entityRepo);
+    return { cases: cases.length, ...result };
+  }
+
+  static async listForModeration(query) {
+    return communityReportRepo.listForModeration(parseQueueQuery(query, ['PENDING', 'APPROVED', 'REJECTED']));
+  }
+
   /**
    * Submit a hardened v1 community report (status = 'PENDING', dedup enforced).
    */

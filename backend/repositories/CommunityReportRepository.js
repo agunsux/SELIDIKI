@@ -8,6 +8,44 @@ const sqliteDb = require('./sqliteDb');
 const { ConflictError, NotFoundError, ValidationError } = require('../utils/errors');
 
 class CommunityReportRepository {
+  async insertSeedReports(records, entityRepo) {
+    const db = await sqliteDb.ensureReady();
+    return db.transaction(async trx => {
+      let inserted = 0;
+      for (const record of records) {
+        if (await this.findByTrackingId(record.trackingId, trx)) continue;
+        const entity = await entityRepo.findOrCreate(record, trx);
+        await this.insertPendingReport({
+          ...record, entityId: entity.id, targetHash: record.lookupHash, targetType: record.entityType,
+        }, trx);
+        inserted++;
+      }
+      return { inserted, skipped: records.length - inserted };
+    });
+  }
+
+  async listForModeration({ status, limit }) {
+    const db = await sqliteDb.ensureReady();
+    const rows = await db('fraud_reports as r')
+      .leftJoin('entities as e', 'e.id', 'r.entity_id')
+      .select('r.id', 'r.tracking_id', 'r.entity_id', 'r.target_type', 'r.bank_code',
+        'e.masked_display', 'r.status', 'r.category', 'r.province', 'r.evidence', 'r.evidence_url', 'r.created_at')
+      .where('r.status', status)
+      .orderBy([{ column: 'r.created_at', order: 'desc' }, { column: 'r.id', order: 'desc' }])
+      .limit(limit);
+    return rows.map(row => ({
+      id: row.id,
+      trackingId: row.tracking_id,
+      entity: { id: row.entity_id, type: row.target_type, bankCode: row.bank_code, maskedDisplay: row.masked_display },
+      status: row.status,
+      category: row.category,
+      province: row.province,
+      evidenceMetadata: this._mapReport(row).evidence,
+      evidenceRef: row.evidence_url,
+      created_at: row.created_at,
+    }));
+  }
+
   async findActiveByEntityAndReporter(entityId, reporterId, trx = null) {
     const db = trx || (await sqliteDb.ensureReady());
     const row = await db('fraud_reports')

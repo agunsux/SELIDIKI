@@ -77,6 +77,32 @@ const publicMerchantLimiter = createLimiter(
 );
 
 const REPORT_ID_REGEX = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const adminAuth = [verifyFirebaseToken, requireRole(['admin'])];
+
+router.get('/admin/reports', ...adminAuth, async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store').json({ reports: await ReportService.listForModeration(req.query) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/disputes', ...adminAuth, async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store').json({ disputes: await DisputeService.listForModeration(req.query) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/merchants', ...adminAuth, async (req, res, next) => {
+  try {
+    const { created, merchant } = await MerchantService.upsertPilotMerchant(req.body || {});
+    res.status(created ? 201 : 200).json({ merchant });
+  } catch (err) {
+    next(err);
+  }
+});
 
 /**
  * POST /api/v1/entity/check

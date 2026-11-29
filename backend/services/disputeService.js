@@ -9,8 +9,13 @@
 const { entityRepo, disputeRepo, moderationAuditRepo } = require('../repositories');
 const EntityNormalizer = require('../utils/entityNormalizer');
 const { ValidationError, UnprocessableEntityError } = require('../utils/errors');
+const parseQueueQuery = require('../utils/adminQueueQuery');
 
 class DisputeService {
+  static async listForModeration(query) {
+    return disputeRepo.listForModeration(parseQueueQuery(query, ['OPEN', 'UNDER_REVIEW']));
+  }
+
   static async submitDispute({
     entityType,
     type,

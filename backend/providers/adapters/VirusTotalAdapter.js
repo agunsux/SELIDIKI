@@ -6,6 +6,8 @@
  * Implements ProviderInterface: initialize(), lookup(), health(), shutdown()
  */
 
+const { paidApiCallsEnabled } = require('../../config/paidApiCalls');
+
 class VirusTotalAdapter {
   constructor() {
     this._apiKey = process.env.VIRUSTOTAL_API_KEY;
@@ -21,6 +23,7 @@ class VirusTotalAdapter {
   }
 
   async lookup(query) {
+    if (!paidApiCallsEnabled()) throw new Error('Live provider calls disabled');
     if (!this._initialized) throw new Error('Provider not initialized');
 
     const { type = 'url', value } = query;
@@ -66,6 +69,7 @@ class VirusTotalAdapter {
   }
 
   async health() {
+    if (!paidApiCallsEnabled()) return false;
     try {
       const response = await fetch(`${this._baseUrl}/api/status`, {
         headers: { 'x-apikey': this._apiKey },

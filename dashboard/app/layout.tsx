@@ -1,0 +1,26 @@
+import type { Metadata, Viewport } from 'next';
+import Link from 'next/link';
+import { Pwa } from '@/components/pwa';
+import './globals.css';
+
+const site = new URL(process.env.SELIDIKI_SITE_URL || 'http://localhost:3000');
+const description = 'Cek nomor dan rekening, pindai pesan, dan kenali indikasi risiko sebelum bertransaksi.';
+export const metadata: Metadata = {
+  metadataBase: site, title: { default: 'SELIDIKI Check — Cek sebelum percaya', template: '%s · SELIDIKI Check' },
+  description, manifest: '/manifest.json', icons: { icon: '/icon.svg', apple: '/icon-192.png' },
+  openGraph: { type: 'website', locale: 'id_ID', siteName: 'SELIDIKI Check', title: 'SELIDIKI Check — Cek sebelum percaya', description },
+};
+export const viewport: Viewport = { themeColor: '#12342d' };
+
+export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="id"><body>
+    <a className="skip" href="#isi">Langsung ke isi</a>
+    <header className="site-head"><div className="shell head-inner">
+      <Link href="/" className="brand" aria-label="SELIDIKI Check, beranda"><span className="brand-icon" aria-hidden>✓</span><strong>SELIDIKI<span> / CHECK</span></strong></Link>
+      <nav aria-label="Navigasi utama"><Link href="/lapor">Lapor</Link><Link href="/sanggah">Sanggah</Link></nav>
+    </div></header>
+    <main id="isi" className="shell main-shell">{children}</main>
+    <footer className="shell footer"><span>SELIDIKI / CEK SEBELUM PERCAYA</span><Link href="/privasi">Kebijakan Privasi</Link><Link href="/admin" prefetch={false}>Panel Moderasi</Link></footer>
+    <Pwa />
+  </body></html>;
+}

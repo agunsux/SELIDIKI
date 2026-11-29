@@ -12,10 +12,16 @@ class MerchantRepository {
     return row ? this._mapMerchant(row) : null;
   }
 
-  async upsert({
+  async upsert(payload) {
+    return (await this.upsertWithOutcome(payload)).merchant;
+  }
+
+  async upsertWithOutcome({
     slug,
     name,
     category = 'General',
+    city = undefined,
+    verificationLevel = undefined,
     officialPhoneMasked = null,
     officialPhoneHash = null,
     officialBankCode = null,
@@ -29,31 +35,11 @@ class MerchantRepository {
     const normalizedSlug = String(slug).trim().toLowerCase();
     const now = new Date().toISOString();
 
-    const existing = await db('merchants').where({ slug: normalizedSlug }).first();
-    if (existing) {
-      await db('merchants')
-        .where({ slug: normalizedSlug })
-        .update({
-          name,
-          category,
-          official_phone_masked: officialPhoneMasked,
-          official_phone_hash: officialPhoneHash,
-          official_bank_code: officialBankCode,
-          official_account_masked: officialAccountMasked,
-          official_account_hash: officialAccountHash,
-          trust_badge: trustBadge,
-          status,
-          verified_at: verifiedAt || existing.verified_at || now,
-          updated_at: now,
-        });
-      return this.findBySlug(normalizedSlug);
-    }
-
-    const record = {
-      id: uuidv4(),
-      slug: normalizedSlug,
+    const fields = {
       name,
       category,
+      ...(city !== undefined ? { city } : {}),
+      ...(verificationLevel !== undefined ? { verification_level: verificationLevel } : {}),
       official_phone_masked: officialPhoneMasked,
       official_phone_hash: officialPhoneHash,
       official_bank_code: officialBankCode,
@@ -61,13 +47,19 @@ class MerchantRepository {
       official_account_hash: officialAccountHash,
       trust_badge: trustBadge,
       status,
-      verified_at: verifiedAt || now,
-      created_at: now,
       updated_at: now,
     };
-
-    await db('merchants').insert(record);
-    return this._mapMerchant(record);
+    return db.transaction(async trx => {
+      const [inserted] = await trx('merchants').insert({
+        ...fields, id: uuidv4(), slug: normalizedSlug, verified_at: verifiedAt || now, created_at: now,
+      }).onConflict('slug').ignore().returning('*');
+      if (inserted) return { created: true, merchant: this._mapMerchant(inserted) };
+      const [updated] = await trx('merchants').where({ slug: normalizedSlug }).update({
+        ...fields,
+        verified_at: verifiedAt || trx.raw('COALESCE(verified_at, ?)', [now]),
+      }).returning('*');
+      return { created: false, merchant: this._mapMerchant(updated) };
+    });
   }
 
   async list(limit = 50) {
@@ -82,6 +74,8 @@ class MerchantRepository {
       slug: row.slug,
       name: row.name,
       category: row.category || 'General',
+      city: row.city || null,
+      verificationLevel: row.verification_level || null,
       officialPhoneMasked: row.official_phone_masked || null,
       officialPhoneHash: row.official_phone_hash || null,
       officialBankCode: row.official_bank_code || null,

@@ -7,6 +7,7 @@
  */
 
 const { STATUS } = require('../../runtime/DependencyChecker');
+const { paidApiCallsEnabled } = require('../../config/paidApiCalls');
 
 class GoogleSafeBrowsingAdapter {
   constructor() {
@@ -23,6 +24,7 @@ class GoogleSafeBrowsingAdapter {
   }
 
   async lookup(query) {
+    if (!paidApiCallsEnabled()) throw new Error('Live provider calls disabled');
     if (!this._initialized) throw new Error('Provider not initialized');
 
     const { url } = query;
@@ -61,6 +63,7 @@ class GoogleSafeBrowsingAdapter {
   }
 
   async health() {
+    if (!paidApiCallsEnabled()) return false;
     try {
       const response = await fetch(`${this._baseUrl}/threatLists?key=${this._apiKey}`);
       return response.ok;

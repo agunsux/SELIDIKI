@@ -3,8 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "backend"
+    "backend",
+    "dashboard"
   ],
+  "scripts": {
+    "build": "npm run build --workspace dashboard"
+  },
   "dependencies": {
     "knex": "^3.3.0",
     "sqlite3": "^6.0.1"

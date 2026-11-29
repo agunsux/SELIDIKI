@@ -1,6 +1,8 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+const logger = require('../utils/logger');
+const { paidApiCallsEnabled } = require('../config/paidApiCalls');
 
 /**
  * Analyze content with Gemini AI for scam/fraud detection
@@ -12,7 +14,7 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
  */
 async function analyzeWithGemini({ input, type, isImage = false, domain }) {
   // If no API key, return heuristic result
-  if (!process.env.GEMINI_API_KEY) {
+  if (!paidApiCallsEnabled() || !process.env.GEMINI_API_KEY) {
     return heuristicAnalysis(input, type);
   }
 
@@ -47,8 +49,9 @@ async function analyzeWithGemini({ input, type, isImage = false, domain }) {
     const parsed = JSON.parse(text);
 
     return validateAndNormalize(parsed);
-  } catch (err) {
-    console.error('Gemini API error:', err);
+  } catch {
+    // Provider errors can embed request bodies and credentials; don't log them.
+    logger.error('Gemini API request failed');
     return heuristicAnalysis(input, type);
   }
 }
