@@ -1,0 +1,56 @@
+// repositories/index.js
+/**
+ * Single Repository Entry Point — SELIDIKI Backend
+ *
+ * Enforces strict layered boundaries:
+ *   routes -> services -> repositories -> database
+ *
+ * Swapping SQLite to Supabase PostgreSQL later requires touching ONLY backend/repositories/.
+ */
+
+// ── Hardened SQLite/Knex Domain Repositories ─────────────────────────
+const sqliteDb = require('./sqliteDb');
+const entityRepo = require('./EntityRepository');
+const communityReportRepo = require('./CommunityReportRepository');
+const disputeRepo = require('./DisputeRepository');
+const merchantRepo = require('./MerchantRepository');
+const intelligenceCollectorRepo = require('./IntelligenceCollectorRepository');
+const bankValidationCacheRepo = require('./BankValidationCacheRepository');
+const moderationAuditRepo = require('./ModerationAuditRepository');
+
+// ── Preserved Unified / Multi-Provider Repositories ──────────────────
+const phoneRepo = require('./PhoneRepository');
+const bankAccountRepo = require('./BankAccountRepository');
+const reportRepo = require('./ReportRepository');
+const historyRepo = require('./HistoryRepository');
+const userRepo = require('./UserRepository');
+const fraudEntityRepo = require('./firestore/FraudEntityRepository');
+const fraudReportRepo = require('./firestore/FraudReportRepository');
+const lookupLogRepo = require('./firestore/LookupLogRepository');
+const urlRepo = require('./firestore/UrlRepository');
+
+module.exports = {
+  // Hardened domain repositories
+  entityRepo,
+  communityReportRepo,
+  disputeRepo,
+  merchantRepo,
+  intelligenceCollectorRepo,
+  bankValidationCacheRepo,
+  moderationAuditRepo,
+
+  // Preserved legacy/unified repositories
+  phoneRepo,
+  bankAccountRepo,
+  reportRepo,
+  historyRepo,
+  userRepo,
+  fraudEntityRepo,
+  fraudReportRepo,
+  lookupLogRepo,
+  urlRepo,
+
+  // Lifecycle / testing hooks (encapsulated inside repositories/)
+  ensureSchema: () => sqliteDb.ensureReady(),
+  setDatabase: (customKnex) => sqliteDb.setDb(customKnex),
+};

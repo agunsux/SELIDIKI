@@ -1,9 +1,10 @@
+// routes/user.js
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const { verifyFirebaseToken } = require('../middleware/auth');
 const { hashPhone } = require('../utils/crypto');
-const { historyRepo, userRepo } = require('../config/repositoryResolver');
+const UserService = require('../services/userService');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'selidiki_secret_key_change_in_production';
 
@@ -26,24 +27,20 @@ router.post('/auth/send-otp', async (req, res) => {
       return res.apiError('Nomor HP tidak valid', 'Input tidak valid', 400);
     }
 
-    // Generate standard 6-digit OTP code
     const otp = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test' || cleanPhone === '81234567890'
       ? '123456'
       : Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Expire in 5 minutes
     const expires = Date.now() + 5 * 60 * 1000;
     otps.set(cleanPhone, { otp, expires });
-
-    console.log(`[AUTH] Sent OTP ${otp} to +62${cleanPhone}`);
 
     res.apiSuccess(
       { otp: (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') ? otp : undefined },
       'Kode OTP berhasil dikirim.'
     );
   } catch (err) {
-    console.error('Send OTP error:', err);
-    res.apiError(err.message, 'Gagal mengirim OTP', 500);
+    const status = err.statusCode || err.status || 500;
+    res.apiError(err.message, 'Gagal mengirim OTP', status);
   }
 });
 
@@ -74,23 +71,13 @@ router.post('/auth/verify-otp', async (req, res) => {
       return res.apiError('Kode OTP salah', 'Validasi gagal', 400);
     }
 
-    // OTP validated successfully, clear it
     otps.delete(cleanPhone);
 
-    // Normalize to +62 international format for consistency
     const normalizedPhone = cleanPhone.startsWith('62') ? cleanPhone : '62' + cleanPhone;
     const phoneHash = hashPhone(normalizedPhone);
 
-    let user = await userRepo.findByHash(phoneHash);
-    if (!user) {
-      user = await userRepo.insert({
-        phoneHash,
-        firebaseUid: null,
-        metadata: { source: 'otp_auth' },
-      });
-    }
+    const user = await UserService.findOrCreateByPhoneHash(phoneHash, { source: 'otp_auth' });
 
-    // Generate JWT token
     const token = jwt.sign(
       {
         uid: user.id,
@@ -115,8 +102,8 @@ router.post('/auth/verify-otp', async (req, res) => {
       'Verifikasi berhasil'
     );
   } catch (err) {
-    console.error('Verify OTP error:', err);
-    res.apiError(err.message, 'Proses verifikasi gagal', 500);
+    const status = err.statusCode || err.status || 500;
+    res.apiError(err.message, 'Proses verifikasi gagal', status);
   }
 });
 
@@ -132,15 +119,15 @@ router.delete('/data', verifyFirebaseToken, async (req, res) => {
       return res.apiError('user_hash wajib diisi', 'Input tidak valid', 400);
     }
 
-    await userRepo.deleteByHash(user_hash);
+    await UserService.deleteUserData(user_hash);
 
     res.apiSuccess(
       { deleted_at: new Date().toISOString() },
       'Semua data kamu telah dihapus dari sistem kami.'
     );
   } catch (err) {
-    console.error('Delete data error:', err);
-    res.apiError(err.message, 'Gagal menghapus data', 500);
+    const status = err.statusCode || err.status || 500;
+    res.apiError(err.message, 'Gagal menghapus data', status);
   }
 });
 
@@ -156,22 +143,23 @@ router.get('/history', verifyFirebaseToken, async (req, res) => {
       return res.apiError('user_hash wajib diisi', 'Input tidak valid', 400);
     }
 
-    const { data, total } = await historyRepo.findByUserHash(user_hash, parseInt(limit), parseInt(offset));
-    
+    const parsedLimit = parseInt(limit, 10) || 20;
+    const parsedOffset = parseInt(offset, 10) || 0;
+    const { data, total } = await UserService.getUserHistory(user_hash, parsedLimit, parsedOffset);
+
     res.apiSuccess(
       data,
       'Riwayat berhasil diambil',
       {
         total,
-        limit: parseInt(limit),
-        offset: parseInt(offset),
+        limit: parsedLimit,
+        offset: parsedOffset,
       }
     );
   } catch (err) {
-    console.error('Get history error:', err);
-    res.apiError(err.message, 'Gagal mengambil riwayat', 500);
+    const status = err.statusCode || err.status || 500;
+    res.apiError(err.message, 'Gagal mengambil riwayat', status);
   }
 });
 
 module.exports = router;
-

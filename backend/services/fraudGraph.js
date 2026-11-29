@@ -1,19 +1,13 @@
-const { getFirestore } = require('firebase-admin/firestore');
-
-let db;
-function getDb() {
-  if (!db) db = getFirestore();
-  return db;
-}
-
+// services/fraudGraph.js
 /**
- * Get phone reputation profile from Firestore
+ * FraudGraph Service — Delegated strictly through repositories/index.js (no direct DB access).
  */
+const { phoneRepo, bankAccountRepo, reportRepo } = require('../repositories');
+
 async function getPhoneProfile(phoneHash) {
   try {
-    const doc = await getDb().collection('phone_profiles').doc(phoneHash).get();
-
-    if (!doc.exists) {
+    const profile = await phoneRepo.findByHash(phoneHash);
+    if (!profile) {
       return {
         risk_score: 0,
         reports_count: 0,
@@ -23,111 +17,47 @@ async function getPhoneProfile(phoneHash) {
         first_reported: null,
       };
     }
-
-    return doc.data();
+    return {
+      risk_score: profile.riskScore || 0,
+      reports_count: profile.reportsCount || 0,
+      category: profile.category || null,
+      signals: profile.signals || [],
+      last_activity: profile.lastActivity || null,
+      first_reported: profile.firstReported || null,
+    };
   } catch (err) {
     console.error('getPhoneProfile error:', err);
     return { risk_score: 0, reports_count: 0, category: null, signals: [] };
   }
 }
 
-/**
- * Get bank account risk profile from Firestore
- */
 async function getAccountProfile(accountHash, bankCode) {
   try {
-    const docId = `${bankCode}_${accountHash}`;
-    const doc = await getDb().collection('account_profiles').doc(docId).get();
-
-    if (!doc.exists) {
+    const profile = await bankAccountRepo.findByHashAndBank(accountHash, bankCode);
+    if (!profile) {
       return { risk_score: 0, reports_count: 0, categories: [] };
     }
-
-    return doc.data();
+    return {
+      risk_score: profile.riskScore || 0,
+      reports_count: profile.reportsCount || 0,
+      categories: profile.categories || [],
+    };
   } catch (err) {
     console.error('getAccountProfile error:', err);
     return { risk_score: 0, reports_count: 0, categories: [] };
   }
 }
 
-/**
- * Create a fraud report and update target profile
- */
 async function createFraudReport(reportData) {
-  const db = getDb();
-  const batch = db.batch();
-
-  // Add report
-  const reportRef = db.collection('fraud_reports').doc(reportData.trackingId);
-  batch.set(reportRef, {
-    ...reportData,
-    created_at: new Date(),
-    verified: false,
-  });
-
-  // Update target profile risk score
-  const profileCollection =
-    reportData.targetType === 'account' ? 'account_profiles' : 'phone_profiles';
-
-  const profileRef = db.collection(profileCollection).doc(reportData.targetHash);
-  batch.set(
-    profileRef,
-    {
-      reports_count: require('firebase-admin/firestore').FieldValue.increment(1),
-      last_activity: new Date(),
-      risk_score: require('firebase-admin/firestore').FieldValue.increment(5), // Will be recalculated
-    },
-    { merge: true }
-  );
-
-  await batch.commit();
-  return reportData;
+  return reportRepo.insert(reportData);
 }
 
-/**
- * Get trending fraud reports
- */
 async function getTrendingReports({ limit = 10, category }) {
   try {
-    let query = getDb()
-      .collection('fraud_reports')
-      .where('verified', '==', true)
-      .orderBy('created_at', 'desc')
-      .limit(limit);
-
-    if (category) {
-      query = query.where('category', '==', category);
-    }
-
-    const snap = await query.get();
-    return snap.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-      created_at: doc.data().created_at?.toDate?.()?.toISOString(),
-    }));
+    return await reportRepo.findTrending({ limit, category });
   } catch (err) {
     console.error('getTrendingReports error:', err);
     return [];
-  }
-}
-
-/**
- * Save history service stub
- */
-async function saveToHistory({ userHash, inputType, riskScore, result }) {
-  try {
-    await getDb().collection('scan_history').add({
-      user_hash: userHash,
-      input_type: inputType,
-      risk_score: riskScore,
-      result_summary: {
-        status: result.status,
-        category: result.category,
-      },
-      created_at: new Date(),
-    });
-  } catch (err) {
-    console.error('saveToHistory error:', err);
   }
 }
 

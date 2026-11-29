@@ -31,13 +31,12 @@ module.exports = {
     CONFLICT_RATIO: -0.1,
   },
 
-  // Mapping of risk score to human‑readable label
+  // Mapping of risk score to non-definitive tiered risk label (UU PDP & Defamation Safety)
   LABEL_MAPPING: [
-    { max: 20, label: "AMAN" },
-    { max: 40, label: "RISIKO RENDAH" },
-    { max: 60, label: "PERLU HATI-HATI" },
-    { max: 80, label: "BERISIKO" },
-    { max: 100, label: "DIDUGA PENIPU" },
+    { max: 0, label: "BELUM_ADA_LAPORAN" },
+    { max: 39, label: "PERLU_DIWASPADAI" },
+    { max: 69, label: "INDIKASI_RISIKO" },
+    { max: 100, label: "RISIKO_TINGGI" },
   ],
 
   // Engine version identifier

@@ -19,7 +19,7 @@ class ReportRepository {
     try {
       const batch = db.batch();
 
-      // Add report
+      // Add report strictly in PENDING state — never inflate target profile risk_score before moderation
       const reportRef = db.collection('fraud_reports').doc(reportData.trackingId);
       batch.set(reportRef, {
         tracking_id: reportData.trackingId,
@@ -30,26 +30,10 @@ class ReportRepository {
         evidence_url: reportData.evidenceUrl || null,
         reporter_hash: reportData.reporterHash || null,
         confidence: reportData.confidence || 50,
+        status: 'PENDING',
         created_at: new Date(),
         verified: false,
       });
-
-      // Update target profile risk score (Firestore flow: +5 increment)
-      const profileCollection =
-        reportData.targetType === 'account' ? 'account_profiles' : 'phone_profiles';
-      
-      const docId = reportData.targetType === 'account' ? reportData.targetHash : reportData.targetHash;
-      const profileRef = db.collection(profileCollection).doc(docId);
-      
-      batch.set(
-        profileRef,
-        {
-          reports_count: require('firebase-admin/firestore').FieldValue.increment(1),
-          last_activity: new Date(),
-          risk_score: require('firebase-admin/firestore').FieldValue.increment(5),
-        },
-        { merge: true }
-      );
 
       await batch.commit();
       return reportData;

@@ -1,8 +1,13 @@
 // velocity/VelocityService.js
-// Orchestrates real-time fraud velocity detection, combining burst detection,
-// trend analysis, and threshold evaluation into a single service.
+/**
+ * VelocityService — Active Fraud Ring Detection
+ *
+ * Computes report velocity strictly from valid/non-rejected reports over rolling
+ * 1-hour and 24-hour windows, and compares current 24h vs previous 24h for trend.
+ * Delegates all persistence strictly through repositories/index.js.
+ */
 
-const db = require('../utils/db');
+const { communityReportRepo } = require('../repositories');
 const BurstDetector = require('./BurstDetector');
 const TrendAnalyzer = require('./TrendAnalyzer');
 const AlertThresholdEngine = require('./AlertThresholdEngine');
@@ -14,133 +19,153 @@ class VelocityService {
   }
 
   /**
-   * Calculate full velocity profile for an entity.
-   * @param {string} entityHash
-   * @returns {Promise<Object>} { velocity_score, trend, severity, is_active_attack, recommendation, metrics }
+   * Pure deterministic velocity calculation from rolling window counts.
+   *
+   * Tiers:
+   * - 0 reports in 24h -> score: 0, level: 'NORMAL', isAnomalous: false
+   * - 1–3 reports in 24h -> score: 5, level: 'ELEVATED', isAnomalous: false
+   * - 4–10 reports in 24h -> score: 15, level: 'HIGH', isAnomalous: true
+   * - >10 reports in 24h OR >=10 reports in 1h -> score: 25, level: 'CRITICAL', isAnomalous: true
+   *
+   * Trend (current 24h vs previous 24h):
+   * - ACCELERATING | INCREASING | STABLE | DECREASING
    */
-  async calculateVelocity(entityHash) {
-    const now = new Date();
-    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
-    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+  static computeFromCounts({ reportsLast1h = 0, reportsLast24h = 0, reportsPrev24h = 0 } = {}) {
+    const r1h = Math.max(0, Number(reportsLast1h) || 0);
+    const r24h = Math.max(0, Number(reportsLast24h) || 0);
+    const prev24h = Math.max(0, Number(reportsPrev24h) || 0);
 
-    // 1. Get time-based report counts
-    const [hourResult, dayResult, weekResult, prevWeekResult] = await Promise.all([
-      db.query('SELECT COUNT(*) AS cnt FROM fraud_events WHERE hash = $1 AND event_type = $2 AND timestamp >= $3',
-        [entityHash, 'report', oneHourAgo]),
-      db.query('SELECT COUNT(*) AS cnt FROM fraud_events WHERE hash = $1 AND event_type = $2 AND timestamp >= $3',
-        [entityHash, 'report', oneDayAgo]),
-      db.query('SELECT COUNT(*) AS cnt FROM fraud_events WHERE hash = $1 AND event_type = $2 AND timestamp >= $3',
-        [entityHash, 'report', oneWeekAgo]),
-      db.query('SELECT COUNT(*) AS cnt FROM fraud_events WHERE hash = $1 AND event_type = $2 AND timestamp >= $3 AND timestamp < $4',
-        [entityHash, 'report', twoWeeksAgo, oneWeekAgo]),
-    ]);
+    let score = 0;
+    let level = 'NORMAL';
+    let isAnomalous = false;
 
-    const reportsPerHour = parseInt(hourResult.rows[0].cnt, 10);
-    const reportsPerDay = parseInt(dayResult.rows[0].cnt, 10);
-    const reportsPerWeek = parseInt(weekResult.rows[0].cnt, 10);
-    const prevWeekReports = parseInt(prevWeekResult.rows[0].cnt, 10);
+    if (r24h > 10 || r1h >= 10) {
+      score = 25;
+      level = 'CRITICAL';
+      isAnomalous = true;
+    } else if (r24h >= 4) {
+      score = 15;
+      level = 'HIGH';
+      isAnomalous = true;
+    } else if (r24h >= 1) {
+      score = 5;
+      level = 'ELEVATED';
+      isAnomalous = false;
+    } else {
+      score = 0;
+      level = 'NORMAL';
+      isAnomalous = false;
+    }
 
-    // 2. Unique reporters & devices
-    const [reporterResult, deviceResult] = await Promise.all([
-      db.query('SELECT COUNT(DISTINCT reporter_hash) AS cnt FROM fraud_events WHERE hash = $1 AND event_type = $2 AND reporter_hash IS NOT NULL',
-        [entityHash, 'report']),
-      db.query(`SELECT COUNT(DISTINCT n.id) AS cnt
-       FROM graph_nodes n
-       JOIN graph_edges e ON (e.source_id = n.id OR e.target_id = n.id)
-       WHERE (e.source_id = $1 OR e.target_id = $1) AND n.type = 'device'`,
-        [entityHash]),
-    ]);
-
-    const uniqueReporters = parseInt(reporterResult.rows[0].cnt, 10);
-    const uniqueDevices = parseInt(deviceResult.rows[0].cnt, 10);
-
-    // 3. Burst detection
-    const burstResult = this.burstDetector.detect(reportsPerHour);
-
-    // 4. Trend analysis
-    const trendResult = TrendAnalyzer.analyze(reportsPerWeek, prevWeekReports || 1);
-
-    // 5. Velocity score (0-100)
-    const velocityScore = Math.min(100, Math.round(
-      Math.min(30, reportsPerHour * 5) +
-      Math.min(25, (reportsPerDay / 2)) +
-      Math.min(20, uniqueReporters * 4) +
-      Math.min(15, uniqueDevices * 5) +
-      (burstResult.is_burst ? 10 : 0)
-    ));
-
-    // 6. Severity
-    const severity = TrendAnalyzer.classifySeverity(trendResult.trend, reportsPerDay);
-
-    // 7. Active attack detection
-    const isActiveAttack = burstResult.is_burst &&
-      (trendResult.trend === 'escalating' || trendResult.trend === 'rising') &&
-      reportsPerHour >= 3;
-
-    // 8. Threshold evaluation
-    const metrics = {
-      reportsPerHour,
-      reportsPerDay,
-      reportsPerWeek,
-      uniqueReporters,
-      uniqueDevices,
-      burstScore: burstResult.burst_score,
-      velocityScore,
-    };
-    const alertsResult = this.thresholdEngine.evaluate(metrics);
-
-    // 9. Recommendation
-    const recommendation = VelocityService._generateRecommendation(
-      velocityScore, severity, isActiveAttack, alertsResult
-    );
+    const trend = VelocityService.computeTrend(r24h, prev24h, r1h);
 
     return {
-      velocity_score: velocityScore,
-      trend: trendResult.trend,
-      severity,
-      is_active_attack: isActiveAttack,
-      recommendation,
-      metrics: {
-        reports_per_hour: reportsPerHour,
-        reports_per_day: reportsPerDay,
-        reports_per_week: reportsPerWeek,
-        unique_reporters: uniqueReporters,
-        unique_devices: uniqueDevices,
-      },
-      burst: burstResult,
-      trend_analysis: trendResult,
-      alerts: alertsResult,
+      reportsLast24h: r24h,
+      reportsLast1h: r1h,
+      score,
+      level,
+      trend,
+      isAnomalous,
     };
   }
 
   /**
-   * Configure velocity service thresholds at runtime.
-   * @param {Object} config
+   * Compare current 24h volume against previous 24h volume.
+   * @returns {'ACCELERATING'|'INCREASING'|'STABLE'|'DECREASING'}
    */
+  static computeTrend(reportsLast24h, reportsPrev24h, reportsLast1h = 0) {
+    if (reportsLast24h === 0 && reportsPrev24h === 0) {
+      return 'STABLE';
+    }
+    if (reportsLast24h === 0 && reportsPrev24h > 0) {
+      return 'DECREASING';
+    }
+    if (reportsPrev24h === 0 && reportsLast24h > 0) {
+      return reportsLast24h >= 4 || reportsLast1h >= 3 ? 'ACCELERATING' : 'INCREASING';
+    }
+
+    const changeRatio = (reportsLast24h - reportsPrev24h) / reportsPrev24h;
+    if (changeRatio >= 0.5) return 'ACCELERATING';
+    if (changeRatio > 0.1) return 'INCREASING';
+    if (changeRatio < -0.1) return 'DECREASING';
+    return 'STABLE';
+  }
+
+  /**
+   * Evaluate velocity for an entity ID or lookup hash using valid/non-rejected reports.
+   */
+  static async evaluate(entityIdOrHash, { now = new Date() } = {}) {
+    if (!entityIdOrHash) {
+      return VelocityService.computeFromCounts({
+        reportsLast1h: 0,
+        reportsLast24h: 0,
+        reportsPrev24h: 0,
+      });
+    }
+
+    const counts = await communityReportRepo.getVelocityCounts(entityIdOrHash, now);
+    return VelocityService.computeFromCounts(counts);
+  }
+
+  /**
+   * Instance method preserving backward compatibility with intelligence routes.
+   */
+  async calculateVelocity(entityIdOrHash, options = {}) {
+    const v = await VelocityService.evaluate(entityIdOrHash, options);
+    const burstResult = this.burstDetector.detect(v.reportsLast1h);
+    const alertsResult = this.thresholdEngine.evaluate({
+      reportsPerHour: v.reportsLast1h,
+      reportsPerDay: v.reportsLast24h,
+      reportsPerWeek: v.reportsLast24h,
+      uniqueReporters: 0,
+      uniqueDevices: 0,
+      burstScore: burstResult.burst_score,
+      velocityScore: v.score,
+    });
+
+    const severity = v.level.toLowerCase();
+    const isActiveAttack = v.isAnomalous && (v.trend === 'ACCELERATING' || v.level === 'CRITICAL');
+    const recommendation = VelocityService._generateRecommendation(
+      v.score,
+      severity,
+      isActiveAttack,
+      alertsResult
+    );
+
+    return {
+      ...v,
+      velocity_score: v.score,
+      severity,
+      is_active_attack: isActiveAttack,
+      recommendation,
+      metrics: {
+        reports_per_hour: v.reportsLast1h,
+        reports_per_day: v.reportsLast24h,
+      },
+      burst: burstResult,
+      alerts: alertsResult,
+    };
+  }
+
   configure(config = {}) {
     if (config.burst) this.burstDetector.configure(config.burst);
     if (config.thresholds) this.thresholdEngine.updateThresholds(config.thresholds);
   }
 
-  /**
-   * Generate human-readable recommendation based on velocity data.
-   */
   static _generateRecommendation(score, severity, isActiveAttack, alerts) {
     if (isActiveAttack) {
-      return 'Laporan mencurigakan terdeteksi dengan pola lonjakan aktif. Segera verifikasi dan ambil tindakan pencegahan.';
+      return 'Terdeteksi lonjakan laporan aktif pada entitas ini. Disarankan menunda transaksi dan melakukan verifikasi resmi.';
     }
-    if (severity === 'critical' || score >= 80) {
-      return 'Aktivitas sangat tinggi. Rekomendasi: tingkatkan monitoring, verifikasi semua laporan baru segera.';
+    if (severity === 'critical' || score >= 25) {
+      return 'Aktivitas pelaporan sangat tinggi. Prioritaskan peninjauan moderasi dan hindari transaksi tanpa verifikasi.';
     }
-    if (severity === 'high' || score >= 50) {
-      return 'Aktivitas meningkat. Rekomendasi: pantau perkembangan, verifikasi laporan secara berkala.';
+    if (severity === 'high' || score >= 15) {
+      return 'Aktivitas pelaporan meningkat signifikan. Pantau perkembangan dan lakukan verifikasi tambahan.';
     }
-    if (alerts.total_alerts > 0) {
-      return 'Beberapa ambang batas terlewati. Review laporan dan evaluasi kebutuhan tindakan.';
+    if (alerts && alerts.total_alerts > 0) {
+      return 'Beberapa ambang batas aktivitas terlewati. Lakukan evaluasi lebih lanjut.';
     }
-    return 'Aktivitas dalam batas normal. Pantau secara rutin.';
+    return 'Aktivitas pelaporan berada dalam batas normal.';
   }
 }
 

@@ -2,10 +2,39 @@
 const knex = require('knex');
 const path = require('path');
 
-module.exports = knex({
-  client: 'sqlite3',
-  connection: {
-    filename: path.resolve(__dirname, '../data/db.sqlite'),
-  },
-  useNullAsDefault: true,
-});
+function configureSqlitePragmas(conn, done) {
+  conn.run('PRAGMA journal_mode = WAL;', (walErr) => {
+    if (walErr) return done(walErr);
+    conn.run('PRAGMA synchronous = NORMAL;', (syncErr) => {
+      if (syncErr) return done(syncErr);
+      conn.run('PRAGMA foreign_keys = ON;', (fkErr) => {
+        if (fkErr) return done(fkErr);
+        conn.run('PRAGMA busy_timeout = 5000;', done);
+      });
+    });
+  });
+}
+
+function createKnexInstance(filename) {
+  const dbPath = filename || process.env.SQLITE_DB_PATH || path.resolve(__dirname, '../data/db.sqlite');
+  return knex({
+    client: 'sqlite3',
+    connection: {
+      filename: dbPath,
+    },
+    useNullAsDefault: true,
+    pool: {
+      // SQLite supports a single concurrent writer; serializing through 1 pooled connection
+      // combined with WAL + busy_timeout prevents SQLITE_BUSY lock-upgrade deadlocks and lost updates.
+      min: 1,
+      max: 1,
+      afterCreate: (conn, done) => configureSqlitePragmas(conn, done),
+    },
+  });
+}
+
+const defaultKnex = createKnexInstance();
+defaultKnex.createKnexInstance = createKnexInstance;
+defaultKnex.configureSqlitePragmas = configureSqlitePragmas;
+
+module.exports = defaultKnex;

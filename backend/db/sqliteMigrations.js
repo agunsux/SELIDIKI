@@ -1,0 +1,267 @@
+// db/sqliteMigrations.js
+/**
+ * Additive, idempotent SQLite schema migrations for SELIDIKI backend.
+ * Never drops existing tables or data.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const migratedInstances = new WeakSet();
+
+async function ensureHardeningSchema(knex) {
+  if (migratedInstances.has(knex)) {
+    return;
+  }
+
+  const filename = knex?.client?.config?.connection?.filename;
+  if (filename && filename !== ':memory:') {
+    const dir = path.dirname(filename);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+  }
+
+  // 1. Preserve existing legacy tables (phone_nodes, risk_scores)
+  if (!(await knex.schema.hasTable('phone_nodes'))) {
+    await knex.schema.createTable('phone_nodes', (table) => {
+      table.increments('id').primary();
+      table.string('phone_hash').unique().notNullable();
+      table.string('country_code');
+      table.integer('risk_score').defaultTo(0);
+      table.integer('report_count').defaultTo(0);
+      table.timestamp('last_seen').defaultTo(knex.fn.now());
+      table.string('status').defaultTo('active');
+    });
+  }
+
+  if (!(await knex.schema.hasTable('risk_scores'))) {
+    await knex.schema.createTable('risk_scores', (table) => {
+      table.increments('id').primary();
+      table.string('entity_id').notNullable();
+      table.string('entity_type').notNullable();
+      table.integer('score').notNullable();
+      table.text('factors');
+      table.float('confidence').notNullable();
+      table.timestamp('created_at').defaultTo(knex.fn.now());
+      table.timestamp('updated_at').defaultTo(knex.fn.now());
+      table.index(['entity_id', 'entity_type']);
+    });
+  }
+
+  // 2. Canonical Entities table
+  if (!(await knex.schema.hasTable('entities'))) {
+    await knex.schema.createTable('entities', (table) => {
+      table.string('id', 64).primary();
+      table.string('entity_type', 32).notNullable();
+      table.string('lookup_hash', 128).unique().notNullable();
+      table.string('bank_code', 32);
+      table.string('masked_display', 128).notNullable();
+      table.string('account_holder_name', 255);
+      table.integer('name_validated').notNullable().defaultTo(0);
+      table.integer('risk_score').notNullable().defaultTo(0);
+      table.integer('approved_reports_count').notNullable().defaultTo(0);
+      table.string('primary_category', 64);
+      table.string('first_reported_at', 64);
+      table.string('last_reported_at', 64);
+      table.string('created_at', 64).notNullable();
+      table.string('updated_at', 64).notNullable();
+      table.index(['lookup_hash']);
+      table.index(['entity_type', 'risk_score']);
+    });
+  }
+
+  // 3. Fraud Reports table (additive columns if table already exists)
+  if (!(await knex.schema.hasTable('fraud_reports'))) {
+    await knex.schema.createTable('fraud_reports', (table) => {
+      table.increments('id').primary();
+      table.string('tracking_id', 64).unique();
+      table.string('entity_id', 64);
+      table.string('reporter_id', 128).notNullable();
+      table.string('target_hash', 128).notNullable();
+      table.string('target_type', 32).notNullable();
+      table.string('bank_code', 32);
+      table.string('category', 64).notNullable();
+      table.text('description');
+      table.text('evidence');
+      table.text('evidence_url');
+      table.string('province', 64);
+      table.string('status', 32).notNullable().defaultTo('PENDING');
+      table.string('moderator_id', 128);
+      table.text('moderation_note');
+      table.string('moderated_at', 64);
+      table.integer('confidence').defaultTo(50);
+      table.string('created_at', 64).notNullable();
+      table.string('updated_at', 64);
+      table.index(['target_hash', 'created_at']);
+      table.index(['entity_id', 'status', 'created_at']);
+      table.index(['entity_id', 'reporter_id', 'status']);
+    });
+    await knex.raw(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_active_dedup ON fraud_reports (entity_id, reporter_id) WHERE status IN ('PENDING', 'APPROVED')"
+    );
+  } else {
+    const additiveColumns = [
+      ['tracking_id', (t) => t.string('tracking_id', 64)],
+      ['entity_id', (t) => t.string('entity_id', 64)],
+      ['bank_code', (t) => t.string('bank_code', 32)],
+      ['description', (t) => t.text('description')],
+      ['evidence_url', (t) => t.text('evidence_url')],
+      ['province', (t) => t.string('province', 64)],
+      ['status', (t) => t.string('status', 32).notNullable().defaultTo('PENDING')],
+      ['moderator_id', (t) => t.string('moderator_id', 128)],
+      ['moderation_note', (t) => t.text('moderation_note')],
+      ['moderated_at', (t) => t.string('moderated_at', 64)],
+      ['confidence', (t) => t.integer('confidence').defaultTo(50)],
+      ['updated_at', (t) => t.string('updated_at', 64)],
+    ];
+
+    for (const [colName, addCol] of additiveColumns) {
+      const exists = await knex.schema.hasColumn('fraud_reports', colName);
+      if (!exists) {
+        await knex.schema.alterTable('fraud_reports', (table) => {
+          addCol(table);
+        });
+      }
+    }
+
+    await knex.raw(
+      'CREATE INDEX IF NOT EXISTS idx_fraud_reports_entity_status_created ON fraud_reports (entity_id, status, created_at)'
+    );
+    await knex.raw(
+      'CREATE INDEX IF NOT EXISTS idx_fraud_reports_dedup ON fraud_reports (entity_id, reporter_id, status)'
+    );
+    await knex.raw(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_tracking_id ON fraud_reports (tracking_id)'
+    );
+    await knex.raw(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_active_dedup ON fraud_reports (entity_id, reporter_id) WHERE status IN ('PENDING', 'APPROVED')"
+    );
+  }
+
+  // 4. Risk Score History (auditable cumulative ledger)
+  if (!(await knex.schema.hasTable('risk_score_history'))) {
+    await knex.schema.createTable('risk_score_history', (table) => {
+      table.string('id', 64).primary();
+      table.string('entity_id', 64).notNullable();
+      table.integer('previous_score').notNullable();
+      table.integer('delta').notNullable();
+      table.integer('new_score').notNullable();
+      table.text('reason').notNullable();
+      table.string('source_type', 64).notNullable();
+      table.string('source_ref_id', 128);
+      table.string('created_at', 64).notNullable();
+      table.index(['entity_id', 'created_at']);
+    });
+  }
+
+  // 5. Disputes table
+  if (!(await knex.schema.hasTable('disputes'))) {
+    await knex.schema.createTable('disputes', (table) => {
+      table.string('id', 64).primary();
+      table.string('entity_id', 64).notNullable();
+      table.string('claimant_contact_hash', 128).notNullable();
+      table.text('reason').notNullable();
+      table.text('evidence_ref');
+      table.string('status', 32).notNullable().defaultTo('OPEN');
+      table.text('admin_note');
+      table.string('created_at', 64).notNullable();
+      table.string('updated_at', 64).notNullable();
+      table.index(['entity_id', 'status']);
+    });
+  }
+
+  // 6. Verified Merchants (Trust-Badge profiles)
+  if (!(await knex.schema.hasTable('merchants'))) {
+    await knex.schema.createTable('merchants', (table) => {
+      table.string('id', 64).primary();
+      table.string('slug', 128).unique().notNullable();
+      table.string('name', 255).notNullable();
+      table.string('category', 64);
+      table.string('official_phone_masked', 64);
+      table.string('official_phone_hash', 128);
+      table.string('official_bank_code', 32);
+      table.string('official_account_masked', 64);
+      table.string('official_account_hash', 128);
+      table.string('trust_badge', 64).notNullable().defaultTo('VERIFIED_MERCHANT');
+      table.string('status', 32).notNullable().defaultTo('CLEAN');
+      table.string('verified_at', 64);
+      table.string('created_at', 64).notNullable();
+      table.string('updated_at', 64).notNullable();
+      table.index(['slug']);
+    });
+  }
+
+  // 7. Append-Only Lookup Logs (FraudDataCollector)
+  if (!(await knex.schema.hasTable('lookup_logs'))) {
+    await knex.schema.createTable('lookup_logs', (table) => {
+      table.string('id', 64).primary();
+      table.string('query_id', 64).notNullable();
+      table.string('entity_id', 64);
+      table.string('entity_type', 32).notNullable();
+      table.string('lookup_hash', 128).notNullable();
+      table.integer('risk_score').notNullable().defaultTo(0);
+      table.string('risk_label', 64);
+      table.integer('cache_hit').notNullable().defaultTo(0);
+      table.string('actor_hash', 128);
+      table.text('metadata');
+      table.string('created_at', 64).notNullable();
+      table.index(['lookup_hash', 'created_at']);
+    });
+  }
+
+  // 8. Append-Only Fraud Signals (Scam text intelligence)
+  if (!(await knex.schema.hasTable('fraud_signals'))) {
+    await knex.schema.createTable('fraud_signals', (table) => {
+      table.string('id', 64).primary();
+      table.string('query_id', 64);
+      table.string('signal_type', 64).notNullable();
+      table.string('source', 32).notNullable();
+      table.integer('risk_score').notNullable().defaultTo(0);
+      table.text('extracted_entities');
+      table.text('signals_json');
+      table.string('text_hash', 128);
+      table.string('created_at', 64).notNullable();
+      table.index(['signal_type', 'created_at']);
+    });
+  }
+
+  // 9. Moderation & Dispute Audit Logs
+  if (!(await knex.schema.hasTable('moderation_audit_logs'))) {
+    await knex.schema.createTable('moderation_audit_logs', (table) => {
+      table.string('id', 64).primary();
+      table.string('action', 64).notNullable();
+      table.string('actor_id', 128);
+      table.string('target_type', 64).notNullable();
+      table.string('target_id', 128).notNullable();
+      table.text('details');
+      table.string('created_at', 64).notNullable();
+      table.index(['target_type', 'target_id']);
+    });
+  }
+
+  // 10. Bank Validation Cache (prevents duplicate paid provider hits)
+  if (!(await knex.schema.hasTable('bank_validation_cache'))) {
+    await knex.schema.createTable('bank_validation_cache', (table) => {
+      table.string('lookup_key', 128).primary();
+      table.string('bank_code', 32).notNullable();
+      table.string('account_holder_name', 255);
+      table.integer('name_validated').notNullable().defaultTo(0);
+      table.string('provider_id', 64);
+      table.string('expires_at', 64).notNullable();
+      table.string('created_at', 64).notNullable();
+    });
+  }
+
+  migratedInstances.add(knex);
+}
+
+function resetMigrationCache(knex) {
+  if (knex) {
+    migratedInstances.delete(knex);
+  }
+}
+
+module.exports = {
+  ensureHardeningSchema,
+  resetMigrationCache,
+};

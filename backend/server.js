@@ -74,8 +74,8 @@ app.use(cors({
     'http://localhost:5173',
     'http://localhost:3000',
   ],
-  methods: ['GET', 'POST', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Request-ID'],
 }));
 app.use(express.json({ limit: '10mb' })); // For image uploads
 app.use(morgan('combined'));
@@ -86,8 +86,8 @@ app.use(responseFormatter);
 // ── Rate Limiting ─────────────────────────────────────────
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
-  message: { error: 'Terlalu banyak permintaan. Coba lagi dalam 15 menit.' },
+  max: () => parseInt(process.env.API_RATE_LIMIT_MAX || '200', 10),
+  message: { error: 'RATE_LIMITED', message: 'Terlalu banyak permintaan. Coba lagi dalam 15 menit.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -103,6 +103,8 @@ app.use('/api/v1/scan', strictLimiter);
 app.use('/api/v1/report', strictLimiter);
 
 // ── Routes ────────────────────────────────────────────────
+const v1HardenedRoutes = require('./routes/v1Hardened');
+app.use('/api/v1', v1HardenedRoutes);
 app.use('/api/v1/scan', scanRoutes);
 app.use('/api/v1/check', checkRoutes);
 app.use('/api/v1/report', reportRoutes);
@@ -347,10 +349,30 @@ app.use((req, res) => {
 
 // ── Error Handler ─────────────────────────────────────────
 app.use((err, req, res, next) => {
-  console.error('Error:', err.stack);
-  res.status(500).json({
-    error: 'Internal server error',
-    message: process.env.NODE_ENV === 'development' ? err.message : undefined,
+  // Handle malformed JSON payloads cleanly as HTTP 400
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({
+      error: 'INVALID_JSON',
+      message: 'Format JSON tidak valid',
+      statusCode: 400,
+    });
+  }
+
+  const statusCode = err?.statusCode || err?.status;
+  if (statusCode && statusCode >= 400 && statusCode < 500) {
+    return res.status(statusCode).json({
+      error: err.code || 'REQUEST_ERROR',
+      message: err.message || 'Permintaan tidak valid',
+      statusCode,
+      ...(err.details ? { details: err.details } : {}),
+    });
+  }
+
+  console.error('Error:', err.stack || err.message);
+  return res.status(500).json({
+    error: 'INTERNAL_SERVER_ERROR',
+    message: process.env.NODE_ENV === 'development' ? err.message : 'Terjadi kesalahan pada server',
+    statusCode: 500,
   });
 });
 

@@ -1,0 +1,274 @@
+// services/scamAnalyzerService.js
+/**
+ * ScamAnalyzerService — Indonesian Chat / OCR Scam Text Intelligence Engine
+ *
+ * Detects:
+ *  - Phishing links & suspicious shorteners / typosquatted domains
+ *  - OTP / PIN / CVV / password requests
+ *  - Fake prizes / undian / giveaway lures
+ *  - .APK malware invites (undangan nikah, resi paket, surat tilang)
+ *  - Non-escrow DP pressure & COD refusal
+ *  - Bank / OJK / Kominfo impersonation & artificial urgency
+ *
+ * Extracts embedded Indonesian phone numbers & bank/e-wallet accounts (masked + hashed),
+ * enriches with local entity risk scores, and logs non-blocking fraud signals.
+ */
+
+const { v4: uuidv4 } = require('uuid');
+const { entityRepo } = require('../repositories');
+const EntityNormalizer = require('../utils/entityNormalizer');
+const FraudDataCollector = require('../data/FraudDataCollector');
+const {
+  scoreToRiskLabel,
+  buildDisplayMessage,
+  DISPUTE_URL,
+} = require('../utils/riskLabels');
+const { ValidationError, UnprocessableEntityError } = require('../utils/errors');
+
+const MAX_TEXT_LENGTH = 10000;
+
+const SCAM_RULES = [
+  {
+    code: 'APK_MALWARE_LURE',
+    category: 'apk_malware',
+    weight: 35,
+    patterns: [
+      /\.apk\b/i,
+      /\bfile\s+apk\b/i,
+      /\binstall\s+(aplikasi|apk)\b/i,
+      /\bundangan\s+(nikah|pernikahan|digital)\b/i,
+      /\b(lihat|cek)\s+(foto\s+)?(paket|resi)\b/i,
+      /\bsurat\s+tilang\b/i,
+    ],
+    explanation: 'Terdeteksi indikasi modus file .APK / undangan digital / resi paket yang sering disalahgunakan untuk pencurian data.',
+  },
+  {
+    code: 'OTP_PIN_REQUEST',
+    category: 'social_engineering',
+    weight: 35,
+    patterns: [
+      /\bkode\s*otp\b/i,
+      /\botp\b/i,
+      /\bpin\s*(atm|mbanking|m-banking|brimo|livin|bca|dana|ovo|gopay)\b/i,
+      /\b(cvv|cvc)\b/i,
+      /\b(kirim|berikan|sebutkan|masukkan)\s+(kode\s+)?(verifikasi|rahasia|pin|password)\b/i,
+    ],
+    explanation: 'Terdeteksi permintaan kode OTP, PIN, CVV, atau kredensial rahasia. Institusi resmi tidak pernah meminta data ini.',
+  },
+  {
+    code: 'PHISHING_LINK',
+    category: 'phishing',
+    weight: 25,
+    patterns: [
+      /https?:\/\/[^\s]*\.(xyz|top|site|click|icu|buzz|info|tk|ml|ga|cf)\b/i,
+      /https?:\/\/(bit\.ly|tinyurl\.com|s\.id|cutt\.ly|shorturl\.at|rebrand\.ly)\/[^\s]+/i,
+      /https?:\/\/\d{1,3}(?:\.\d{1,3}){3}[^\s]*/i,
+      /https?:\/\/[^\s]*(verifikasi|blokir|tarif|hadiah|claim|klaim|login|update)[^\s]*/i,
+      /\bklik\s+(link|tautan)\s+(berikut|ini|di\s*bawah)\b/i,
+    ],
+    explanation: 'Terdeteksi tautan mencurigakan atau pemendek URL yang berpotensi mengarah ke halaman phishing.',
+  },
+  {
+    code: 'FAKE_PRIZE',
+    category: 'fake_prize',
+    weight: 25,
+    patterns: [
+      /\bselamat\s+(anda\s+)?(menang|terpilih|mendapatkan)\b/i,
+      /\bpemenang\s+(undian|hadiah|giveaway)\b/i,
+      /\bklaim\s+hadiah\b/i,
+      /\bhadiah\s+(uang\s+tunai|mobil|motor|juta|miliar)\b/i,
+      /\bbiaya\s+(admin|pajak)\s+(hadiah|pemenang|pencairan)\b/i,
+      /\bdana\s+kaget\b.*\b(klik|klaim|transfer)\b/i,
+    ],
+    explanation: 'Terdeteksi pola klaim hadiah atau undian tidak terverifikasi yang sering digunakan dalam modus penipuan.',
+  },
+  {
+    code: 'NON_ESCROW_DP_PRESSURE_COD_REFUSAL',
+    category: 'marketplace_scam',
+    weight: 25,
+    patterns: [
+      /\b(wajib|harus)\s+dp\b/i,
+      /\bdp\s+(dulu|duluan|minimal|sekarang|50%)\b/i,
+      /\b(tidak\s+bisa|tolak|no|anti|tanpa)\s+cod\b/i,
+      /\b(tanpa|no|tidak\s+terima)\s+(rekber|escrow|aplikasi)\b/i,
+      /\b(transfer|tf)\s+langsung\b/i,
+      /\btransaksi\s+di\s+luar\s+(aplikasi|tokopedia|shopee|bukalapak)\b/i,
+    ],
+    explanation: 'Terdeteksi tekanan pembayaran DP di luar rekening bersama (escrow) atau penolakan COD.',
+  },
+  {
+    code: 'URGENCY_IMPERSONATION',
+    category: 'impersonation',
+    weight: 15,
+    patterns: [
+      /\b(rekening|akun)\s+(anda\s+)?akan\s+diblokir\b/i,
+      /\b(perubahan|kenaikan)\s+tarif\s+(transaksi|transfer)\b/i,
+      /\b(segera|darurat|batas\s+waktu|dalam\s+1x24\s+jam|hangus)\b/i,
+      /\b(cs\s+resmi|pihak\s+bank|petugas\s+ojk|admin\s+resmi)\b/i,
+    ],
+    explanation: 'Terdeteksi bahasa urgensi atau klaim impersonasi institusi resmi untuk menekan keputusan cepat.',
+  },
+];
+
+const BANK_EXTRACTION_REGEX =
+  /\b(BCA|BRI|BNI|MANDIRI|BSI|BTN|CIMB|PERMATA|SEABANK|JAGO|NEO|BLU|DANAMON|OCBC|PANIN|MEGA|DANA|OVO|GOPAY|GO-PAY|SHOPEEPAY|SPAY|LINKAJA)\b[\s:\-\/#]*(?:no\.?\s*rek(?:ening)?|rek(?:ening)?|a\/n|nomor)?[\s:\-\/#]*(\d[\d\s\-]{5,22}\d)/gi;
+
+const PHONE_EXTRACTION_REGEX = /(?<!\d)(?:\+62|62|0)8[\d\s\-\.]{7,15}\d(?!\d)/g;
+
+class ScamAnalyzerService {
+  /**
+   * Analyze Indonesian chat/OCR text for scam patterns and extract embedded phone/bank entities.
+   * @param {{ text?: string, message?: string, source?: string, queryId?: string }} params
+   */
+  static async analyzeText({ text, message, source = 'chat', queryId = null } = {}) {
+    const rawText = text !== undefined ? text : message;
+    if (typeof rawText !== 'string' || rawText.trim().length === 0) {
+      throw new ValidationError('Field "text" wajib diisi dan tidak boleh kosong', 'MISSING_TEXT');
+    }
+    if (rawText.length > MAX_TEXT_LENGTH) {
+      throw new UnprocessableEntityError(
+        `Teks terlalu panjang (maksimal ${MAX_TEXT_LENGTH} karakter)`,
+        'TEXT_TOO_LONG'
+      );
+    }
+
+    const resolvedQueryId = queryId || uuidv4();
+    const signals = [];
+    let contentScore = 0;
+
+    for (const rule of SCAM_RULES) {
+      let matched = null;
+      for (const regex of rule.patterns) {
+        const match = rawText.match(regex);
+        if (match) {
+          matched = match[0];
+          break;
+        }
+      }
+      if (matched) {
+        contentScore += rule.weight;
+        signals.push({
+          code: rule.code,
+          category: rule.category,
+          weight: rule.weight,
+          matchedSnippet: EntityNormalizer.redactForLogs(matched),
+          explanation: rule.explanation,
+        });
+      }
+    }
+
+    contentScore = Math.min(100, contentScore);
+
+    // Extract embedded bank/e-wallet accounts and phone numbers
+    const extractedMap = new Map();
+
+    // 1. Bank / E-wallet accounts first
+    const bankDigitsSeen = new Set();
+    let bankMatch;
+    BANK_EXTRACTION_REGEX.lastIndex = 0;
+    while ((bankMatch = BANK_EXTRACTION_REGEX.exec(rawText)) !== null) {
+      const rawBank = bankMatch[1];
+      const rawDigits = bankMatch[2];
+      try {
+        const normalized = EntityNormalizer.normalizeBankAccount(rawDigits, rawBank);
+        bankDigitsSeen.add(normalized.accountNumber);
+        if (!extractedMap.has(normalized.lookupHash)) {
+          extractedMap.set(normalized.lookupHash, normalized);
+        }
+      } catch {
+        // Ignore non-valid candidate
+      }
+    }
+
+    // 2. Phone numbers (skip numbers already captured as e-wallet account numbers unless distinct)
+    let phoneMatch;
+    PHONE_EXTRACTION_REGEX.lastIndex = 0;
+    while ((phoneMatch = PHONE_EXTRACTION_REGEX.exec(rawText)) !== null) {
+      const candidate = phoneMatch[0].trim();
+      const digitsOnly = candidate.replace(/\D/g, '');
+      if (bankDigitsSeen.has(digitsOnly)) {
+        continue;
+      }
+      try {
+        const normalized = EntityNormalizer.normalizePhone(candidate);
+        if (!extractedMap.has(normalized.lookupHash)) {
+          extractedMap.set(normalized.lookupHash, normalized);
+        }
+      } catch {
+        // Ignore invalid phone candidate
+      }
+    }
+
+    // Enrich extracted entities with existing DB risk score (read-only lookup)
+    const extractedEntities = [];
+    let maxLinkedEntityReportScore = 0;
+
+    for (const norm of extractedMap.values()) {
+      const dbEntity = await entityRepo.findByLookupHash(norm.lookupHash).catch(() => null);
+      const entityRiskScore = dbEntity ? dbEntity.riskScore : 0;
+      if (entityRiskScore > maxLinkedEntityReportScore) {
+        maxLinkedEntityReportScore = entityRiskScore;
+      }
+      extractedEntities.push({
+        type: norm.type,
+        bankCode: norm.bankCode,
+        maskedDisplay: norm.maskedDisplay,
+        lookupHash: norm.lookupHash,
+        knownRiskScore: entityRiskScore,
+        knownRiskLabel: scoreToRiskLabel(entityRiskScore),
+      });
+    }
+
+    const baseScore = 0;
+    const reportsScore = maxLinkedEntityReportScore;
+    const velocityScore = 0;
+    const totalScore = Math.max(
+      0,
+      Math.min(100, baseScore + contentScore + reportsScore + velocityScore)
+    );
+    const label = scoreToRiskLabel(totalScore);
+    const displayMessage = buildDisplayMessage(label, 'NONE');
+    const nowIso = new Date().toISOString();
+
+    // Non-blocking append-only fraud signal logging (store text hash only, never raw PII text)
+    const textHash = EntityNormalizer.computeScopedHash('scam_text', rawText.trim());
+    FraudDataCollector.recordFraudSignalAsync({
+      queryId: resolvedQueryId,
+      signalType: signals.length > 0 ? signals[0].code : 'CLEAN_TEXT',
+      source: String(source || 'chat'),
+      riskScore: totalScore,
+      extractedEntities: extractedEntities.map((e) => ({
+        type: e.type,
+        bankCode: e.bankCode,
+        lookupHash: e.lookupHash,
+      })),
+      signals: signals.map((s) => ({ code: s.code, category: s.category, weight: s.weight })),
+      textHash,
+    });
+
+    return {
+      queryId: resolvedQueryId,
+      source: String(source || 'chat'),
+      risk: {
+        score: totalScore,
+        label,
+        displayMessage,
+        breakdown: {
+          base: baseScore,
+          content: contentScore,
+          reports: reportsScore,
+          velocity: velocityScore,
+        },
+      },
+      signals,
+      extractedEntities,
+      dataFreshness: nowIso,
+      actions: {
+        canReport: true,
+        disputeUrl: DISPUTE_URL,
+      },
+    };
+  }
+}
+
+module.exports = ScamAnalyzerService;

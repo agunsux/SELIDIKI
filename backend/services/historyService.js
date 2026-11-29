@@ -1,35 +1,18 @@
-const { getFirestore } = require('firebase-admin/firestore');
-
-let db;
-function getDb() {
-  try {
-    if (!db) db = getFirestore();
-    return db;
-  } catch {
-    return null;
-  }
-}
-
+// services/historyService.js
 /**
- * Save scan to user history
+ * History Service — Delegated strictly through repositories/index.js (no direct DB access).
  */
-async function saveToHistory({ userHash, inputType, riskScore, result }) {
-  const db = getDb();
-  if (!db) return; // Firebase not initialized in dev
+const { historyRepo } = require('../repositories');
 
+async function saveToHistory({ userHash, inputType, riskScore, result }) {
   try {
-    await db.collection('scan_history').add({
-      user_hash: userHash,
-      input_type: inputType,
-      risk_score: riskScore,
-      result_summary: {
-        status: result.status,
-        category: result.category,
-      },
-      created_at: new Date(),
+    await historyRepo.insert({
+      userHash,
+      inputType,
+      riskScore,
+      result,
     });
   } catch (err) {
-    // Non-critical — don't fail the scan if history save fails
     console.warn('saveToHistory: failed (non-critical):', err.message);
   }
 }

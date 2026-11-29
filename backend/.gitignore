@@ -5,4 +5,7 @@ data/
 .env
 .env.local
 *.sqlite
-
+*.sqlite-wal
+*.sqlite-shm
+seeds/*.local.json
+seeds/*.local.csv

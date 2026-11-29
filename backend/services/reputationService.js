@@ -3,7 +3,7 @@
 const { v4: uuidv4 } = require('uuid');
 const EntityResolver = require('./entityResolver');
 const CacheProvider = require('../utils/cacheProvider');
-const { fraudEntityRepo, fraudReportRepo, lookupLogRepo } = require('../config/repositoryResolver');
+const { fraudEntityRepo, fraudReportRepo, lookupLogRepo } = require('../repositories');
 const RiskEngine = require('./riskEngine');
 const ResponseBuilder = require('../builders/ResponseBuilder');
 

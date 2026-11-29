@@ -1,8 +1,7 @@
+// routes/scan.js
 const express = require('express');
 const router = express.Router();
-const { analyzeWithGemini } = require('../services/aiEngine');
-const { hashInput } = require('../utils/crypto');
-const { historyRepo } = require('../config/repositoryResolver');
+const ScanService = require('../services/scanService');
 
 /**
  * POST /api/v1/scan/message
@@ -20,25 +19,11 @@ router.post('/message', async (req, res) => {
       return res.apiError('Pesan terlalu panjang (max 5000 karakter)', 'Validasi gagal', 400);
     }
 
-    const result = await analyzeWithGemini({
-      input: message,
-      type: 'message',
-    });
-
-    // Save to history (anonymous)
-    if (user_hash) {
-      await historyRepo.insert({
-        userHash: user_hash,
-        inputType: 'message',
-        riskScore: result.risk_score,
-        result,
-      });
-    }
-
+    const result = await ScanService.scanMessage({ message, userHash: user_hash });
     res.apiSuccess(result, 'Analisis pesan berhasil');
   } catch (err) {
-    console.error('Scan message error:', err);
-    res.apiError(err.message, 'Gagal menganalisis pesan', 500);
+    const status = err.statusCode || err.status || 500;
+    res.apiError(err.message, 'Gagal menganalisis pesan', status);
   }
 });
 
@@ -54,7 +39,6 @@ router.post('/url', async (req, res) => {
       return res.apiError('Field "url" wajib diisi', 'Validasi gagal', 400);
     }
 
-    // Basic URL validation
     let parsedUrl;
     try {
       parsedUrl = new URL(url);
@@ -62,20 +46,11 @@ router.post('/url', async (req, res) => {
       return res.apiError('Format URL tidak valid', 'Validasi gagal', 400);
     }
 
-    const result = await analyzeWithGemini({
-      input: url,
-      type: 'url',
+    const result = await ScanService.scanUrl({
+      url,
       domain: parsedUrl.hostname,
+      userHash: user_hash,
     });
-
-    if (user_hash) {
-      await historyRepo.insert({
-        userHash: user_hash,
-        inputType: 'url',
-        riskScore: result.risk_score,
-        result,
-      });
-    }
 
     res.apiSuccess(
       {
@@ -86,8 +61,8 @@ router.post('/url', async (req, res) => {
       { domain: parsedUrl.hostname }
     );
   } catch (err) {
-    console.error('Scan URL error:', err);
-    res.apiError(err.message, 'Gagal menganalisis URL', 500);
+    const status = err.statusCode || err.status || 500;
+    res.apiError(err.message, 'Gagal menganalisis URL', status);
   }
 });
 
@@ -107,27 +82,16 @@ router.post('/screenshot', async (req, res) => {
       return res.apiError('Ukuran gambar terlalu besar (max 4MB)', 'Validasi gagal', 400);
     }
 
-    const result = await analyzeWithGemini({
-      input: image_base64,
-      type: 'screenshot',
-      isImage: true,
+    const result = await ScanService.scanScreenshot({
+      imageBase64: image_base64,
+      userHash: user_hash,
     });
-
-    if (user_hash) {
-      await historyRepo.insert({
-        userHash: user_hash,
-        inputType: 'screenshot',
-        riskScore: result.risk_score,
-        result,
-      });
-    }
 
     res.apiSuccess(result, 'Analisis screenshot berhasil');
   } catch (err) {
-    console.error('Scan screenshot error:', err);
-    res.apiError(err.message, 'Gagal menganalisis screenshot', 500);
+    const status = err.statusCode || err.status || 500;
+    res.apiError(err.message, 'Gagal menganalisis screenshot', status);
   }
 });
 
 module.exports = router;
-

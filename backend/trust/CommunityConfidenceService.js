@@ -1,92 +1,196 @@
 // trust/CommunityConfidenceService.js
-// Calculates community confidence scores based on report diversity, volume, and recency.
+/**
+ * CommunityConfidenceService — Transparent + Anti-Brigading Confidence Scoring
+ *
+ * Computes confidence from unique approved reporters (N), geographic spread (province),
+ * and temporal spread rather than raw report count alone.
+ *
+ * Base formula: base = min(1.0, 0.3 + N * 0.05) (if N === 0 -> score: 0.0, level: 'NONE')
+ * Modifiers (clamped to [0.0, 1.0]):
+ *   - Coordinated burst penalty: N >= 3, all within < 1 hour AND from 1 province -> -50% (botPenaltyApplied: true)
+ *   - Low geographic diversity penalty: N >= 3 AND < 2 unique provinces -> -30%
+ *   - High geographic diversity boost: >= 10 unique provinces -> +10%
+ *   - Historical consistency boost: report span >= 30 days -> +10%
+ */
 
-const db = require('../utils/db');
+const { communityReportRepo } = require('../repositories');
+
+const ONE_HOUR_MS = 60 * 60 * 1000;
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 class CommunityConfidenceService {
   /**
-   * Calculate community confidence for an entity.
-   * @param {string} entityHash
-   * @returns {Promise<Object>} { confidence, explanation, breakdown }
+   * Pure deterministic confidence computation from an array of approved report records.
+   * Each report: { reporter_id / reporterId, province, created_at / createdAt }
    */
-  static async calculateConfidence(entityHash) {
-    const breakdown = {};
+  static computeFromReports(approvedReports = []) {
+    const reports = Array.isArray(approvedReports) ? approvedReports : [];
+    const approvedCount = reports.length;
 
-    // 1. Report volume factor (0-40 points)
-    const volumeResult = await db.query(
-      'SELECT COUNT(*) AS cnt FROM fraud_events WHERE hash = $1 AND event_type = $2',
-      [entityHash, 'report']
-    );
-    const reportCount = parseInt(volumeResult.rows[0].cnt, 10);
-    const volumeScore = Math.min(40, reportCount * 8);
-    breakdown.volume = { score: volumeScore, weight: 40, reason: `${reportCount} reports found` };
+    const reporterSet = new Set();
+    const provinceSet = new Set();
+    const timestamps = [];
 
-    // 2. Unique reporters factor (0-25 points)
-    const reporterResult = await db.query(
-      'SELECT COUNT(DISTINCT reporter_hash) AS cnt FROM fraud_events WHERE hash = $1 AND reporter_hash IS NOT NULL',
-      [entityHash]
-    );
-    const uniqueReporters = parseInt(reporterResult.rows[0].cnt, 10);
-    const reporterScore = Math.min(25, uniqueReporters * 12);
-    breakdown.unique_reporters = { score: reporterScore, weight: 25, reason: `${uniqueReporters} unique reporters` };
-
-    // 3. Evidence diversity factor (0-20 points)
-    const evidenceResult = await db.query(
-      `SELECT COUNT(DISTINCT fe.category) AS cat_cnt,
-              COUNT(ev.id) AS ev_cnt
-       FROM fraud_events fe
-       LEFT JOIN evidence_items ev ON ev.report_id = fe.report_id
-       WHERE fe.hash = $1`,
-      [entityHash]
-    );
-    const categoryCount = parseInt(evidenceResult.rows[0].cat_cnt, 10);
-    const evidenceCount = parseInt(evidenceResult.rows[0].ev_cnt, 10);
-    const diversityScore = Math.min(20, (categoryCount * 5) + (evidenceCount * 2));
-    breakdown.diversity = { score: diversityScore, weight: 20, reason: `${categoryCount} categories, ${evidenceCount} evidence items` };
-
-    // 4. Recency factor (0-15 points)
-    const recencyResult = await db.query(
-      `SELECT MAX(timestamp) AS last_event
-       FROM fraud_events WHERE hash = $1`,
-      [entityHash]
-    );
-    const lastEvent = recencyResult.rows[0]?.last_event;
-    let recencyScore = 0;
-    if (lastEvent) {
-      const daysSince = (Date.now() - new Date(lastEvent).getTime()) / (1000 * 60 * 60 * 24);
-      recencyScore = Math.max(0, Math.min(15, 15 - Math.floor(daysSince)));
+    for (const r of reports) {
+      const reporter = r.reporter_id || r.reporterId || null;
+      if (reporter) {
+        reporterSet.add(String(reporter));
+      }
+      const prov = r.province ? String(r.province).trim().toUpperCase() : '';
+      if (prov) {
+        provinceSet.add(prov);
+      }
+      const rawTs = r.created_at || r.createdAt;
+      if (rawTs) {
+        const ms = new Date(rawTs).getTime();
+        if (Number.isFinite(ms)) timestamps.push(ms);
+      }
     }
-    breakdown.recency = { score: recencyScore, weight: 15, reason: lastEvent ? `${Math.round(daysSince)} days since last event` : 'no events' };
 
-    const totalConfidence = Math.min(100, Math.round(
-      volumeScore + reporterScore + diversityScore + recencyScore
-    ));
+    const N = reporterSet.size;
+    const uniqueProvinces = provinceSet.size;
 
-    const explanation = Object.values(breakdown).map(b => b.reason);
+    if (N === 0) {
+      return {
+        score: 0.0,
+        level: 'NONE',
+        baseConfidence: 0.0,
+        modifiersApplied: [],
+        factors: {
+          approvedReports: approvedCount,
+          uniqueReporters: 0,
+          uniqueProvinces: 0,
+          botPenaltyApplied: false,
+        },
+      };
+    }
+
+    const baseConfidence = Number(Math.min(1.0, 0.3 + N * 0.05).toFixed(4));
+    let score = baseConfidence;
+    const modifiersApplied = [];
+    let botPenaltyApplied = false;
+
+    let spanMs = 0;
+    if (timestamps.length >= 2) {
+      const minTs = Math.min(...timestamps);
+      const maxTs = Math.max(...timestamps);
+      spanMs = maxTs - minTs;
+    }
+
+    const allWithinOneHour = timestamps.length > 0 && spanMs < ONE_HOUR_MS;
+
+    // 1. Coordinated burst penalty (anti-brigading): N >= 3, all within < 1 hour AND from 1 province -> -50%
+    if (N >= 3 && allWithinOneHour && uniqueProvinces === 1) {
+      score *= 0.5;
+      botPenaltyApplied = true;
+      modifiersApplied.push({
+        code: 'COORDINATED_BURST_PENALTY',
+        adjustment: '-50%',
+        multiplier: 0.5,
+        explanation:
+          'Penalti anti-brigading (-50%): >=3 pelapor unik mengirim laporan dalam <1 jam dari 1 provinsi yang sama.',
+      });
+    } else if (N >= 3 && uniqueProvinces < 2) {
+      // 2. Low geographic diversity penalty: N >= 3 AND < 2 unique provinces -> -30%
+      score *= 0.7;
+      modifiersApplied.push({
+        code: 'LOW_GEOGRAPHIC_DIVERSITY_PENALTY',
+        adjustment: '-30%',
+        multiplier: 0.7,
+        explanation:
+          'Penalti keragaman geografis rendah (-30%): >=3 pelapor unik berasal dari kurang dari 2 provinsi.',
+      });
+    }
+
+    // 3. High geographic diversity boost: >= 10 unique provinces -> +10%
+    if (uniqueProvinces >= 10) {
+      score *= 1.1;
+      modifiersApplied.push({
+        code: 'HIGH_GEOGRAPHIC_DIVERSITY_BOOST',
+        adjustment: '+10%',
+        multiplier: 1.1,
+        explanation:
+          'Bonus sebaran geografis tinggi (+10%): laporan terverifikasi tersebar di >=10 provinsi.',
+      });
+    }
+
+    // 4. Historical consistency boost: report span >= 30 days -> +10%
+    if (spanMs >= THIRTY_DAYS_MS) {
+      score *= 1.1;
+      modifiersApplied.push({
+        code: 'HISTORICAL_CONSISTENCY_BOOST',
+        adjustment: '+10%',
+        multiplier: 1.1,
+        explanation:
+          'Bonus konsistensi historis (+10%): rentang waktu laporan terverifikasi >=30 hari.',
+      });
+    }
+
+    // Clamp to [0.0, 1.0] and normalize floating precision
+    const clampedScore = Number(Math.max(0.0, Math.min(1.0, score)).toFixed(4));
+    const level = CommunityConfidenceService.scoreToLevel(clampedScore);
 
     return {
-      confidence: totalConfidence,
-      explanation,
-      breakdown,
+      score: clampedScore,
+      level,
+      baseConfidence,
+      modifiersApplied,
+      factors: {
+        approvedReports: approvedCount,
+        uniqueReporters: N,
+        uniqueProvinces,
+        botPenaltyApplied,
+      },
     };
   }
 
   /**
-   * Get geographic diversity for an entity (province distribution from reports).
-   * @param {string} entityHash
-   * @returns {Promise<Object>}
+   * Map confidence score [0.0, 1.0] to NONE | LOW | MEDIUM | HIGH | VERY_HIGH.
    */
-  static async getGeographicDiversity(entityHash) {
-    const result = await db.query(
-      `SELECT properties->>'province' AS province, COUNT(*) AS count
-       FROM graph_nodes n
-       JOIN graph_edges e ON (e.source_id = n.id OR e.target_id = n.id)
-       WHERE (e.source_id = $1 OR e.target_id = $1) AND n.type = 'reporter'
-         AND n.properties->>'province' IS NOT NULL
-       GROUP BY n.properties->>'province'`,
-      [entityHash]
-    );
-    return result.rows.map(r => ({ province: r.province, count: parseInt(r.count, 10) }));
+  static scoreToLevel(score) {
+    if (!score || score <= 0) return 'NONE';
+    if (score < 0.4) return 'LOW';
+    if (score < 0.65) return 'MEDIUM';
+    if (score < 0.85) return 'HIGH';
+    return 'VERY_HIGH';
+  }
+
+  /**
+   * Evaluate community confidence for an entity ID or lookup hash from approved reports.
+   */
+  static async evaluate(entityIdOrHash) {
+    if (!entityIdOrHash) {
+      return CommunityConfidenceService.computeFromReports([]);
+    }
+    const approvedReports = await communityReportRepo.getApprovedReports(entityIdOrHash);
+    return CommunityConfidenceService.computeFromReports(approvedReports);
+  }
+
+  /**
+   * Backward-compatible method name used by legacy intelligence tests/routes.
+   */
+  static async calculateConfidence(entityIdOrHash) {
+    const result = await CommunityConfidenceService.evaluate(entityIdOrHash);
+    return {
+      ...result,
+      confidence: Math.round(result.score * 100),
+      explanation: result.modifiersApplied.map((m) => m.explanation),
+    };
+  }
+
+  /**
+   * Geographic province distribution from approved reports.
+   */
+  static async getGeographicDiversity(entityIdOrHash) {
+    const approvedReports = await communityReportRepo.getApprovedReports(entityIdOrHash);
+    const counts = new Map();
+    for (const r of approvedReports) {
+      const prov = r.province ? String(r.province).trim() : null;
+      if (prov) {
+        counts.set(prov, (counts.get(prov) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries()).map(([province, count]) => ({ province, count }));
   }
 }
 

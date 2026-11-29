@@ -7,49 +7,7 @@ class ReportRepository {
     try {
       await client.query('BEGIN');
 
-      // 1. Ensure target profile exists
-      if (reportData.targetType === 'phone') {
-        const checkQuery = 'SELECT id, reports_count FROM phone_profiles WHERE phone_hash = $1';
-        const { rows } = await client.query(checkQuery, [reportData.targetHash]);
-        if (rows.length === 0) {
-          const insertQuery = `
-            INSERT INTO phone_profiles (phone_hash, risk_score, primary_category, reports_count, last_activity, first_reported, updated_at)
-            VALUES ($1, 5, $2, 1, NOW(), NOW(), NOW())
-          `;
-          await client.query(insertQuery, [reportData.targetHash, reportData.category]);
-        } else {
-          const updateQuery = `
-            UPDATE phone_profiles
-            SET reports_count = reports_count + 1,
-                last_activity = NOW(),
-                updated_at = NOW()
-            WHERE phone_hash = $1
-          `;
-          await client.query(updateQuery, [reportData.targetHash]);
-        }
-      } else if (reportData.targetType === 'account') {
-        const bankCode = (reportData.bankCode || 'UNKNOWN').toUpperCase();
-        const checkQuery = 'SELECT id, reports_count FROM bank_account_profiles WHERE account_hash = $1 AND bank_code = $2';
-        const { rows } = await client.query(checkQuery, [reportData.targetHash, bankCode]);
-        if (rows.length === 0) {
-          const insertQuery = `
-            INSERT INTO bank_account_profiles (account_hash, bank_code, risk_score, reports_count, last_activity, first_reported, updated_at)
-            VALUES ($1, $2, 5, 1, NOW(), NOW(), NOW())
-          `;
-          await client.query(insertQuery, [reportData.targetHash, bankCode]);
-        } else {
-          const updateQuery = `
-            UPDATE bank_account_profiles
-            SET reports_count = reports_count + 1,
-                last_activity = NOW(),
-                updated_at = NOW()
-            WHERE account_hash = $1 AND bank_code = $2
-          `;
-          await client.query(updateQuery, [reportData.targetHash, bankCode]);
-        }
-      }
-
-      // 2. Insert report
+      // Insert report strictly as 'pending' — NEVER inflate phone_profiles/bank_account_profiles risk_score before moderator approval
       const insertReportQuery = `
         INSERT INTO fraud_reports (tracking_id, reporter_hash, target_type, target_hash, category, description, evidence_url, confidence, status, created_at, updated_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())

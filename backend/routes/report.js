@@ -1,28 +1,22 @@
+// routes/report.js
+/**
+ * Legacy /api/v1/report compatibility route.
+ * Hardened: routes phone/whatsapp/account submissions through ReportService.submitReport
+ * (PENDING isolation + EntityNormalizer + 409 deduplication — NEVER mutates risk scores directly).
+ * Deprecated target types (e.g., raw link) return HTTP 410 Gone directing to /api/v1/reports or /api/v1/scam/analyze.
+ */
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const { hashInput, hashPhone, hashAccount } = require('../utils/crypto');
 const { verifyFirebaseToken } = require('../middleware/auth');
-const { reportRepo } = require('../config/repositoryResolver');
+const ReportService = require('../services/reportService');
 const StorageService = require('../services/storageService');
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-const VALID_TARGET_TYPES = ['phone', 'account', 'link', 'whatsapp'];
-const VALID_CATEGORIES = [
-  'marketplace_scam',
-  'fake_investment',
-  'illegal_loan',
-  'phishing',
-  'fake_cs',
-  'apk_malware',
-  'romance_scam',
-  'other',
-];
-
 /**
  * POST /api/v1/report
- * Submit fraud report
+ * Routes strictly through hardened PENDING moderation workflow (zero direct score mutation).
  */
 router.post('/', verifyFirebaseToken, async (req, res) => {
   try {
@@ -32,73 +26,78 @@ router.post('/', verifyFirebaseToken, async (req, res) => {
       category,
       description,
       evidence_url,
-      reporter_hash,
       bank_code,
-    } = req.body;
+      province,
+    } = req.body || {};
 
-    // Validation
-    if (!target_type || !VALID_TARGET_TYPES.includes(target_type)) {
+    if (!target_type) {
+      return res.apiError('target_type wajib diisi', 'Validasi gagal', 400);
+    }
+
+    const normalizedTargetType = String(target_type).trim().toLowerCase();
+    if (normalizedTargetType === 'link') {
+      return res.apiError(
+        'Pelaporan tipe "link" pada endpoint legacy telah dinonaktifkan. Gunakan POST /api/v1/scam/analyze atau POST /api/v1/reports.',
+        'Endpoint deprecated',
+        410
+      );
+    }
+
+    const entityTypeMap = {
+      phone: 'PHONE',
+      whatsapp: 'PHONE',
+      account: 'BANK_ACCOUNT',
+      bank_account: 'BANK_ACCOUNT',
+      ewallet: 'BANK_ACCOUNT',
+    };
+
+    const mappedEntityType = entityTypeMap[normalizedTargetType];
+    if (!mappedEntityType) {
       return res.apiError('target_type tidak valid', 'Validasi gagal', 400);
     }
 
-    if (!target || typeof target !== 'string' || target.trim().length < 3) {
-      return res.apiError('Field "target" wajib diisi', 'Validasi gagal', 400);
-    }
-
-    if (!category || !VALID_CATEGORIES.includes(category)) {
-      return res.apiError('category tidak valid', 'Validasi gagal', 400);
-    }
-
-    let targetHash;
-    if (target_type === 'phone') {
-      targetHash = hashPhone(target);
-    } else if (target_type === 'account') {
-      targetHash = hashAccount(target, bank_code || 'UNKNOWN');
-    } else {
-      targetHash = hashInput(`${target_type}:${target.trim()}`);
-    }
-    const trackingId = `SLD-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-
-    const report = await reportRepo.insert({
-      trackingId,
-      targetType: target_type,
-      targetHash,
+    const reporterId = req.user?.uid || req.user?.phoneHash || req.user?.sub;
+    const submitted = await ReportService.submitReport({
+      entityType: mappedEntityType,
+      value: target,
+      bankCode: bank_code || null,
       category,
-      description: description?.slice(0, 1000),
-      evidenceUrl: evidence_url,
-      reporterHash: req.user.phoneHash || reporter_hash || null,
-      confidence: 50,
-      bankCode: bank_code,
+      description: description ?? null,
+      evidenceRef: evidence_url || null,
+      province: province || null,
+      reporterId,
     });
 
-    res.apiSuccess(
+    return res.apiSuccess(
       {
-        tracking_id: trackingId,
-        submitted_at: new Date().toISOString(),
+        report_id: submitted.reportId,
+        tracking_id: submitted.trackingId,
+        entity_id: submitted.entityId,
+        status: submitted.status, // Always 'PENDING'
+        submitted_at: submitted.submittedAt,
       },
-      'Laporan berhasil dikirim. Terima kasih telah melindungi komunitas!'
+      'Laporan berhasil dikirim untuk moderasi (PENDING). Terima kasih telah melindungi komunitas!'
     );
   } catch (err) {
-    console.error('Report error:', err);
-    res.apiError(err.message, 'Gagal mengirim laporan', 500);
+    const status = err.statusCode || err.status || 500;
+    return res.apiError(err.message, 'Gagal mengirim laporan', status);
   }
 });
 
 /**
  * GET /api/v1/report/trending
- * Get trending fraud reports (public)
+ * Get approved trending fraud reports (public)
  */
 router.get('/trending', async (req, res) => {
   try {
     const { limit = 10, category } = req.query;
-    const reports = await reportRepo.findTrending({
-      limit: Math.min(parseInt(limit), 50),
+    const reports = await ReportService.findApprovedTrending({
+      limit: Math.min(parseInt(limit, 10) || 10, 50),
       category,
     });
 
     res.apiSuccess(reports, 'Trending laporan berhasil diambil');
   } catch (err) {
-    console.error('Trending error:', err);
     res.apiError(err.message, 'Gagal mengambil data trending', 500);
   }
 });
@@ -124,7 +123,6 @@ router.post('/evidence/upload', verifyFirebaseToken, upload.single('evidence'), 
       'Evidence berhasil diunggah'
     );
   } catch (err) {
-    console.error('Evidence upload error:', err);
     res.apiError(err.message, 'Gagal mengunggah evidence', 400);
   }
 });
