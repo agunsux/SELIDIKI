@@ -14,6 +14,11 @@ npm test --workspace backend -- --runInBand
 
 The smoke test starts both local servers, exercises the built frontend and BFF against a temporary SQLite DB, and checks the default DB read-only. To also run the browser interactions, set `SELIDIKI_SMOKE_BROWSER` to an absolute path to a local Chrome or Chromium executable. For deployment, the backend image keeps its runtime data modules under `/app/data` and uses a separate persistent volume at `/var/lib/selidiki` for SQLite.
 
+The dashboard does not use `NEXT_PUBLIC_*` variables. CI rejects them in the
+build environment, dashboard source, and env files. It builds with a synthetic
+`SELIDIKI_INTERNAL_API_KEY` and checks browser assets and prerendered output for
+that value without printing it.
+
 ## Environment
 
 | Runtime | Variables |

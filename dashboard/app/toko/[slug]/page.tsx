@@ -12,7 +12,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const { slug } = await params;
   const response = await readMerchant(slug);
   if (response.status === 404) notFound();
-  if (!response.ok) throw new Error('Layanan verifikasi toko tidak tersedia');
+  if (!response.ok) return <section className="paper-card narrow stack"><h1>Toko belum dapat diperiksa.</h1><p>Layanan verifikasi sedang tidak tersedia. Coba lagi sebentar nanti.</p><a className="btn" href={`/toko/${slug}`}>Coba lagi</a></section>;
   const store = await response.json() as Merchant;
   return <article className="narrow"><header className="section-head"><p className="eyebrow">Identitas usaha / SELIDIKI</p><h1>{store.name}</h1><p>{store.category}{store.city ? ` · ${store.city}` : ''}</p></header>
     <section className={`paper-card stack result state ${stateClass(store.risk.label)}`}><div className="inline">{store.verified && <span className="pill">✓ Usaha terverifikasi</span>}<span className="pill">{store.status === 'CLEAN' ? 'Tidak ada indikasi pada kanal resmi' : 'Kanal resmi perlu ditinjau'}</span></div>

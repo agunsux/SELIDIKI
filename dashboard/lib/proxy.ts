@@ -6,6 +6,7 @@ export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const idPattern = /^(?:\d{1,15}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i;
 const consumer = new Set(['entity/check', 'scam/analyze', 'reports', 'disputes']);
 const MAX_BODY = 64 * 1024;
+const UPSTREAM_TIMEOUT_MS = 10_000;
 const upstreamErrors: Record<number, string> = { 400: 'DATA_TIDAK_VALID', 401: 'MASUK_DIPERLUKAN', 403: 'AKSES_DITOLAK', 404: 'TIDAK_DITEMUKAN', 409: 'DATA_DUPLIKAT', 422: 'DATA_TIDAK_VALID', 429: 'BATAS_PERMINTAAN' };
 
 async function readBody(req: Request) {
@@ -34,22 +35,32 @@ async function upstream(path: string, method: string, admin: boolean, bearer?: s
   const key = process.env.SELIDIKI_INTERNAL_API_KEY?.trim();
   const base = process.env.SELIDIKI_API_BASE_URL?.trim();
   if (!base || (!admin && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
+  let origin: URL;
+  try { origin = new URL(base); }
+  catch { return proxyError(503, 'LAYANAN_BELUM_SIAP'); }
+  if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password || origin.search || origin.hash || origin.pathname !== '/') {
+    return proxyError(503, 'LAYANAN_BELUM_SIAP');
+  }
+  const deadline = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
   try {
-    const origin = new URL(base);
-    if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password || origin.search || origin.hash || origin.pathname !== '/') {
-      return proxyError(503, 'LAYANAN_BELUM_SIAP');
-    }
     const headers = new Headers({ Accept: 'application/json' });
     if (!admin && key) headers.set('X-API-Key', key);
     if (bearer) headers.set('Authorization', bearer);
     if (body) headers.set('Content-Type', 'application/json');
     const res = await fetch(new URL(`/api/v1/${path}`, origin), {
-      method, body, headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000),
+      method, body, headers, cache: 'no-store', redirect: 'error', signal: deadline,
     });
-    if (!res.ok) return proxyError(res.status, upstreamErrors[res.status] || 'LAYANAN_GAGAL');
-    if (!res.headers.get('content-type')?.includes('application/json')) return proxyError(502, 'LAYANAN_GAGAL');
+    if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
+      void res.body?.cancel().catch(() => {});
+      if (res.status === 503) return proxyError(503, 'LAYANAN_BELUM_SIAP');
+      if (res.status === 504) return proxyError(504, 'LAYANAN_TIMEOUT');
+      if (res.status >= 400 && res.status < 500) return proxyError(res.status, upstreamErrors[res.status] || 'LAYANAN_GAGAL');
+      return proxyError(502, 'LAYANAN_GAGAL');
+    }
     return Response.json(await res.json(), { status: res.status, headers: noStore });
-  } catch { return proxyError(502, 'LAYANAN_GAGAL'); }
+  } catch {
+    return deadline.aborted ? proxyError(504, 'LAYANAN_TIMEOUT') : proxyError(502, 'LAYANAN_GAGAL');
+  }
 }
 
 export function readMerchant(slug: string, bearer?: string) {

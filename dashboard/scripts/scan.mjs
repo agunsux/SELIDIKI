@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url);
-const sources = ['app', 'components', 'lib', 'public'];
+const root = fileURLToPath(new URL('..', import.meta.url));
+const sources = ['app', 'components', 'lib'];
 const forbidden = new RegExp(`\\b${['PEN','IPU'].join('')}\\b|${['CONFIRMED','SCAMMER'].join('_')}`, 'gi');
 const secret = ['SELIDIKI', 'INTERNAL', 'API', 'KEY'].join('_');
+// The dashboard currently needs no public build-time variables. Require an
+// explicit policy change before exposing one, rather than guessing from names.
+const publicEnv = /\bNEXT_PUBLIC_[A-Z0-9_]+\b/i;
+const canary = process.env[secret]?.trim();
+
 async function walk(path) {
   const entries = await readdir(path, { withFileTypes: true });
   return (await Promise.all(entries.map(entry => {
@@ -13,26 +19,47 @@ async function walk(path) {
     return entry.isDirectory() ? walk(target) : [target];
   }))).flat();
 }
-import { fileURLToPath } from 'node:url';
-const files = (await Promise.all(sources.map(path => walk(fileURLToPath(new URL(path, root)))))).flat()
-  .filter(file => /\.(?:tsx?|jsx?|css|json|html|svg)$/.test(file));
-const source = new Map(await Promise.all(files.map(async file => [file, await readFile(file, 'utf8')])));
+
+const appSources = (await Promise.all(sources.map(path => walk(join(root, path))))).flat();
+const publicAssets = await walk(join(root, 'public'));
+const configAndEnv = (await readdir(root)).filter(name => /^(?:next\.config\.|\.env(?:\.|$))/.test(name));
+const files = [...[...appSources, ...publicAssets].filter(file => /\.(?:[cm]?[jt]sx?|css|json|html|svg)$/.test(file)),
+  ...configAndEnv.map(name => join(root, name))];
+const publicEnvFiles = [];
 let labels = 0;
 let keyReferences = 0;
-for (const [file, text] of source) {
+for (const file of files) {
+  const text = await readFile(file, 'utf8');
+  const path = relative(root, file);
+  if (publicEnv.test(text)) publicEnvFiles.push(path);
+  // Private names are valid in local env files and the documented example.
+  if (path.startsWith('.env')) continue;
   labels += [...text.matchAll(forbidden)].length;
-  if (!file.endsWith(join('lib','proxy.ts')) || !/^import 'server-only';/.test(text)) keyReferences += text.split(secret).length - 1;
-  keyReferences += [...text.matchAll(new RegExp(`NEXT_PUBLIC_[A-Z0-9_]*${secret}`, 'g'))].length;
+  if (path !== join('lib', 'proxy.ts') || !/^import 'server-only';/.test(text)) {
+    keyReferences += text.split(secret).length - 1;
+  }
 }
-const chunks = (await walk(fileURLToPath(new URL('.next/static', root)))).filter(file => file.endsWith('.js'));
-let browserKeys = 0;
-for (const file of chunks) {
+
+const staticAssets = await walk(join(root, '.next', 'static'));
+assert(staticAssets.some(file => file.endsWith('.js')), 'No browser JS chunks found; run the production build first');
+const prerendered = (await walk(join(root, '.next', 'server', 'app')))
+  .filter(file => /\.(?:html|rsc|txt|body)$/.test(file));
+const browserAssets = [...staticAssets, ...prerendered, ...publicAssets];
+const browserLeaks = [];
+for (const file of browserAssets) {
   const content = await readFile(file, 'utf8');
-  browserKeys += content.split(secret).length - 1;
-  const canary = process.env.SELIDIKI_INTERNAL_API_KEY?.trim();
-  if (canary && content.includes(canary)) browserKeys++;
+  if (content.includes(secret) || publicEnv.test(content) || (canary && content.includes(canary))) {
+    browserLeaks.push(relative(root, file));
+  }
 }
+
+const publicEnvNames = Object.keys(process.env).filter(name => publicEnv.test(name));
 console.log(`Frontend label matches: ${labels}`);
-console.log(`Secret references outside server-only proxy or in NEXT_PUBLIC_*: ${keyReferences}`);
-console.log(`Browser bundle secret matches: ${browserKeys} (${chunks.length} chunks)`);
-assert.equal(labels + keyReferences + browserKeys, 0);
+console.log(`Private key references outside the server-only proxy: ${keyReferences}`);
+console.log(`NEXT_PUBLIC_* violations: ${publicEnvNames.length} environment variable(s), ${publicEnvFiles.length} file(s)`);
+console.log(`Browser assets with secret or public env markers: ${browserLeaks.length} (${browserAssets.length} checked)`);
+// Print only names and paths, never matched values or file contents.
+for (const name of publicEnvNames) console.error(`Unexpected public environment variable: ${name}`);
+for (const file of publicEnvFiles) console.error(`Public environment variable in: ${file}`);
+for (const file of browserLeaks) console.error(`Browser asset failed leak check: ${file}`);
+assert.equal(labels + keyReferences + publicEnvNames.length + publicEnvFiles.length + browserLeaks.length, 0);

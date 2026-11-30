@@ -1,0 +1,16 @@
+.git
+.vercel
+mobile
+api
+**/node_modules
+**/.env
+**/.env.*
+dashboard/*
+!dashboard/package.json
+backend/test
+backend/coverage
+backend/sqlite-data
+backend/data/*.sqlite
+backend/data/*.sqlite-wal
+backend/data/*.sqlite-shm
+backend/data/*.db
