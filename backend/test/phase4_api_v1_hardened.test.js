@@ -246,7 +246,7 @@ describe('Phase 4 — Hardened API v1 Contract, Bank Provider & E2E Flow', () =>
       expect(new Date(body.dataFreshness).toISOString()).toBe(body.dataFreshness);
       expect(body.actions).toEqual({
         canReport: true,
-        disputeUrl: 'https://selidiki.id/sanggah',
+        disputeUrl: '/sanggah',
       });
     });
 

@@ -5,6 +5,8 @@
  * Only uses tiered risk states backed by explainable breakdowns and dispute links.
  */
 
+const { normalizeOrigin, parseCorsOrigins } = require('./corsOrigins');
+
 const RISK_LABELS = Object.freeze({
   BELUM_ADA_LAPORAN: 'BELUM_ADA_LAPORAN',
   PERLU_DIWASPADAI: 'PERLU_DIWASPADAI',
@@ -12,7 +14,17 @@ const RISK_LABELS = Object.freeze({
   RISIKO_TINGGI: 'RISIKO_TINGGI',
 });
 
-const DISPUTE_URL = process.env.SELIDIKI_DISPUTE_URL || 'https://selidiki.id/sanggah';
+function getDisputeUrl(env = process.env) {
+  const explicit = env.SELIDIKI_DISPUTE_URL?.trim();
+  if (explicit) return explicit;
+  const appBase = normalizeOrigin(env.APP_BASE_URL) || normalizeOrigin(env.SELIDIKI_SITE_URL);
+  if (appBase) return `${appBase}/sanggah`;
+  const httpsCors = parseCorsOrigins(env.CORS_ORIGIN, env.NODE_ENV).find((origin) => origin.startsWith('https://'));
+  if (httpsCors) return `${httpsCors}/sanggah`;
+  return '/sanggah';
+}
+
+const DISPUTE_URL = getDisputeUrl();
 
 /**
  * Map a numeric risk score [0, 100] to a tiered non-definitive risk label.
@@ -64,6 +76,7 @@ function buildDisplayMessage(label, disputeStatus = 'NONE') {
 module.exports = {
   RISK_LABELS,
   DISPUTE_URL,
+  getDisputeUrl,
   scoreToRiskLabel,
   buildDisplayMessage,
 };

@@ -46,6 +46,10 @@ const ProductionHealthService = require('./services/productionHealthService');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const { parseCorsOrigins } = require('./utils/corsOrigins');
+if (process.env.FLY_APP_NAME) {
+  app.set('trust proxy', 1);
+}
 
 // ── Firebase Admin Init ───────────────────────────────────
 try {
@@ -78,15 +82,12 @@ try {
 // ── Middleware ────────────────────────────────────────────
 app.use(helmet());
 app.use(compression());
-app.use(cors({
-  origin: process.env.CORS_ORIGIN?.split(',').map(origin => origin.trim()).filter(Boolean) || [
-    'https://selidiki.id',
-    'https://admin.selidiki.id',
-    'http://localhost:5173',
-    'http://localhost:3000',
-  ],
-  methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Request-ID'],
+app.use(cors((req, callback) => {
+  callback(null, {
+    origin: parseCorsOrigins(),
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Request-ID'],
+  });
 }));
 app.use(express.json({ limit: '10mb' })); // For image uploads
 app.use(morgan('combined'));

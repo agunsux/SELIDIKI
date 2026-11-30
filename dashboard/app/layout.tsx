@@ -1,15 +1,20 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Pwa } from '@/components/pwa';
+import { getSiteUrl } from '@/lib/site-url';
 import './globals.css';
 
-const site = new URL(process.env.SELIDIKI_SITE_URL || 'http://localhost:3000');
 const description = 'Cek nomor dan rekening, pindai pesan, dan kenali indikasi risiko sebelum bertransaksi.';
-export const metadata: Metadata = {
-  metadataBase: site, title: { default: 'SELIDIKI Check — Cek sebelum percaya', template: '%s · SELIDIKI Check' },
-  description, manifest: '/manifest.json', icons: { icon: '/icon.svg', apple: '/icon-192.png' },
-  openGraph: { type: 'website', locale: 'id_ID', siteName: 'SELIDIKI Check', title: 'SELIDIKI Check — Cek sebelum percaya', description },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    metadataBase: getSiteUrl(),
+    title: { default: 'SELIDIKI Check — Cek sebelum percaya', template: '%s · SELIDIKI Check' },
+    description,
+    manifest: '/manifest.json',
+    icons: { icon: '/icon.svg', apple: '/icon-192.png' },
+    openGraph: { type: 'website', locale: 'id_ID', siteName: 'SELIDIKI Check', title: 'SELIDIKI Check — Cek sebelum percaya', description },
+  };
+}
 export const viewport: Viewport = { themeColor: '#12342d' };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {

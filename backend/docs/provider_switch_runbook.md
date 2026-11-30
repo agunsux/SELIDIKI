@@ -29,7 +29,7 @@ ENABLE_POSTGRES=true
 
 # Deploy / restart
 # Verify:
-curl https://api.selidiki.id/health
+curl https://selidiki-api-id.fly.dev/health
 # Expected: "Provider: DUAL"
 ```
 

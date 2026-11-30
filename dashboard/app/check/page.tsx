@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { CheckDesk } from '@/components/check-desk';
 
-export const metadata: Metadata = { title: 'Cek Nomor, Rekening & Pesan' };
+export const metadata: Metadata = { title: 'Cek Nomor, Rekening & Pesan', alternates: { canonical: '/check' } };
 
 export default function Page() {
   return <>

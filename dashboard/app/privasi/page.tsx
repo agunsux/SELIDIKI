@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-export const metadata: Metadata = { title: 'Kebijakan Privasi' };
+export const metadata: Metadata = { title: 'Kebijakan Privasi', alternates: { canonical: '/privasi' } };
 export default function Page() {
   return <article className="narrow"><header className="section-head"><p className="eyebrow">Cara kami menangani data</p><h1>Kebijakan Privasi</h1><p>Kami menerapkan prinsip pemrosesan terbatas, spesifik, dan transparan sebagaimana diatur dalam UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.</p></header>
     <div className="paper-card prose">

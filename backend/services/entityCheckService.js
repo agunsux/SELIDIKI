@@ -23,7 +23,7 @@ const { paidApiCallsEnabled } = require('../config/paidApiCalls');
 const {
   scoreToRiskLabel,
   buildDisplayMessage,
-  DISPUTE_URL,
+  getDisputeUrl,
 } = require('../utils/riskLabels');
 
 class EntityCheckService {
@@ -146,7 +146,7 @@ class EntityCheckService {
       dataFreshness: nowIso,
       actions: {
         canReport: true,
-        disputeUrl: DISPUTE_URL,
+        disputeUrl: getDisputeUrl(),
       },
     };
 

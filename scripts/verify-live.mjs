@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import mintAdminToken from '../backend/scripts/mintAdminToken.js';
 
-const usage = 'Usage: set BASE_URL, PWA_ORIGIN (or SELIDIKI_SITE_URL), and JWT_SECRET in the environment; run node scripts/verify-live.mjs';
+const usage = 'Usage: set BASE_URL, PWA_ORIGIN (or APP_BASE_URL), and JWT_SECRET in the environment; run node scripts/verify-live.mjs';
 const adminPath = '/api/v1/admin/reports?limit=1';
 
 function parseOrigin(name, value) {
@@ -66,7 +66,7 @@ async function main() {
   const { values } = parseArgs({ options: { help: { type: 'boolean' } } });
   if (values.help) return console.log(usage);
   const base = parseOrigin('BASE_URL', process.env.BASE_URL);
-  const origin = parseOrigin('PWA_ORIGIN', process.env.PWA_ORIGIN || process.env.SELIDIKI_SITE_URL);
+  const origin = parseOrigin('PWA_ORIGIN', process.env.PWA_ORIGIN || process.env.APP_BASE_URL || process.env.SELIDIKI_SITE_URL);
   if (!process.env.JWT_SECRET?.trim()) throw new Error('JWT_SECRET must be set in the environment');
 
   await request(base, '/health', 'GET', {}, async response => {

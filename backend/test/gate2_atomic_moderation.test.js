@@ -264,7 +264,7 @@ describe('Gate 2 — Atomic Risk Accumulation, Moderation & Disputes', () => {
       value: '081277788899',
       claimantContact: 'pemilik@tokoresmi.id',
       reason: 'Nomor ini adalah nomor resmi toko kami yang disalahpahami oleh pelapor.',
-      evidenceRef: 'https://storage.selidiki.id/evidence/nib-123.pdf',
+      evidenceRef: 'https://storage.example.invalid/evidence/nib-123.pdf',
     });
     expect(dispute.status).toBe('OPEN');
     expect(await DisputeService.getEntityDisputeStatus(submitted.entityId)).toBe('OPEN');

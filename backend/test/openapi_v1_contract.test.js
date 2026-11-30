@@ -17,7 +17,7 @@ const spec = yaml.load(readFileSync(resolve(docs, 'openapi-v1.yaml'), 'utf8'));
 const collection = JSON.parse(readFileSync(resolve(docs, 'selidiki-v1.postman_collection.json'), 'utf8'));
 // These Schema Objects use a subset shared by JSON Schema 2020-12 and draft-07.
 const ajv = new Ajv({ allErrors: true });
-const schemaId = 'https://selidiki.id/schema/flutter-mvp-v1';
+const schemaId = 'https://selidiki.invalid/schema/flutter-mvp-v1';
 ajv.addSchema({ components: { schemas: spec.components.schemas } }, schemaId);
 const resolveRef = node => node.$ref ? node.$ref.slice(2).split('/').reduce((obj, key) => obj[key], spec) : node;
 const localRefs = node => JSON.parse(JSON.stringify(node), (key, value) => key === '$ref' ? schemaId + value : value);

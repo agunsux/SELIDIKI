@@ -21,7 +21,7 @@ const FraudDataCollector = require('../data/FraudDataCollector');
 const {
   scoreToRiskLabel,
   buildDisplayMessage,
-  DISPUTE_URL,
+  getDisputeUrl,
 } = require('../utils/riskLabels');
 const { ValidationError, UnprocessableEntityError } = require('../utils/errors');
 
@@ -265,7 +265,7 @@ class ScamAnalyzerService {
       dataFreshness: nowIso,
       actions: {
         canReport: true,
-        disputeUrl: DISPUTE_URL,
+        disputeUrl: getDisputeUrl(),
       },
     };
   }

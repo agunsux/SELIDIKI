@@ -163,7 +163,7 @@ describe('Gate 5 — SQLite WAL Concurrency, 100x Load Test & Legacy Bypass Clos
       expect(['BELUM_ADA_LAPORAN', 'PERLU_DIWASPADAI', 'INDIKASI_RISIKO', 'RISIKO_TINGGI']).toContain(
         res.body.risk.label
       );
-      expect(res.body.actions.disputeUrl).toBe('https://selidiki.id/sanggah');
+      expect(res.body.actions.disputeUrl).toBe('/sanggah');
     }
   }, 20000);
 

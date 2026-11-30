@@ -1,10 +1,13 @@
 const logger = require('../utils/logger');
+const { validateCorsOrigins } = require('../utils/corsOrigins');
 
 function verifyProdEnv(env = process.env, { warn = true } = {}) {
   const missing = [];
   if ((env.ENTITY_HMAC_SECRET?.trim().length || 0) < 32) missing.push('ENTITY_HMAC_SECRET (minimum 32 characters)');
   if (!env.JWT_SECRET?.trim()) missing.push('JWT_SECRET');
-  if (!env.CORS_ORIGIN?.split(',').some(origin => origin.trim())) missing.push('CORS_ORIGIN');
+  if (!validateCorsOrigins(env.CORS_ORIGIN)) {
+    missing.push('CORS_ORIGIN (comma-separated explicit http/https origins, no wildcards)');
+  }
   if (!env.PILOT_API_KEYS?.split(',').some(key => key.trim()) && !env.SUPABASE_JWT_SECRET?.trim()) {
     missing.push('PILOT_API_KEYS or SUPABASE_JWT_SECRET');
   }

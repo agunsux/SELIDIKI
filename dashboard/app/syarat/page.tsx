@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-export const metadata: Metadata = { title: 'Syarat & Ketentuan' };
+export const metadata: Metadata = { title: 'Syarat & Ketentuan', alternates: { canonical: '/syarat' } };
 
 export default function Page() {
   return <article className="narrow"><header className="section-head"><p className="eyebrow">Ketentuan layanan</p><h1>Syarat &amp; Ketentuan</h1><p>Ketentuan ini berlaku untuk pemeriksaan, laporan komunitas, profil toko, dan akses Beta SELIDIKI.</p></header>

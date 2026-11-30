@@ -1,8 +1,11 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { InterestForm } from '@/components/interest-form';
 import { QuickCheck } from '@/components/quick-check';
 import './landing.css';
+
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
   await connection();
