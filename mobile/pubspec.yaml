@@ -4,8 +4,8 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.4.0 <4.0.0'
-  flutter: '>=3.22.0'
+  sdk: '>=3.14.0 <4.0.0'
+  flutter: '>=3.50.1'
 
 dependencies:
   flutter:
@@ -20,10 +20,6 @@ dependencies:
 
   # Firebase
   firebase_core: ^3.3.0
-  firebase_auth: ^5.1.4
-  cloud_firestore: ^5.2.1
-  firebase_analytics: ^11.2.1
-  firebase_crashlytics: ^4.0.4
 
   # HTTP & API
   dio: ^5.4.3
@@ -53,14 +49,9 @@ dependencies:
   url_launcher: ^6.3.0
   share_plus: ^9.0.0
   image_picker: ^1.1.2
-  permission_handler: ^11.3.1
   phone_numbers_parser: ^8.1.3
-  flutter_local_notifications: ^17.2.1+2
-  connectivity_plus: ^6.0.3
   google_fonts: ^6.2.1
   http: ^1.2.2
-  device_info_plus: ^10.1.2
-  package_info_plus: ^8.0.2
 
   # Environment
   flutter_dotenv: ^5.1.0
@@ -69,14 +60,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
-  build_runner: ^2.4.11
-  freezed: ^2.5.2
-  json_serializable: ^6.8.0
-  riverpod_generator: ^2.4.0
-  retrofit_generator: ^8.1.0
-  hive_generator: ^2.0.1
-  mockito: ^5.4.4
-  bloc_test: ^9.1.7
 
 flutter:
   uses-material-design: true

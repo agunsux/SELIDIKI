@@ -16,8 +16,6 @@ class AuthPage extends ConsumerStatefulWidget {
 }
 
 class _AuthPageState extends ConsumerState<AuthPage> {
-  bool _isLogin = true;
-  bool _obscurePassword = true;
   bool _isLoading = false;
 
   final _phoneController = TextEditingController();

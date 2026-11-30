@@ -19,7 +19,7 @@ class SelidikiApp extends StatelessWidget {
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff175743)),
       scaffoldBackgroundColor: const Color(0xfff9f7ef),
-      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+      inputDecorationTheme: const InputDecorationThemeData(border: OutlineInputBorder()),
     ),
     home: const _MvpHome(),
   );

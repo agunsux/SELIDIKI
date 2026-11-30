@@ -15,7 +15,6 @@ class _HistoryPageState extends State<HistoryPage> {
   String _filter = 'all';
   List<Map<String, dynamic>> _history = [];
   bool _isLoading = true;
-  String? _userHash;
 
   @override
   void initState() {
@@ -28,7 +27,6 @@ class _HistoryPageState extends State<HistoryPage> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final userHash = prefs.getString('user_hash');
-      _userHash = userHash;
       if (userHash == null) {
         setState(() {
           _history = [];
