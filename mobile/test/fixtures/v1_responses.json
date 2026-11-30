@@ -1,0 +1,204 @@
+[
+  {
+    "path": "/health",
+    "request": null,
+    "response": {
+      "status": "ok",
+      "version": "1.0.0",
+      "db": "wal_ok",
+      "bankValidationEnabled": false,
+      "timestamp": "2026-11-29T20:04:18.999Z"
+    }
+  },
+  {
+    "path": "/api/v1/scam/analyze",
+    "request": {
+      "text": "Rekening Anda akan diblokir. Klik tautan ini: https://bank-demo.invalid/verifikasi lalu kirim kode OTP ke +6281100000001.",
+      "source": "chat"
+    },
+    "response": {
+      "queryId": "288f1cbb-6150-4b41-b2be-20dd303d1a2f",
+      "source": "chat",
+      "risk": {
+        "score": 75,
+        "label": "RISIKO_TINGGI",
+        "displayMessage": "Terdeteksi tingkat risiko tinggi berdasarkan akumulasi laporan komunitas terverifikasi dan pola aktivitas. Sangat disarankan menunda transaksi dan melakukan verifikasi melalui kanal resmi.",
+        "breakdown": {
+          "base": 0,
+          "content": 75,
+          "reports": 0,
+          "velocity": 0
+        }
+      },
+      "signals": [
+        {
+          "code": "OTP_PIN_REQUEST",
+          "category": "social_engineering",
+          "weight": 35,
+          "matchedSnippet": "kode OTP",
+          "explanation": "Terdeteksi permintaan kode OTP, PIN, CVV, atau kredensial rahasia. Institusi resmi tidak pernah meminta data ini."
+        },
+        {
+          "code": "PHISHING_LINK",
+          "category": "phishing",
+          "weight": 25,
+          "matchedSnippet": "https://bank-demo.invalid/verifikasi",
+          "explanation": "Terdeteksi tautan mencurigakan atau pemendek URL yang berpotensi mengarah ke halaman phishing."
+        },
+        {
+          "code": "URGENCY_IMPERSONATION",
+          "category": "impersonation",
+          "weight": 15,
+          "matchedSnippet": "Rekening Anda akan diblokir",
+          "explanation": "Terdeteksi bahasa urgensi atau klaim impersonasi institusi resmi untuk menekan keputusan cepat."
+        }
+      ],
+      "extractedEntities": [
+        {
+          "type": "PHONE",
+          "bankCode": null,
+          "maskedDisplay": "+62811****0001",
+          "lookupHash": "627b568598266ff077320f0ce266971c19fdec9d1be11ce61958ccdb817bbe77",
+          "knownRiskScore": 0,
+          "knownRiskLabel": "BELUM_ADA_LAPORAN"
+        }
+      ],
+      "dataFreshness": "2026-11-29T20:04:19.032Z",
+      "actions": {
+        "canReport": true,
+        "disputeUrl": "https://selidiki.id/sanggah"
+      }
+    }
+  },
+  {
+    "path": "/api/v1/entity/check",
+    "request": {
+      "type": "PHONE",
+      "value": "+6281100000001"
+    },
+    "response": {
+      "queryId": "243e7fc8-52a6-43c9-9e66-d3b2a4370aed",
+      "entity": {
+        "type": "PHONE",
+        "bankCode": null,
+        "maskedDisplay": "+62811****0001",
+        "accountHolderName": null,
+        "nameValidated": false
+      },
+      "risk": {
+        "score": 0,
+        "label": "BELUM_ADA_LAPORAN",
+        "displayMessage": "Belum terdapat laporan terverifikasi untuk entitas ini. Tetap lakukan verifikasi mandiri sebelum bertransaksi.",
+        "breakdown": {
+          "base": 0,
+          "content": 0,
+          "reports": 0,
+          "velocity": 0
+        }
+      },
+      "velocity": {
+        "reportsLast24h": 0,
+        "reportsLast1h": 0,
+        "score": 0,
+        "level": "NORMAL",
+        "trend": "STABLE",
+        "isAnomalous": false
+      },
+      "confidence": {
+        "score": 0,
+        "level": "NONE",
+        "factors": {
+          "approvedReports": 0,
+          "uniqueReporters": 0,
+          "uniqueProvinces": 0,
+          "botPenaltyApplied": false
+        }
+      },
+      "disputeStatus": "NONE",
+      "dataFreshness": "2026-11-29T20:04:19.041Z",
+      "actions": {
+        "canReport": true,
+        "disputeUrl": "https://selidiki.id/sanggah"
+      }
+    }
+  },
+  {
+    "path": "/api/v1/entity/check",
+    "request": {
+      "type": "BANK_ACCOUNT",
+      "bankCode": "BCA",
+      "value": "0000000007"
+    },
+    "response": {
+      "queryId": "a5fba8be-a44f-4275-9897-406a215f1754",
+      "entity": {
+        "type": "BANK_ACCOUNT",
+        "bankCode": "BCA",
+        "maskedDisplay": "BCA ****0007",
+        "accountHolderName": null,
+        "nameValidated": false
+      },
+      "risk": {
+        "score": 0,
+        "label": "BELUM_ADA_LAPORAN",
+        "displayMessage": "Belum terdapat laporan terverifikasi untuk entitas ini. Tetap lakukan verifikasi mandiri sebelum bertransaksi.",
+        "breakdown": {
+          "base": 0,
+          "content": 0,
+          "reports": 0,
+          "velocity": 0
+        }
+      },
+      "velocity": {
+        "reportsLast24h": 0,
+        "reportsLast1h": 0,
+        "score": 0,
+        "level": "NORMAL",
+        "trend": "STABLE",
+        "isAnomalous": false
+      },
+      "confidence": {
+        "score": 0,
+        "level": "NONE",
+        "factors": {
+          "approvedReports": 0,
+          "uniqueReporters": 0,
+          "uniqueProvinces": 0,
+          "botPenaltyApplied": false
+        }
+      },
+      "disputeStatus": "NONE",
+      "dataFreshness": "2026-11-29T20:04:19.047Z",
+      "actions": {
+        "canReport": true,
+        "disputeUrl": "https://selidiki.id/sanggah"
+      }
+    }
+  },
+  {
+    "path": "/api/v1/reports",
+    "request": {
+      "type": "PHONE",
+      "value": "+6281100000001",
+      "category": "phishing",
+      "province": "Jawa Barat",
+      "description": "Akun mengaku sebagai petugas bank dan meminta kode OTP melalui tautan verifikasi palsu.",
+      "evidenceMetadata": {
+        "kind": "screenshot"
+      }
+    },
+    "response": {
+      "reportId": 1,
+      "trackingId": "SLD-1795982659055-NEOWR",
+      "entityId": "db75d843-ad55-4aad-9bb9-8ed0a1d419e9",
+      "status": "PENDING",
+      "category": "phishing",
+      "entity": {
+        "type": "PHONE",
+        "bankCode": null,
+        "maskedDisplay": "+62811****0001"
+      },
+      "submittedAt": "2026-11-29T20:04:19.055Z"
+    }
+  }
+]
