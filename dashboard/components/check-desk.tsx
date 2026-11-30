@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { api, errorText, prefill } from '@/lib/client';
 import { disclaimer, riskNames, type Analysis, type CheckResult, type EntityInput } from '@/lib/contracts';
 import { matchEntity } from '@/lib/match-entities';
+import { takeQuickCheck } from '@/lib/quick-check';
 import { EntityFields, emptyEntity } from './entity-fields';
 import { Bar, disputeNames, levels, RiskNotice, RiskSummary, stateClass } from './risk';
 
@@ -27,6 +28,12 @@ export function CheckDesk() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
+  useEffect(() => {
+    const draft = takeQuickCheck();
+    if (!draft) return;
+    if ('text' in draft) { setMode('chat'); setChat(draft.text); }
+    else { setMode('check'); setInput(draft.entity); }
+  }, []);
   async function check(entity: EntityInput) {
     setBusy(true); setChecked(undefined); setError(''); setCopyStatus('');
     try { setChecked({ result: await api<CheckResult>('entity/check', 'POST', entity), input: entity }); }

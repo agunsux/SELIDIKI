@@ -76,8 +76,11 @@ try {
   await ready(`${backend}/health`, api);
   const frontend = start([require.resolve('next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(webPort)], dashboard, {
     ...process.env, NODE_ENV:'production', NEXT_TELEMETRY_DISABLED:'1', SELIDIKI_API_BASE_URL:backend, SELIDIKI_INTERNAL_API_KEY:pilot,
+    SELIDIKI_INTEREST_EMAIL:'demo@example.test', SELIDIKI_SHOWCASE_SLUG:'',
   });
   await ready(web, frontend);
+  const landingHtml = await (await fetch(web)).text();
+  assert(landingHtml.includes('Selidiki Sebelum Transaksi.') && !landingHtml.includes(pilot));
   async function bff(path, method = 'GET', body, bearer, status = 200, extra = {}) {
     const response = await fetch(`${web}/api/selidiki/${path}`, { method, headers:{ ...(body ? {'Content-Type':'application/json'} : {}), ...(bearer ? {Authorization:`Bearer ${bearer}`} : {}), ...extra }, body:body ? JSON.stringify(body) : undefined });
     const text = await response.text();
@@ -153,6 +156,41 @@ try {
     try {
       const page = await browser.newPage({ viewport:{ width:375, height:812 } });
       await page.goto(web);
+      await page.getByRole('heading',{name:'Selidiki Sebelum Transaksi. Aman Terpercaya.'}).waitFor();
+      for (const width of [375,1280]) {
+        await page.setViewportSize({width,height:812});
+        for (const path of ['/', '/check', '/privasi', '/syarat', '/toko/contoh']) {
+          assert((await page.goto(`${web}${path}`))?.ok(), `${path} should render`);
+          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} overflows at ${width}px`);
+        }
+      }
+      for (const draft of [
+        { mode:'Nomor HP', field:'Nomor HP atau WhatsApp', target:'Nomor HP atau WhatsApp', value:phone },
+        { mode:'Rekening', field:'Nomor rekening', target:'Nomor rekening atau dompet digital', value:'0000000025' },
+        { mode:'Isi pesan', field:'Isi pesan yang ingin diperiksa', target:/Isi pesan WhatsApp/, value:'Jangan bagikan OTP.' },
+      ]) {
+        await page.goto(web);
+        await page.getByRole('button',{name:draft.mode,exact:true}).click();
+        if (draft.mode === 'Rekening') await page.getByLabel('Bank atau dompet digital').selectOption('BRI');
+        await page.getByRole('textbox',{name:draft.field,exact:typeof draft.field === 'string'}).fill(draft.value);
+        await page.getByRole('button',{name:/Cek sekarang/}).click();
+        await page.waitForURL(`${web}/check`);
+        const target = page.getByRole('textbox',{name:draft.target});
+        await target.waitFor();
+        await page.waitForFunction(value => [...document.querySelectorAll('input,textarea')].some(input => input.value === value), draft.value);
+        assert.equal(await target.inputValue(), draft.value);
+        assert(await page.evaluate(value => ![...Object.values(localStorage), ...Object.values(sessionStorage)].some(stored => stored.includes(value)), draft.value));
+        if (draft.mode === 'Rekening') assert.equal(await page.getByLabel('Bank atau dompet digital').inputValue(), 'BRI');
+      }
+      await page.goto(web);
+      await page.getByLabel('Perusahaan').fill('Perusahaan Contoh');
+      await page.getByLabel('Email kerja').fill('tim@example.test');
+      await page.getByRole('button',{name:/Siapkan email demo/}).click();
+      await page.getByRole('status').filter({hasText:'Belum ada email'}).waitFor();
+      await page.getByLabel('Alamat email').fill('beta@example.test');
+      await page.getByRole('button',{name:/Siapkan email daftar tunggu/}).click();
+      assert.equal(await page.getByRole('status').filter({hasText:'Belum ada email'}).count(),2);
+      await page.goto(`${web}/check`);
       await page.getByRole('button',{name:/Pindai Teks Chat/}).click();
       await page.getByRole('button',{name:'Undangan APK',exact:true}).click();
       await page.getByRole('button',{name:'Pindai pesan',exact:true}).click();
@@ -179,7 +217,7 @@ try {
         await page.setViewportSize({width,height:812});
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
-      console.log('Chromium: chat → one-click lookup → in-memory dispute prefill; 38 provinces; admin session/logout; service worker active; 375px and 1280px without overflow');
+      console.log('Chromium: 375px and 1280px layouts; all quick-check modes; demo/beta drafts; chat lookup, dispute prefill, reporting, moderation, and service worker');
     } finally { await browser.close(); }
   }
 } catch (err) {

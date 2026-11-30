@@ -19,6 +19,13 @@ build environment, dashboard source, and env files. It builds with a synthetic
 `SELIDIKI_INTERNAL_API_KEY` and checks browser assets and prerendered output for
 that value without printing it.
 
+The public landing page is `/`; the existing check desk is at `/check`. To
+enable the demo and Android Beta forms, set `SELIDIKI_INTEREST_EMAIL` to a
+monitored public inbox. The forms open email drafts; sending and list management
+happen outside the web app. Set `SELIDIKI_SHOWCASE_SLUG` to an approved live
+merchant slug to replace the fictional showcase. `/toko/contoh` is reserved
+for the fictional demo.
+
 ## Environment
 
 | Runtime | Variables |
