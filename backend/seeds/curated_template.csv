@@ -1,0 +1,6 @@
+id,phone,bankCode,account,category,province,description
+curated-sample-01,+6281100000001,BCA,0000000001,apk_malware,DKI Jakarta,"Contoh sintetis: pesan undangan digital melampirkan file .apk dari nomor tidak dikenal."
+curated-sample-02,+6281100000002,BRI,000000000000002,dp_scam,Jawa Barat,"Contoh sintetis: iklan marketplace mendesak transfer uang muka tanpa opsi COD."
+curated-sample-03,+6281100000003,DANA,00000000003,phishing,Banten,"Contoh sintetis: pesan mengatasnamakan CS meminta kode OTP melalui tautan tidak resmi."
+curated-sample-04,+6281100000004,MANDIRI,0000000000004,fake_investment,Jawa Timur,"Contoh sintetis: tawaran imbal hasil tetap harian dengan permintaan setoran awal ke rekening pribadi."
+curated-sample-05,+6281100000005,OVO,00000000005,cod_scam,DI Yogyakarta,"Contoh sintetis: tagihan paket COD tidak sesuai pesanan disertai kontak WhatsApp yang tidak dapat diverifikasi."

@@ -11,7 +11,9 @@
     "dev": "nodemon server.js",
     "test": "jest --testEnvironment node",
     "test:coverage": "jest --coverage",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "seed:validate": "node scripts/validateSeedFile.js",
+    "seed:import": "node scripts/seedInitialData.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.14.0",
