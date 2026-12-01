@@ -47,7 +47,7 @@ Pastikan `errorRows: 0` dan kode keluar `0` sebelum melanjutkan impor. Validator
 
 ## 4. Impor aman ke antrean moderasi (`PENDING`)
 
-1. Cadangkan berkas SQLite target sebelum mengimpor.
+1. Ganti semua contoh sintetis sebelum mengimpor data nyata. Atur `SQLITE_DB_PATH` ke jalur absolut berkas SQLite target dan cadangkan berkas tersebut. Jangan gunakan `backend/data/db.sqlite` untuk uji coba.
 2. Jalankan impor dari direktori `backend/`:
 
 ```sh

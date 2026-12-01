@@ -42,6 +42,18 @@ describe('Phase 4 — Curated Seed Template & Dry-Run Validator', () => {
     expect(report.errorRows).toBe(0);
   });
 
+  test('reports physical CSV lines after blank lines and multiline fields', () => {
+    const file = path.join(tempDir, 'lines.csv');
+    fs.writeFileSync(file, [
+      'id,phone,bankCode,account,category,province,description', '',
+      'case-1,+6281100000001,,,phishing,DKI Jakarta,"Baris pertama',
+      'baris kedua"', 'case-2,12345,,,phishing,DKI Jakarta,Contoh',
+    ].join('\r\n'));
+    const result = validateSeedFile(file);
+    expect(result.validRows).toBe(1);
+    expect(result.errors).toEqual([expect.objectContaining({ rowNumber: 5, field: 'phone' })]);
+  });
+
   test('fails with exact row diagnostics on malformed phone, duplicate id, invalid province/bank, and prohibited definitive wording', () => {
     const forbiddenWord = ['PEN', 'IPU'].join('');
     const forbiddenTag = ['CONFIRMED', 'SCAMMER'].join('_');

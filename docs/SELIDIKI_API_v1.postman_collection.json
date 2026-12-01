@@ -24,6 +24,11 @@
       "key": "userJwt",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "allowStagingReport",
+      "value": "false",
+      "type": "string"
     }
   ],
   "item": [
@@ -34,11 +39,20 @@
           "name": "GET Health (SQLite WAL)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/health",
-              "host": ["{{baseUrl}}"],
-              "path": ["health"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
             }
           }
         },
@@ -46,11 +60,22 @@
           "name": "GET OpenAPI 3.1 JSON",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/openapi.json",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "openapi.json"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "openapi.json"
+              ]
             }
           }
         }
@@ -64,8 +89,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-API-Key", "value": "{{apiKey}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -73,8 +104,15 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/entity/check",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "entity", "check"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "entity",
+                "check"
+              ]
             }
           }
         },
@@ -83,8 +121,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-API-Key", "value": "{{apiKey}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -92,8 +136,15 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/entity/check",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "entity", "check"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "entity",
+                "check"
+              ]
             }
           }
         },
@@ -102,8 +153,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-API-Key", "value": "{{apiKey}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -111,8 +168,15 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/scam/analyze",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "scam", "analyze"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scam",
+                "analyze"
+              ]
             }
           }
         }
@@ -126,8 +190,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{userJwt}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userJwt}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -135,8 +205,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/reports",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "reports"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports"
+              ]
             }
           }
         },
@@ -144,15 +220,26 @@
           "name": "POST Dispute / Correction (UU PDP)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"type\": \"PHONE\",\n  \"value\": \"+6281100000001\",\n  \"claimantContact\": \"pemilik@contoh.invalid\",\n  \"reason\": \"Permintaan verifikasi ulang dan koreksi catatan entitas berdasarkan bukti resmi.\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/disputes",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "disputes"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "disputes"
+              ]
             }
           }
         },
@@ -160,11 +247,23 @@
           "name": "GET Merchant Trust-Badge",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Accept", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/merchants/kopi-bandung-official",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "merchants", "kopi-bandung-official"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "merchants",
+                "kopi-bandung-official"
+              ]
             }
           }
         }
@@ -177,11 +276,23 @@
           "name": "GET 90-Day Ops Metrics & Audit Logs",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/metrics",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "metrics"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "metrics"
+              ]
             }
           }
         },
@@ -190,8 +301,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{adminJwt}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -199,8 +316,15 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/api-keys",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "api-keys"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "api-keys"
+              ]
             }
           }
         },
@@ -208,11 +332,23 @@
           "name": "GET List B2B API Keys",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/api-keys",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "api-keys"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "api-keys"
+              ]
             }
           }
         },
@@ -221,8 +357,14 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{adminJwt}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -230,8 +372,16 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/api-keys/{{apiKeyId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "api-keys", "{{apiKeyId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "api-keys",
+                "{{apiKeyId}}"
+              ]
             }
           }
         },
@@ -239,14 +389,32 @@
           "name": "GET Pending Reports Queue",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/reports?status=PENDING&limit=50",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "reports"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "reports"
+              ],
               "query": [
-                { "key": "status", "value": "PENDING" },
-                { "key": "limit", "value": "50" }
+                {
+                  "key": "status",
+                  "value": "PENDING"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
               ]
             }
           }
@@ -255,17 +423,326 @@
           "name": "GET Open Disputes Queue",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminJwt}}"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/disputes?status=OPEN&limit=50",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "disputes"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "disputes"
+              ],
               "query": [
-                { "key": "status", "value": "OPEN" },
-                { "key": "limit", "value": "50" }
+                {
+                  "key": "status",
+                  "value": "OPEN"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
               ]
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "Mobile MVP examples",
+      "description": "Consumer request examples and fixture inputs. The report example is for local/staging only.",
+      "item": [
+        {
+          "name": "Health ? SQLite WAL",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 JSON\", () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+                  "pm.test(\"SQLite WAL ready\", () => pm.expect(pm.response.json().db).to.eql(\"wal_ok\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ScanScreen ? phishing and OTP",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userJwt}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scam/analyze",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scam",
+                "analyze"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Rekening Anda akan diblokir. Klik tautan ini: https://bank-demo.invalid/verifikasi lalu kirim kode OTP ke +6281100000001.\",\n  \"source\": \"chat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 JSON\", () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+                  "pm.test(\"Explainable risk score\", () => pm.expect(pm.response.json().risk.score).to.be.within(0, 100));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EntityCheckScreen ? phone",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userJwt}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/entity/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "entity",
+                "check"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"PHONE\",\n  \"value\": \"+6281100000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 JSON\", () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+                  "pm.test(\"Explainable risk score\", () => pm.expect(pm.response.json().risk.score).to.be.within(0, 100));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EntityCheckScreen ? bank account",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userJwt}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/entity/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "entity",
+                "check"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"BANK_ACCOUNT\",\n  \"bankCode\": \"BCA\",\n  \"value\": \"0000000007\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 JSON\", () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+                  "pm.test(\"Explainable risk score\", () => pm.expect(pm.response.json().risk.score).to.be.within(0, 100));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ReportScreen ? submit phishing report (local/staging only)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userJwt}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"PHONE\",\n  \"value\": \"+6281100000001\",\n  \"category\": \"phishing\",\n  \"province\": \"Jawa Barat\",\n  \"description\": \"Akun mengaku sebagai petugas bank dan meminta kode OTP melalui tautan verifikasi palsu.\",\n  \"evidenceMetadata\": {\n    \"kind\": \"screenshot\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Creates a PENDING report. Run only on local or staging. Repeating it with the same user and entity returns 409."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.replaceIn(\"{{baseUrl}}\");",
+                  "if (!/^https?:\\/\\/(?:localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2)(?::\\d+)?\\/?$/i.test(base) && (pm.variables.get(\"allowStagingReport\") !== \"true\" || /(?:^|\\/)selidiki-api-id\\.fly\\.dev(?::|[/?#]|$)/i.test(base))) {",
+                  "  console.warn(\"Report skipped. Use a local backend or explicitly enable writes for a verified staging origin.\");",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 JSON\", () => { pm.response.to.have.status(201); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"); });",
+                  "pm.test(\"Pending receipt\", () => pm.expect(pm.response.json().status).to.eql(\"PENDING\"));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

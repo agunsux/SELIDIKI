@@ -1,8 +1,7 @@
-const fs = require('node:fs/promises');
 const path = require('node:path');
 if (require.main === module) require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const ReportService = require('../services/reportService');
-const { parseCsv } = require('./validateSeedFile');
+const { validateSeedFile } = require('./validateSeedFile');
 
 const seedsDir = path.resolve(__dirname, '../seeds');
 
@@ -12,11 +11,9 @@ async function seedInitialData(localFile) {
   }
   if (!localFile && process.env.NODE_ENV === 'production') throw new Error('Demo seeding is disabled in production');
   const filePath = path.join(seedsDir, localFile || 'demo_cases.json');
-  const raw = await fs.readFile(filePath, 'utf8');
-  const cases = filePath.endsWith('.csv')
-    ? parseCsv(raw).map((r) => r.data)
-    : JSON.parse(raw);
-  return ReportService.seedInitialCases(cases, { synthetic: !localFile });
+  const result = validateSeedFile(filePath);
+  if (result.errorRows) throw new Error('Seed validation failed');
+  return ReportService.seedInitialCases(result.cases, { synthetic: !localFile });
 }
 
 if (require.main === module) {

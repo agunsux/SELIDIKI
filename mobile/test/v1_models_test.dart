@@ -5,8 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:selidiki/models/v1_models.dart';
 
 void main() {
-  final collection = jsonObject(jsonDecode(File('../docs/selidiki-v1.postman_collection.json').readAsStringSync()));
-  final entries = collection['item'] as List;
+  final collection = jsonObject(jsonDecode(File('../docs/SELIDIKI_API_v1.postman_collection.json').readAsStringSync()));
+  final folders = (collection['item'] as List).map(jsonObject);
+  final entries = folders.singleWhere((folder) => folder['name'] == 'Mobile MVP examples')['item'] as List;
   final fixtures = jsonDecode(File('test/fixtures/v1_responses.json').readAsStringSync()) as List;
 
   test('captured requests exactly match the Postman collection', () {

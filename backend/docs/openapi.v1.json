@@ -44,7 +44,7 @@
         "security": [],
         "responses": {
           "200": {
-            "description": "Service and SQLite WAL healthy",
+            "description": "SQLite WAL is available.",
             "content": {
               "application/json": {
                 "schema": {
@@ -54,11 +54,18 @@
             }
           },
           "503": {
-            "description": "SQLite WAL unavailable",
+            "description": "SQLite WAL is unavailable, or the health probe failed.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthUnavailable"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/HealthWalUnavailable"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HealthProbeFailed"
+                    }
+                  ]
                 }
               }
             }
@@ -117,11 +124,10 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EntityCheckRequest"
+                "$ref": "#/components/schemas/EntityInput"
               },
               "examples": {
                 "phone": {
-                  "summary": "Indonesian mobile number check",
                   "value": {
                     "type": "PHONE",
                     "value": "+6281100000001"
@@ -133,6 +139,20 @@
                     "type": "BANK_ACCOUNT",
                     "bankCode": "BCA",
                     "value": "0000000007"
+                  }
+                },
+                "bank": {
+                  "value": {
+                    "type": "BANK_ACCOUNT",
+                    "bankCode": "BCA",
+                    "value": "0000000007"
+                  }
+                },
+                "phoneB2B": {
+                  "summary": "Indonesian mobile number check",
+                  "value": {
+                    "type": "PHONE",
+                    "value": "+6281100000001"
                   }
                 }
               }
@@ -156,7 +176,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EntityCheckResponse"
+                  "$ref": "#/components/schemas/EntityResult"
                 }
               }
             }
@@ -165,7 +185,24 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Missing, invalid, or revoked credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
           },
           "429": {
             "$ref": "#/components/responses/QuotaOrRateLimited"
@@ -202,13 +239,20 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ScamAnalyzeRequest"
+                "$ref": "#/components/schemas/ScanInput"
               },
               "examples": {
                 "apkAndDp": {
                   "summary": "Synthetic APK + DP pressure chat sample",
                   "value": {
                     "text": "Buka undangan.apk. Wajib DP dulu, tidak bisa COD. Transfer BCA 0000000007 atau WA +6281100000001.",
+                    "source": "chat"
+                  }
+                },
+                "phishingOtp": {
+                  "summary": "Fake bank agent asks for an OTP (non-resolving example domain)",
+                  "value": {
+                    "text": "Rekening Anda akan diblokir. Klik tautan ini: https://bank-demo.invalid/verifikasi lalu kirim kode OTP ke +6281100000001.",
                     "source": "chat"
                   }
                 }
@@ -233,7 +277,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ScamAnalyzeResponse"
+                  "$ref": "#/components/schemas/ScanResult"
                 }
               }
             }
@@ -242,7 +286,24 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Missing, invalid, or revoked credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
           },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
@@ -273,14 +334,28 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReportRequest"
+                "$ref": "#/components/schemas/ReportInput"
+              },
+              "examples": {
+                "phishingReport": {
+                  "value": {
+                    "type": "PHONE",
+                    "value": "+6281100000001",
+                    "category": "phishing",
+                    "province": "Jawa Barat",
+                    "description": "Akun mengaku sebagai petugas bank dan meminta kode OTP melalui tautan verifikasi palsu.",
+                    "evidenceMetadata": {
+                      "kind": "screenshot"
+                    }
+                  }
+                }
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Pending report receipt",
+            "description": "Pending report receipt.",
             "content": {
               "application/json": {
                 "schema": {
@@ -293,16 +368,43 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "description": "Missing, invalid, or revoked credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AuthError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
+                }
+              }
+            }
           },
           "409": {
-            "$ref": "#/components/responses/Conflict"
+            "description": "This reporter already has an active report for the entity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
           },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
           }
         }
       }
@@ -1127,13 +1229,30 @@
         "content": {
           "application/json": {
             "schema": {
-              "$ref": "#/components/schemas/QuotaExceededError"
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RateLimitError"
+                },
+                {
+                  "$ref": "#/components/schemas/QuotaExceededError"
+                }
+              ]
             }
           }
         }
       },
       "InternalError": {
         "description": "Unexpected server error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "JSON body exceeds Express's 10 MB limit.",
         "content": {
           "application/json": {
             "schema": {
@@ -1158,7 +1277,8 @@
           "PERLU_DIWASPADAI",
           "INDIKASI_RISIKO",
           "RISIKO_TINGGI"
-        ]
+        ],
+        "description": "Non-definitive severity label, not a fraud verdict."
       },
       "ReportCategory": {
         "type": "string",
@@ -1187,6 +1307,7 @@
       },
       "HealthOk": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "status",
           "version",
@@ -1234,6 +1355,7 @@
       },
       "Risk": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "score",
           "label",
@@ -1242,9 +1364,7 @@
         ],
         "properties": {
           "score": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100
+            "$ref": "#/components/schemas/RiskScore"
           },
           "label": {
             "$ref": "#/components/schemas/RiskLabel"
@@ -1254,6 +1374,7 @@
           },
           "breakdown": {
             "type": "object",
+            "additionalProperties": false,
             "required": [
               "base",
               "content",
@@ -1262,16 +1383,16 @@
             ],
             "properties": {
               "base": {
-                "type": "integer"
+                "$ref": "#/components/schemas/RiskScore"
               },
               "content": {
-                "type": "integer"
+                "$ref": "#/components/schemas/RiskScore"
               },
               "reports": {
-                "type": "integer"
+                "$ref": "#/components/schemas/RiskScore"
               },
               "velocity": {
-                "type": "integer"
+                "$ref": "#/components/schemas/RiskScore"
               }
             }
           }
@@ -1279,13 +1400,14 @@
       },
       "Actions": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "canReport",
           "disputeUrl"
         ],
         "properties": {
           "canReport": {
-            "type": "boolean"
+            "const": true
           },
           "disputeUrl": {
             "type": "string"
@@ -1620,6 +1742,7 @@
       },
       "ReportReceipt": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "reportId",
           "trackingId",
@@ -1643,10 +1766,11 @@
             "const": "PENDING"
           },
           "category": {
-            "$ref": "#/components/schemas/ReportCategory"
+            "$ref": "#/components/schemas/Category"
           },
           "entity": {
             "type": "object",
+            "additionalProperties": false,
             "required": [
               "type",
               "bankCode",
@@ -2082,6 +2206,12 @@
       },
       "ApiError": {
         "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "message",
+          "statusCode"
+        ],
         "properties": {
           "error": {
             "type": "string"
@@ -2091,7 +2221,8 @@
           },
           "statusCode": {
             "type": "integer"
-          }
+          },
+          "details": {}
         }
       },
       "QuotaExceededError": {
@@ -2103,11 +2234,7 @@
         ],
         "properties": {
           "error": {
-            "type": "string",
-            "enum": [
-              "QUOTA_EXCEEDED",
-              "RATE_LIMITED"
-            ]
+            "const": "QUOTA_EXCEEDED"
           },
           "message": {
             "type": "string"
@@ -2127,6 +2254,667 @@
           "quotaReset": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "InputEntityType": {
+        "type": "string",
+        "pattern": "^\\s*(?:[Pp][Hh][Oo][Nn][Ee]|[Ww][Hh][Aa][Tt][Ss][Aa][Pp][Pp]|[Bb][Aa][Nn][Kk](?:_[Aa][Cc][Cc][Oo][Uu][Nn][Tt])?|[Aa][Cc][Cc][Oo][Uu][Nn][Tt]|[Ee][Ww][Aa][Ll][Ll][Ee][Tt])\\s*$",
+        "description": "Prefer PHONE or BANK_ACCOUNT. WHATSAPP, ACCOUNT, EWALLET and BANK are accepted aliases; case and surrounding whitespace are ignored."
+      },
+      "Identifier": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Indonesian phone number or bank/e-wallet account. Keep leading zeros. For accounts provide bankCode or a BANK:digits prefix."
+      },
+      "ScanInput": {
+        "type": "object",
+        "description": "text takes precedence over message. Source defaults to chat.",
+        "anyOf": [
+          {
+            "required": [
+              "text"
+            ]
+          },
+          {
+            "required": [
+              "message"
+            ]
+          }
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "pattern": "\\S"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "pattern": "\\S"
+          },
+          "source": {
+            "type": "string",
+            "default": "chat",
+            "examples": [
+              "chat",
+              "ocr"
+            ]
+          }
+        }
+      },
+      "EntityInput": {
+        "type": "object",
+        "description": "Prefer type, value and bankCode. Aliases are listed in server precedence order.",
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "type"
+                ]
+              },
+              {
+                "required": [
+                  "entityType"
+                ]
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "value"
+                ]
+              },
+              {
+                "required": [
+                  "phone"
+                ]
+              },
+              {
+                "required": [
+                  "accountNumber"
+                ]
+              },
+              {
+                "required": [
+                  "account"
+                ]
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/InputEntityType"
+          },
+          "entityType": {
+            "$ref": "#/components/schemas/InputEntityType"
+          },
+          "value": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "accountNumber": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "account": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "bankCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "examples": [
+              "BCA",
+              "DANA"
+            ]
+          },
+          "bank": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Category": {
+        "type": "string",
+        "enum": [
+          "marketplace_scam",
+          "fake_investment",
+          "illegal_loan",
+          "phishing",
+          "fake_cs",
+          "apk_malware",
+          "romance_scam",
+          "social_engineering",
+          "dp_scam",
+          "cod_scam",
+          "other"
+        ]
+      },
+      "ReportInput": {
+        "type": "object",
+        "required": [
+          "category"
+        ],
+        "description": "entityType wins over type, value over target, bankCode over bank_code, evidenceRef over evidence_url, and evidenceMetadata over evidence. Use canonical lowercase categories; the backend also trims and lowercases them.",
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "entityType"
+                ]
+              },
+              {
+                "required": [
+                  "type"
+                ]
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "value"
+                ]
+              },
+              {
+                "required": [
+                  "target"
+                ]
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "entityType": {
+            "$ref": "#/components/schemas/InputEntityType"
+          },
+          "type": {
+            "$ref": "#/components/schemas/InputEntityType"
+          },
+          "value": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "bankCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bank_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "province": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidenceRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidenceMetadata": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "evidence": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
+      "RiskScore": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+      },
+      "Velocity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reportsLast24h",
+          "reportsLast1h",
+          "score",
+          "level",
+          "trend",
+          "isAnomalous"
+        ],
+        "properties": {
+          "reportsLast24h": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reportsLast1h": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "score": {
+            "type": "integer",
+            "enum": [
+              0,
+              5,
+              15,
+              25
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "ELEVATED",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          "trend": {
+            "type": "string",
+            "enum": [
+              "ACCELERATING",
+              "INCREASING",
+              "STABLE",
+              "DECREASING"
+            ]
+          },
+          "isAnomalous": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Confidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "score",
+          "level",
+          "factors"
+        ],
+        "properties": {
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "VERY_HIGH"
+            ]
+          },
+          "factors": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "approvedReports",
+              "uniqueReporters",
+              "uniqueProvinces",
+              "botPenaltyApplied"
+            ],
+            "properties": {
+              "approvedReports": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "uniqueReporters": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "uniqueProvinces": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "botPenaltyApplied": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "EntityResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "queryId",
+          "entity",
+          "risk",
+          "velocity",
+          "confidence",
+          "disputeStatus",
+          "dataFreshness",
+          "actions"
+        ],
+        "properties": {
+          "queryId": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "bankCode",
+              "maskedDisplay",
+              "accountHolderName",
+              "nameValidated"
+            ],
+            "properties": {
+              "type": {
+                "$ref": "#/components/schemas/EntityType"
+              },
+              "bankCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "maskedDisplay": {
+                "type": "string"
+              },
+              "accountHolderName": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Null with bank validation disabled."
+              },
+              "nameValidated": {
+                "type": "boolean"
+              }
+            }
+          },
+          "risk": {
+            "$ref": "#/components/schemas/Risk"
+          },
+          "velocity": {
+            "$ref": "#/components/schemas/Velocity"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/Confidence"
+          },
+          "disputeStatus": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "OPEN",
+              "UNDER_REVIEW",
+              "RESOLVED_CLEARED"
+            ]
+          },
+          "dataFreshness": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actions": {
+            "$ref": "#/components/schemas/Actions"
+          }
+        }
+      },
+      "ScanResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "queryId",
+          "source",
+          "risk",
+          "signals",
+          "extractedEntities",
+          "dataFreshness",
+          "actions"
+        ],
+        "properties": {
+          "queryId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/Risk"
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "category",
+                "weight",
+                "matchedSnippet",
+                "explanation"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "APK_MALWARE_LURE",
+                    "OTP_PIN_REQUEST",
+                    "PHISHING_LINK",
+                    "FAKE_PRIZE",
+                    "NON_ESCROW_DP_PRESSURE_COD_REFUSAL",
+                    "URGENCY_IMPERSONATION"
+                  ]
+                },
+                "category": {
+                  "type": "string"
+                },
+                "weight": {
+                  "$ref": "#/components/schemas/RiskScore"
+                },
+                "matchedSnippet": {
+                  "type": "string"
+                },
+                "explanation": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "extractedEntities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "bankCode",
+                "maskedDisplay",
+                "lookupHash",
+                "knownRiskScore",
+                "knownRiskLabel"
+              ],
+              "properties": {
+                "type": {
+                  "$ref": "#/components/schemas/EntityType"
+                },
+                "bankCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "maskedDisplay": {
+                  "type": "string"
+                },
+                "lookupHash": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "knownRiskScore": {
+                  "$ref": "#/components/schemas/RiskScore"
+                },
+                "knownRiskLabel": {
+                  "$ref": "#/components/schemas/RiskLabel"
+                }
+              }
+            }
+          },
+          "dataFreshness": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actions": {
+            "$ref": "#/components/schemas/Actions"
+          }
+        }
+      },
+      "HealthWalUnavailable": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "version",
+          "db",
+          "bankValidationEnabled",
+          "timestamp"
+        ],
+        "properties": {
+          "status": {
+            "const": "unavailable"
+          },
+          "version": {
+            "type": "string"
+          },
+          "db": {
+            "const": "wal_unavailable"
+          },
+          "bankValidationEnabled": {
+            "type": "boolean"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HealthProbeFailed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "timestamp"
+        ],
+        "properties": {
+          "status": {
+            "const": "unavailable"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AuthError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "success",
+          "message",
+          "data",
+          "meta",
+          "errors",
+          "requestId",
+          "timestamp"
+        ],
+        "properties": {
+          "success": {
+            "const": false
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "null"
+          },
+          "meta": {
+            "type": "object",
+            "required": [
+              "apiVersion"
+            ],
+            "properties": {
+              "apiVersion": {
+                "const": "1.0.0"
+              }
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RateLimitError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "const": "RATE_LIMITED"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "const": 429,
+            "description": "Present on endpoint-specific limits; absent on the global limit."
           }
         }
       }

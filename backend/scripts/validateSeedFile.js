@@ -55,14 +55,17 @@ const PROHIBITED_DEFINITIVE_REGEX = new RegExp(
  * RFC-4180 compatible CSV parser supporting quoted commas, escaped quotes (""), and CRLF/LF.
  */
 function parseCsv(text) {
-  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const clean = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const rows = [];
+  let line = 1;
+  let rowNumber = 1;
   let row = [];
   let field = '';
   let inQuotes = false;
 
   for (let i = 0; i < clean.length; i++) {
     const ch = clean[i];
+    if (ch === '\n') line++;
     if (inQuotes) {
       if (ch === '"') {
         if (clean[i + 1] === '"') {
@@ -79,15 +82,10 @@ function parseCsv(text) {
     } else if (ch === ',') {
       row.push(field);
       field = '';
-    } else if (ch === '\r') {
-      if (clean[i + 1] === '\n') i++;
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = '';
     } else if (ch === '\n') {
       row.push(field);
-      rows.push(row);
+      rows.push({ rowNumber, cells: row });
+      rowNumber = line;
       row = [];
       field = '';
     } else {
@@ -96,23 +94,24 @@ function parseCsv(text) {
   }
 
   if (inQuotes) {
-    throw new Error('Malformed CSV: unclosed quoted field');
+    throw new Error(`Malformed CSV at row ${rowNumber}: unclosed quoted field`);
   }
   if (field.length > 0 || row.length > 0) {
     row.push(field);
-    rows.push(row);
+    rows.push({ rowNumber, cells: row });
   }
 
-  const nonEmptyRows = rows.filter((r) => r.some((cell) => cell.trim() !== ''));
+  const nonEmptyRows = rows.filter(({ cells }) => cells.length > 1 || cells[0].trim() !== '');
   if (nonEmptyRows.length < 2) return [];
 
-  const headers = nonEmptyRows[0].map((h) => h.trim());
-  return nonEmptyRows.slice(1).map((cells, idx) => {
-    const record = {};
-    headers.forEach((header, colIdx) => {
-      record[header] = cells[colIdx] !== undefined ? cells[colIdx].trim() : '';
-    });
-    return { rowNumber: idx + 2, data: record };
+  const headers = nonEmptyRows[0].cells.map((h) => h.trim());
+  const fields = ['id', 'phone', 'bankCode', 'account', 'category', 'province', 'description'];
+  if (new Set(headers).size !== fields.length || headers.length !== fields.length || fields.some(field => !headers.includes(field))) {
+    throw new Error(`Malformed CSV at row ${nonEmptyRows[0].rowNumber}: expected template headers`);
+  }
+  return nonEmptyRows.slice(1).map(({ rowNumber, cells }) => {
+    if (cells.length !== headers.length) return { rowNumber, data: null };
+    return { rowNumber, data: Object.fromEntries(headers.map((header, i) => [header, cells[i].trim()])) };
   });
 }
 
@@ -146,6 +145,7 @@ function validateSeedFile(filePath) {
   const seenEntities = new Map();
   let validRows = 0;
   let errorRows = 0;
+  const cases = [];
 
   if (rows.length === 0) {
     errors.push({ rowNumber: 0, field: 'file', message: 'Seed file contains no data rows' });
@@ -160,6 +160,11 @@ function validateSeedFile(filePath) {
   }
 
   for (const { rowNumber, data } of rows) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      errorRows++;
+      errors.push({ rowNumber, field: 'row', message: 'Malformed seed row' });
+      continue;
+    }
     const rowErrors = [];
     const id = typeof data.id === 'string' ? data.id.trim() : '';
     const phone = typeof data.phone === 'string' ? data.phone.trim() : '';
@@ -279,6 +284,10 @@ function validateSeedFile(filePath) {
       errors.push(...rowErrors);
     } else {
       validRows++;
+      const bank = normalizedEntities.find(entity => entity.type === 'BANK_ACCOUNT');
+      const number = normalizedEntities.find(entity => entity.type === 'PHONE');
+      cases.push({ id, phone: number?.canonical, bankCode: bank?.bankCode, account: bank?.accountNumber,
+        category, province: PROVINCE_LOOKUP.get(province.toLowerCase()), description });
     }
   }
 
@@ -289,6 +298,7 @@ function validateSeedFile(filePath) {
     errorRows,
     warnings,
     errors,
+    cases,
   };
 }
 
@@ -326,7 +336,7 @@ if (require.main === module) {
         }
         process.exitCode = 1;
       } else {
-        console.log('PASS: Seed file is valid and UU PDP compliant (dry-run; 0 DB writes).');
+        console.log('PASS: Seed file checks passed (dry-run; 0 DB writes).');
       }
     }
   } catch (err) {
