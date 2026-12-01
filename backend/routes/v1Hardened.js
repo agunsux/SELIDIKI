@@ -24,6 +24,7 @@ const DisputeService = require('../services/disputeService');
 const MerchantService = require('../services/merchantService');
 const ApiKeyService = require('../services/apiKeyService');
 const OpsMetricsService = require('../services/opsMetricsService');
+const OpenApiService = require('../services/openApiService');
 const { ValidationError } = require('../utils/errors');
 
 // ── Endpoint Rate Limiters (return clean 429 JSON) ───────────────────
@@ -77,6 +78,22 @@ const publicMerchantLimiter = createLimiter(
   60 * 1000,
   'Terlalu banyak permintaan profil merchant. Coba lagi dalam 1 menit.'
 );
+
+const publicDocsLimiter = createLimiter(
+  'DOCS_RATE_LIMIT_MAX',
+  120,
+  60 * 1000,
+  'Terlalu banyak permintaan dokumentasi OpenAPI. Coba lagi dalam 1 menit.'
+);
+
+router.get('/openapi.json', publicDocsLimiter, (req, res, next) => {
+  try {
+    const spec = OpenApiService.getSpec();
+    res.set('Cache-Control', 'public, max-age=300').status(200).json(spec);
+  } catch (err) {
+    next(err);
+  }
+});
 
 const REPORT_ID_REGEX = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const adminAuth = [verifyFirebaseToken, requireRole(['admin'])];

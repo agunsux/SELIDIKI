@@ -1,0 +1,273 @@
+{
+  "info": {
+    "name": "SELIDIKI Fraud Intelligence API v1.1",
+    "description": "Hardened SELIDIKI API v1 Postman collection covering public health, OpenAPI discovery, B2B metered entity checks and scam text analysis, community reports, UU PDP disputes, Merchant Trust-Badge lookup, and founder/admin moderation & B2B API key management.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminJwt",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userJwt",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "GET Health (SQLite WAL)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "GET OpenAPI 3.1 JSON",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/openapi.json",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "openapi.json"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "B2B Intelligence",
+      "item": [
+        {
+          "name": "POST Entity Check — Phone (X-API-Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"PHONE\",\n  \"value\": \"+6281100000001\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/entity/check",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "entity", "check"]
+            }
+          }
+        },
+        {
+          "name": "POST Entity Check — Bank Account (X-API-Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"BANK_ACCOUNT\",\n  \"bankCode\": \"BCA\",\n  \"value\": \"0000000007\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/entity/check",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "entity", "check"]
+            }
+          }
+        },
+        {
+          "name": "POST Scam Text Analyze (X-API-Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{apiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Undangan nikah terlampir undangan.apk. Wajib DP dulu, tidak bisa COD. Transfer ke BCA 0000000007 atau WA +6281100000001.\",\n  \"source\": \"chat\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scam/analyze",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "scam", "analyze"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Community & Merchants",
+      "item": [
+        {
+          "name": "POST Community Report (User JWT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{userJwt}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"PHONE\",\n  \"value\": \"+6281100000001\",\n  \"category\": \"dp_scam\",\n  \"province\": \"Jawa Barat\",\n  \"description\": \"Contoh laporan sintetis permintaan DP di luar rekening bersama.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "reports"]
+            }
+          }
+        },
+        {
+          "name": "POST Dispute / Correction (UU PDP)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"PHONE\",\n  \"value\": \"+6281100000001\",\n  \"claimantContact\": \"pemilik@contoh.invalid\",\n  \"reason\": \"Permintaan verifikasi ulang dan koreksi catatan entitas berdasarkan bukti resmi.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/disputes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "disputes"]
+            }
+          }
+        },
+        {
+          "name": "GET Merchant Trust-Badge",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/merchants/kopi-bandung-official",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "merchants", "kopi-bandung-official"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin & B2B Ops",
+      "item": [
+        {
+          "name": "GET 90-Day Ops Metrics & Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/metrics",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "metrics"]
+            }
+          }
+        },
+        {
+          "name": "POST Create B2B API Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminJwt}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientName\": \"Toko Pilot Nusantara\",\n  \"contactEmail\": \"ops@toko-pilot.invalid\",\n  \"plan\": \"UMKM_100\",\n  \"monthlyQuota\": 100\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/api-keys",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "api-keys"]
+            }
+          }
+        },
+        {
+          "name": "GET List B2B API Keys",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/api-keys",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "api-keys"]
+            }
+          }
+        },
+        {
+          "name": "PATCH Revoke / Update B2B API Key",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminJwt}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REVOKED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/api-keys/{{apiKeyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "api-keys", "{{apiKeyId}}"]
+            }
+          }
+        },
+        {
+          "name": "GET Pending Reports Queue",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/reports?status=PENDING&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "reports"],
+              "query": [
+                { "key": "status", "value": "PENDING" },
+                { "key": "limit", "value": "50" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Open Disputes Queue",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminJwt}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/disputes?status=OPEN&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "disputes"],
+              "query": [
+                { "key": "status", "value": "OPEN" },
+                { "key": "limit", "value": "50" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

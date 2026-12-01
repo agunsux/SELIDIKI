@@ -73,6 +73,7 @@ export async function dispatch(req: Request, segments: string[]) {
   const method = req.method;
   const admin = first === 'admin';
   const bearer = /^Bearer [A-Za-z0-9._~-]+$/i.test(req.headers.get('authorization') || '') ? req.headers.get('authorization')! : undefined;
+  if (method === 'GET' && segments.length === 1 && first === 'openapi.json') return upstream('openapi.json', 'GET', true);
   if (method === 'GET' && segments.length === 2 && first === 'merchants') return readMerchant(topic, bearer);
   const queue = admin && (topic === 'reports' || topic === 'disputes');
   const readQueue = method === 'GET' && queue && segments.length === 2;

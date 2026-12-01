@@ -1,0 +1,2135 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SELIDIKI Fraud Intelligence API",
+    "version": "1.1.0",
+    "description": "Hardened SELIDIKI API v1 contract covering consumer checks, B2B metered API keys,\ncommunity reporting, UU PDP disputes, Merchant Trust-Badge lookup, and founder/admin\nmoderation & operations endpoints.\n\nAll risk responses strictly enforce non-definitive tiered risk labels\n(`BELUM_ADA_LAPORAN`, `PERLU_DIWASPADAI`, `INDIKASI_RISIKO`, `RISIKO_TINGGI`)\nwith itemized breakdowns and dispute channels.\n"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local development server"
+    },
+    {
+      "url": "https://selidiki-api-id.fly.dev",
+      "description": "Production Fly.io backend"
+    }
+  ],
+  "tags": [
+    {
+      "name": "System",
+      "description": "Service readiness and OpenAPI discovery"
+    },
+    {
+      "name": "Intelligence",
+      "description": "Entity reputation checks and Indonesian scam text analysis (B2B metered)"
+    },
+    {
+      "name": "Community",
+      "description": "Community reports, UU PDP disputes, and verified merchant profiles"
+    },
+    {
+      "name": "Admin",
+      "description": "Moderator queues, merchant registration, B2B API keys, and 90-day KPI metrics"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "getHealth",
+        "summary": "SQLite WAL readiness probe",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Service and SQLite WAL healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOk"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SQLite WAL unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthUnavailable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "getOpenApiSpec",
+        "summary": "Download SELIDIKI API v1 OpenAPI 3.1 JSON document",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1.0 JSON specification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/entity/check": {
+      "post": {
+        "tags": [
+          "Intelligence"
+        ],
+        "operationId": "checkEntity",
+        "summary": "Check Indonesian phone number, bank account, or e-wallet risk signals",
+        "description": "Normalizes Indonesian phones (`+62...`) or bank/e-wallet accounts (`BANK_CODE:ACCOUNT_NUMBER`),\nqueries HMAC-SHA256 indexes, evaluates rolling 1h/24h velocity & community confidence,\nand returns a non-definitive risk breakdown.\nDB-backed B2B `X-API-Key` credentials include `X-Quota-Limit`, `X-Quota-Remaining`, and `X-Quota-Reset` headers.\n",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          },
+          {
+            "UserJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntityCheckRequest"
+              },
+              "examples": {
+                "phone": {
+                  "summary": "Indonesian mobile number check",
+                  "value": {
+                    "type": "PHONE",
+                    "value": "+6281100000001"
+                  }
+                },
+                "bankAccount": {
+                  "summary": "Bank account check",
+                  "value": {
+                    "type": "BANK_ACCOUNT",
+                    "bankCode": "BCA",
+                    "value": "0000000007"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Explainable entity risk result",
+            "headers": {
+              "X-Quota-Limit": {
+                "$ref": "#/components/headers/QuotaLimit"
+              },
+              "X-Quota-Remaining": {
+                "$ref": "#/components/headers/QuotaRemaining"
+              },
+              "X-Quota-Reset": {
+                "$ref": "#/components/headers/QuotaReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityCheckResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/QuotaOrRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/scam/analyze": {
+      "post": {
+        "tags": [
+          "Intelligence"
+        ],
+        "operationId": "analyzeScamText",
+        "summary": "Analyze Indonesian chat or OCR text for scam signals and embedded entities",
+        "description": "Detects Indonesian scam patterns (`.APK` lures, OTP/PIN requests, phishing links,\nfake prizes, non-escrow DP pressure / COD refusal, urgency impersonation) and extracts\nmasked phone numbers and bank/e-wallet accounts enriched with known risk scores.\n",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          },
+          {
+            "UserJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScamAnalyzeRequest"
+              },
+              "examples": {
+                "apkAndDp": {
+                  "summary": "Synthetic APK + DP pressure chat sample",
+                  "value": {
+                    "text": "Buka undangan.apk. Wajib DP dulu, tidak bisa COD. Transfer BCA 0000000007 atau WA +6281100000001.",
+                    "source": "chat"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Detected signals and extracted masked entities",
+            "headers": {
+              "X-Quota-Limit": {
+                "$ref": "#/components/headers/QuotaLimit"
+              },
+              "X-Quota-Remaining": {
+                "$ref": "#/components/headers/QuotaRemaining"
+              },
+              "X-Quota-Reset": {
+                "$ref": "#/components/headers/QuotaReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScamAnalyzeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/QuotaOrRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/api/v1/reports": {
+      "post": {
+        "tags": [
+          "Community"
+        ],
+        "operationId": "submitReport",
+        "summary": "Submit a community report (enters PENDING moderation queue)",
+        "security": [
+          {
+            "UserJwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pending report receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/disputes": {
+      "post": {
+        "tags": [
+          "Community"
+        ],
+        "operationId": "submitDispute",
+        "summary": "Submit a UU PDP dispute or data correction request",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Dispute created with status OPEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/merchants/{slug}": {
+      "get": {
+        "tags": [
+          "Community"
+        ],
+        "operationId": "getMerchantBySlug",
+        "summary": "Retrieve verified merchant Trust-Badge profile",
+        "security": [],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified merchant profile with masked official channels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "listAdminReports",
+        "summary": "List community reports for moderation",
+        "security": [
+          {
+            "AdminJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED"
+              ],
+              "default": "PENDING"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Moderation report queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "reports"
+                  ],
+                  "properties": {
+                    "reports": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/{id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "moderateReport",
+        "summary": "Approve or reject a pending community report",
+        "security": [
+          {
+            "AdminJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "APPROVED",
+                      "REJECTED"
+                    ]
+                  },
+                  "scoreDelta": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 10
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Report moderated atomically with audit trail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "report",
+                    "scoreUpdate",
+                    "auditId"
+                  ],
+                  "properties": {
+                    "report": {
+                      "type": "object"
+                    },
+                    "scoreUpdate": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "auditId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/disputes": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "listAdminDisputes",
+        "summary": "List disputes for moderation",
+        "security": [
+          {
+            "AdminJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "UNDER_REVIEW",
+                "RESOLVED_CLEARED",
+                "REJECTED"
+              ],
+              "default": "OPEN"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dispute queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "disputes"
+                  ],
+                  "properties": {
+                    "disputes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/disputes/{id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "resolveDispute",
+        "summary": "Update or clear a dispute (RESOLVED_CLEARED resets entity risk atomically)",
+        "security": [
+          {
+            "AdminJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "OPEN",
+                      "UNDER_REVIEW",
+                      "RESOLVED_CLEARED",
+                      "REJECTED"
+                    ]
+                  },
+                  "adminNote": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "adjustmentDelta": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dispute updated with audit record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "dispute",
+                    "scoreUpdate",
+                    "auditId"
+                  ],
+                  "properties": {
+                    "dispute": {
+                      "type": "object"
+                    },
+                    "scoreUpdate": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "auditId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/merchants": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "upsertMerchant",
+        "summary": "Register or update a verified pilot merchant Trust-Badge profile",
+        "security": [
+          {
+            "AdminJwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminMerchantUpsertRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing merchant updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "merchant"
+                  ],
+                  "properties": {
+                    "merchant": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "New merchant created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "merchant"
+                  ],
+                  "properties": {
+                    "merchant": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/api-keys": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "createB2bApiKey",
+        "summary": "Issue a new DB-backed B2B API key (raw key returned once)",
+        "security": [
+          {
+            "AdminJwt": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiKeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "B2B API key created; plaintext apiKey is returned strictly once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateApiKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "listB2bApiKeys",
+        "summary": "List all B2B API keys with current month usage (never returns key_hash)",
+        "security": [
+          {
+            "AdminJwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of B2B API keys and monthly usage counters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "apiKeys"
+                  ],
+                  "properties": {
+                    "apiKeys": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ApiKeyRecord"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/api-keys/{id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "updateB2bApiKey",
+        "summary": "Revoke, reactivate, or update monthly quota for a B2B API key",
+        "security": [
+          {
+            "AdminJwt": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateApiKeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated B2B API key metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "record"
+                  ],
+                  "properties": {
+                    "record": {
+                      "$ref": "#/components/schemas/ApiKeyRecord"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/metrics": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "getAdminOpsMetrics",
+        "summary": "Retrieve real-time 90-day validation KPIs and latest 25 moderation audit logs",
+        "security": [
+          {
+            "AdminJwt": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operational KPI snapshot and recent audit logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsMetricsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "B2B API key (`slk_b2b_...`) or server-side pilot key"
+      },
+      "UserJwt": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "User JWT (custom HS256, Supabase, or Firebase ID token)"
+      },
+      "AdminJwt": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Short-lived moderator JWT with role \"admin\""
+      }
+    },
+    "parameters": {
+      "RequestId": {
+        "name": "X-Request-ID",
+        "in": "header",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "maxLength": 128
+        }
+      }
+    },
+    "headers": {
+      "QuotaLimit": {
+        "description": "Monthly lookup quota for DB-backed B2B API keys",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "QuotaRemaining": {
+        "description": "Remaining lookups in the current UTC billing month",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "QuotaReset": {
+        "description": "UTC ISO-8601 timestamp when monthly quota resets (1st of next month)",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Validation or malformed payload error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing, invalid, or revoked credentials",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Authenticated principal lacks required admin role",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Requested resource not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Duplicate active report or already moderated resource",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Unprocessable": {
+        "description": "Semantically invalid field value or text exceeds maximum length",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Per-minute or global rate limit reached",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "QuotaOrRateLimited": {
+        "description": "Monthly B2B API key quota exceeded (`QUOTA_EXCEEDED`) or endpoint rate limit reached (`RATE_LIMITED`)",
+        "headers": {
+          "X-Quota-Limit": {
+            "$ref": "#/components/headers/QuotaLimit"
+          },
+          "X-Quota-Remaining": {
+            "$ref": "#/components/headers/QuotaRemaining"
+          },
+          "X-Quota-Reset": {
+            "$ref": "#/components/headers/QuotaReset"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/QuotaExceededError"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Unexpected server error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "EntityType": {
+        "type": "string",
+        "enum": [
+          "PHONE",
+          "BANK_ACCOUNT"
+        ]
+      },
+      "RiskLabel": {
+        "type": "string",
+        "enum": [
+          "BELUM_ADA_LAPORAN",
+          "PERLU_DIWASPADAI",
+          "INDIKASI_RISIKO",
+          "RISIKO_TINGGI"
+        ]
+      },
+      "ReportCategory": {
+        "type": "string",
+        "enum": [
+          "marketplace_scam",
+          "fake_investment",
+          "illegal_loan",
+          "phishing",
+          "fake_cs",
+          "apk_malware",
+          "romance_scam",
+          "social_engineering",
+          "dp_scam",
+          "cod_scam",
+          "other"
+        ]
+      },
+      "ApiKeyPlan": {
+        "type": "string",
+        "enum": [
+          "PILOT",
+          "UMKM_100",
+          "BUSINESS_500",
+          "CUSTOM"
+        ]
+      },
+      "HealthOk": {
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "db",
+          "bankValidationEnabled",
+          "timestamp"
+        ],
+        "properties": {
+          "status": {
+            "const": "ok"
+          },
+          "version": {
+            "type": "string"
+          },
+          "db": {
+            "const": "wal_ok"
+          },
+          "bankValidationEnabled": {
+            "type": "boolean"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HealthUnavailable": {
+        "type": "object",
+        "required": [
+          "status",
+          "timestamp"
+        ],
+        "properties": {
+          "status": {
+            "const": "unavailable"
+          },
+          "db": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Risk": {
+        "type": "object",
+        "required": [
+          "score",
+          "label",
+          "displayMessage",
+          "breakdown"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "label": {
+            "$ref": "#/components/schemas/RiskLabel"
+          },
+          "displayMessage": {
+            "type": "string"
+          },
+          "breakdown": {
+            "type": "object",
+            "required": [
+              "base",
+              "content",
+              "reports",
+              "velocity"
+            ],
+            "properties": {
+              "base": {
+                "type": "integer"
+              },
+              "content": {
+                "type": "integer"
+              },
+              "reports": {
+                "type": "integer"
+              },
+              "velocity": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "Actions": {
+        "type": "object",
+        "required": [
+          "canReport",
+          "disputeUrl"
+        ],
+        "properties": {
+          "canReport": {
+            "type": "boolean"
+          },
+          "disputeUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "EntityCheckRequest": {
+        "type": "object",
+        "required": [
+          "type",
+          "value"
+        ],
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EntityType"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bankCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "EntityCheckResponse": {
+        "type": "object",
+        "required": [
+          "queryId",
+          "entity",
+          "risk",
+          "velocity",
+          "confidence",
+          "disputeStatus",
+          "dataFreshness",
+          "actions"
+        ],
+        "properties": {
+          "queryId": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "object",
+            "required": [
+              "type",
+              "bankCode",
+              "maskedDisplay",
+              "accountHolderName",
+              "nameValidated"
+            ],
+            "properties": {
+              "type": {
+                "$ref": "#/components/schemas/EntityType"
+              },
+              "bankCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "maskedDisplay": {
+                "type": "string"
+              },
+              "accountHolderName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nameValidated": {
+                "type": "boolean"
+              }
+            }
+          },
+          "risk": {
+            "$ref": "#/components/schemas/Risk"
+          },
+          "velocity": {
+            "type": "object",
+            "required": [
+              "reportsLast24h",
+              "reportsLast1h",
+              "score",
+              "level",
+              "trend",
+              "isAnomalous"
+            ],
+            "properties": {
+              "reportsLast24h": {
+                "type": "integer"
+              },
+              "reportsLast1h": {
+                "type": "integer"
+              },
+              "score": {
+                "type": "integer"
+              },
+              "level": {
+                "type": "string"
+              },
+              "trend": {
+                "type": "string"
+              },
+              "isAnomalous": {
+                "type": "boolean"
+              }
+            }
+          },
+          "confidence": {
+            "type": "object",
+            "required": [
+              "score",
+              "level",
+              "factors"
+            ],
+            "properties": {
+              "score": {
+                "type": "number"
+              },
+              "level": {
+                "type": "string"
+              },
+              "factors": {
+                "type": "object",
+                "required": [
+                  "approvedReports",
+                  "uniqueReporters",
+                  "uniqueProvinces",
+                  "botPenaltyApplied"
+                ],
+                "properties": {
+                  "approvedReports": {
+                    "type": "integer"
+                  },
+                  "uniqueReporters": {
+                    "type": "integer"
+                  },
+                  "uniqueProvinces": {
+                    "type": "integer"
+                  },
+                  "botPenaltyApplied": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          "disputeStatus": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "OPEN",
+              "UNDER_REVIEW",
+              "RESOLVED_CLEARED"
+            ]
+          },
+          "dataFreshness": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actions": {
+            "$ref": "#/components/schemas/Actions"
+          }
+        }
+      },
+      "ScamAnalyzeRequest": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "source": {
+            "type": "string",
+            "default": "chat"
+          }
+        }
+      },
+      "ScamAnalyzeResponse": {
+        "type": "object",
+        "required": [
+          "queryId",
+          "source",
+          "risk",
+          "signals",
+          "extractedEntities",
+          "dataFreshness",
+          "actions"
+        ],
+        "properties": {
+          "queryId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/Risk"
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "category",
+                "weight",
+                "matchedSnippet",
+                "explanation"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "integer"
+                },
+                "matchedSnippet": {
+                  "type": "string"
+                },
+                "explanation": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "extractedEntities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "bankCode",
+                "maskedDisplay",
+                "lookupHash",
+                "knownRiskScore",
+                "knownRiskLabel"
+              ],
+              "properties": {
+                "type": {
+                  "$ref": "#/components/schemas/EntityType"
+                },
+                "bankCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "maskedDisplay": {
+                  "type": "string"
+                },
+                "lookupHash": {
+                  "type": "string"
+                },
+                "knownRiskScore": {
+                  "type": "integer"
+                },
+                "knownRiskLabel": {
+                  "$ref": "#/components/schemas/RiskLabel"
+                }
+              }
+            }
+          },
+          "dataFreshness": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actions": {
+            "$ref": "#/components/schemas/Actions"
+          }
+        }
+      },
+      "ReportRequest": {
+        "type": "object",
+        "required": [
+          "type",
+          "value",
+          "category"
+        ],
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EntityType"
+          },
+          "value": {
+            "type": "string"
+          },
+          "bankCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/ReportCategory"
+          },
+          "province": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "evidenceRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidenceMetadata": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReportReceipt": {
+        "type": "object",
+        "required": [
+          "reportId",
+          "trackingId",
+          "entityId",
+          "status",
+          "category",
+          "entity",
+          "submittedAt"
+        ],
+        "properties": {
+          "reportId": {
+            "type": "integer"
+          },
+          "trackingId": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "status": {
+            "const": "PENDING"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ReportCategory"
+          },
+          "entity": {
+            "type": "object",
+            "required": [
+              "type",
+              "bankCode",
+              "maskedDisplay"
+            ],
+            "properties": {
+              "type": {
+                "$ref": "#/components/schemas/EntityType"
+              },
+              "bankCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "maskedDisplay": {
+                "type": "string"
+              }
+            }
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DisputeRequest": {
+        "type": "object",
+        "required": [
+          "type",
+          "value",
+          "claimantContact",
+          "reason"
+        ],
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EntityType"
+          },
+          "value": {
+            "type": "string"
+          },
+          "bankCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "claimantContact": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 2000
+          },
+          "evidenceRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "DisputeReceipt": {
+        "type": "object",
+        "required": [
+          "disputeId",
+          "entityId",
+          "status",
+          "createdAt"
+        ],
+        "properties": {
+          "disputeId": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "status": {
+            "const": "OPEN"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MerchantProfile": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "category",
+          "verified",
+          "status",
+          "officialChannels",
+          "risk"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "officialChannels": {
+            "type": "object",
+            "properties": {
+              "phoneMasked": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bankCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "accountMasked": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "risk": {
+            "type": "object",
+            "properties": {
+              "score": {
+                "type": "integer"
+              },
+              "label": {
+                "$ref": "#/components/schemas/RiskLabel"
+              }
+            }
+          }
+        }
+      },
+      "AdminMerchantUpsertRequest": {
+        "type": "object",
+        "required": [
+          "slug",
+          "businessName",
+          "category",
+          "city",
+          "officialPhone",
+          "officialBankCode",
+          "officialBankAccount"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "businessName": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "officialPhone": {
+            "type": "string"
+          },
+          "officialBankCode": {
+            "type": "string"
+          },
+          "officialBankAccount": {
+            "type": "string"
+          },
+          "verificationLevel": {
+            "type": "string",
+            "enum": [
+              "PILOT",
+              "VERIFIED"
+            ],
+            "default": "PILOT"
+          }
+        }
+      },
+      "CreateApiKeyRequest": {
+        "type": "object",
+        "required": [
+          "clientName",
+          "contactEmail"
+        ],
+        "properties": {
+          "clientName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 255
+          },
+          "contactEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/ApiKeyPlan",
+            "default": "PILOT"
+          },
+          "monthlyQuota": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        }
+      },
+      "ApiKeyRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "clientName",
+          "contactEmail",
+          "plan",
+          "keyPrefix",
+          "monthlyQuota",
+          "status",
+          "createdAt",
+          "usedCount",
+          "remainingCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/ApiKeyPlan"
+          },
+          "keyPrefix": {
+            "type": "string",
+            "example": "slk_b2b_a1b2c3"
+          },
+          "monthlyQuota": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "billingPeriod": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "usedCount": {
+            "type": "integer"
+          },
+          "remainingCount": {
+            "type": "integer"
+          }
+        }
+      },
+      "CreateApiKeyResponse": {
+        "type": "object",
+        "required": [
+          "apiKey",
+          "record"
+        ],
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "description": "Plaintext key returned strictly once at creation (`slk_b2b_<32_hex>`)."
+          },
+          "record": {
+            "$ref": "#/components/schemas/ApiKeyRecord"
+          }
+        }
+      },
+      "UpdateApiKeyRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "monthlyQuota": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        }
+      },
+      "OpsMetricsResponse": {
+        "type": "object",
+        "required": [
+          "generatedAt",
+          "billingPeriod",
+          "lookupsTotal",
+          "lookupsLast7d",
+          "reportsTotal",
+          "reportsPending",
+          "reportsApproved",
+          "reportsRejected",
+          "disputesOpen",
+          "disputesResolvedCleared",
+          "merchantsActive",
+          "b2bKeysActive",
+          "b2bLookupsThisMonth",
+          "recentAuditLogs"
+        ],
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "billingPeriod": {
+            "type": "string"
+          },
+          "lookupsTotal": {
+            "type": "integer"
+          },
+          "lookupsLast7d": {
+            "type": "integer"
+          },
+          "reportsTotal": {
+            "type": "integer"
+          },
+          "reportsPending": {
+            "type": "integer"
+          },
+          "reportsApproved": {
+            "type": "integer"
+          },
+          "reportsRejected": {
+            "type": "integer"
+          },
+          "disputesOpen": {
+            "type": "integer"
+          },
+          "disputesResolvedCleared": {
+            "type": "integer"
+          },
+          "merchantsActive": {
+            "type": "integer"
+          },
+          "b2bKeysActive": {
+            "type": "integer"
+          },
+          "b2bLookupsThisMonth": {
+            "type": "integer"
+          },
+          "recentAuditLogs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "actor_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_type": {
+                  "type": "string"
+                },
+                "target_id": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "type": "integer"
+          }
+        }
+      },
+      "QuotaExceededError": {
+        "type": "object",
+        "required": [
+          "error",
+          "message",
+          "statusCode"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "QUOTA_EXCEEDED",
+              "RATE_LIMITED"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusCode": {
+            "const": 429
+          },
+          "quotaLimit": {
+            "type": "integer"
+          },
+          "quotaUsed": {
+            "type": "integer"
+          },
+          "billingPeriod": {
+            "type": "string"
+          },
+          "quotaReset": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  }
+}
