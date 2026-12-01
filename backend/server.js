@@ -87,6 +87,7 @@ app.use(cors((req, callback) => {
     origin: parseCorsOrigins(),
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Request-ID'],
+    exposedHeaders: ['X-Quota-Limit', 'X-Quota-Remaining', 'X-Quota-Reset', 'X-Request-ID'],
   });
 }));
 app.use(express.json({ limit: '10mb' })); // For image uploads

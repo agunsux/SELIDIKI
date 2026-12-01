@@ -316,6 +316,23 @@ class CommunityReportRepository {
     return rows.map((r) => this._mapReport(r));
   }
 
+  async getStatusCounts() {
+    const db = await sqliteDb.ensureReady();
+    const rows = await db('fraud_reports')
+      .select(db.raw("UPPER(COALESCE(status, 'PENDING')) as status_norm"))
+      .count('* as cnt')
+      .groupBy('status_norm');
+    const counts = { total: 0, pending: 0, approved: 0, rejected: 0 };
+    for (const row of rows) {
+      const n = Number(row.cnt || 0);
+      counts.total += n;
+      if (row.status_norm === 'PENDING') counts.pending += n;
+      else if (row.status_norm === 'APPROVED') counts.approved += n;
+      else if (row.status_norm === 'REJECTED') counts.rejected += n;
+    }
+    return counts;
+  }
+
   _mapReport(row) {
     let parsedEvidence = row.evidence;
     if (typeof row.evidence === 'string') {

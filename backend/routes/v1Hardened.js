@@ -22,6 +22,8 @@ const ScamAnalyzerService = require('../services/scamAnalyzerService');
 const ReportService = require('../services/reportService');
 const DisputeService = require('../services/disputeService');
 const MerchantService = require('../services/merchantService');
+const ApiKeyService = require('../services/apiKeyService');
+const OpsMetricsService = require('../services/opsMetricsService');
 const { ValidationError } = require('../utils/errors');
 
 // ── Endpoint Rate Limiters (return clean 429 JSON) ───────────────────
@@ -99,6 +101,56 @@ router.post('/admin/merchants', ...adminAuth, async (req, res, next) => {
   try {
     const { created, merchant } = await MerchantService.upsertPilotMerchant(req.body || {});
     res.status(created ? 201 : 200).json({ merchant });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/api-keys', ...adminAuth, async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const createdBy = req.user?.uid || req.user?.sub || 'admin';
+    const created = await ApiKeyService.createApiKey({
+      clientName: body.clientName,
+      contactEmail: body.contactEmail,
+      plan: body.plan,
+      monthlyQuota: body.monthlyQuota,
+      createdBy,
+    });
+    res.set('Cache-Control', 'no-store').status(201).json(created);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/api-keys', ...adminAuth, async (req, res, next) => {
+  try {
+    const apiKeys = await ApiKeyService.listApiKeys();
+    res.set('Cache-Control', 'no-store').status(200).json({ apiKeys });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/admin/api-keys/:id', ...adminAuth, async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const moderatorId = req.user?.uid || req.user?.sub || 'admin';
+    const record = await ApiKeyService.updateApiKey(req.params.id, {
+      status: body.status,
+      monthlyQuota: body.monthlyQuota,
+      moderatorId,
+    });
+    res.set('Cache-Control', 'no-store').status(200).json({ record });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/metrics', ...adminAuth, async (req, res, next) => {
+  try {
+    const metrics = await OpsMetricsService.getOpsMetrics();
+    res.set('Cache-Control', 'no-store').status(200).json(metrics);
   } catch (err) {
     next(err);
   }

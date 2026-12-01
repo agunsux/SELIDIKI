@@ -68,6 +68,15 @@ class MerchantRepository {
     return rows.map((r) => this._mapMerchant(r));
   }
 
+  async countActive() {
+    const db = await sqliteDb.ensureReady();
+    const row = await db('merchants')
+      .whereRaw("UPPER(COALESCE(status, 'CLEAN')) != 'SUSPENDED'")
+      .count('* as cnt')
+      .first();
+    return Number(row?.cnt || 0);
+  }
+
   _mapMerchant(row) {
     return {
       id: row.id,
