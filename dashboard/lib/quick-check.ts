@@ -1,6 +1,6 @@
 import type { EntityInput } from './contracts';
 
-export type QuickCheckDraft = { entity: EntityInput } | { text: string };
+export type QuickCheckDraft = { entity: EntityInput } | { text: string; autoScan?: boolean };
 let pending: QuickCheckDraft | undefined;
 let expiry: ReturnType<typeof setTimeout> | undefined;
 

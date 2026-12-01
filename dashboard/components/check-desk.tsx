@@ -28,11 +28,23 @@ export function CheckDesk() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
+  async function runScan(text: string) {
+    setBusy(true); setAnalysis(undefined); setError('');
+    try { setAnalysis({ result: await api<Analysis>('scam/analyze', 'POST', { text, source: 'chat' }), text }); }
+    catch (err) { setError(errorText(err)); }
+    finally { setBusy(false); }
+  }
   useEffect(() => {
     const draft = takeQuickCheck();
     if (!draft) return;
-    if ('text' in draft) { setMode('chat'); setChat(draft.text); }
-    else { setMode('check'); setInput(draft.entity); }
+    if ('text' in draft) {
+      setMode('chat');
+      setChat(draft.text);
+      if (draft.autoScan) void runScan(draft.text);
+    } else {
+      setMode('check');
+      setInput(draft.entity);
+    }
   }, []);
   async function check(entity: EntityInput) {
     setBusy(true); setChecked(undefined); setError(''); setCopyStatus('');
@@ -41,11 +53,8 @@ export function CheckDesk() {
     finally { setBusy(false); }
   }
   async function scan(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setBusy(true); setAnalysis(undefined); setError('');
-    const text = chat;
-    try { setAnalysis({ result: await api<Analysis>('scam/analyze','POST',{ text, source:'chat' }), text }); }
-    catch (err) { setError(errorText(err)); }
-    finally { setBusy(false); }
+    e.preventDefault();
+    await runScan(chat);
   }
   async function copy() {
     if (!checked) return;
