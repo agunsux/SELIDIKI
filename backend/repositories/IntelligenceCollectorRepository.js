@@ -52,6 +52,18 @@ class IntelligenceCollectorRepository {
     return Number(row?.cnt || 0);
   }
 
+  async getLookupCounts(sinceIso) {
+    const db = await sqliteDb.ensureReady();
+    const [totalRow, sinceRow] = await Promise.all([
+      db('lookup_logs').count('* as cnt').first(),
+      db('lookup_logs').where('created_at', '>=', sinceIso).count('* as cnt').first(),
+    ]);
+    return {
+      total: Number(totalRow?.cnt || 0),
+      sinceCount: Number(sinceRow?.cnt || 0),
+    };
+  }
+
   async insertFraudSignal({
     queryId = null,
     signalType,

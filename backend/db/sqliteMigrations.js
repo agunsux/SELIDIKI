@@ -263,6 +263,66 @@ async function ensureHardeningSchema(knex) {
     });
   }
 
+  // 11. B2B API Keys (commercial pilot & partner metering; stores hash only, never raw key)
+  if (!(await knex.schema.hasTable('api_keys'))) {
+    await knex.schema.createTable('api_keys', (table) => {
+      table.string('id', 64).primary();
+      table.string('client_name', 255).notNullable();
+      table.string('contact_email', 255).notNullable();
+      table.string('plan', 32).notNullable().defaultTo('PILOT');
+      table.string('key_prefix', 32).notNullable();
+      table.string('key_hash', 128).unique().notNullable();
+      table.integer('monthly_quota').notNullable().defaultTo(100);
+      table.string('status', 32).notNullable().defaultTo('ACTIVE');
+      table.string('created_by', 128);
+      table.string('created_at', 64).notNullable();
+      table.string('revoked_at', 64);
+      table.string('last_used_at', 64);
+      table.index(['status', 'created_at']);
+      table.index(['key_prefix']);
+    });
+  }
+
+  // 12. API Usage Logs (monthly quota tracking & B2B metering)
+  if (!(await knex.schema.hasTable('api_usage_logs'))) {
+    await knex.schema.createTable('api_usage_logs', (table) => {
+      table.increments('id').primary();
+      table.string('api_key_id', 64).references('id').inTable('api_keys').onDelete('SET NULL');
+      table.string('key_source', 32).notNullable();
+      table.string('endpoint', 255).notNullable();
+      table.string('method', 16).notNullable();
+      table.integer('status_code');
+      table.string('billing_period', 16).notNullable();
+      table.string('created_at', 64).notNullable();
+      table.index(['api_key_id', 'billing_period']);
+      table.index(['billing_period', 'key_source']);
+    });
+  }
+
+  // 13. Bot Processed Events (strict webhook idempotency for Telegram & WhatsApp)
+  if (!(await knex.schema.hasTable('bot_processed_events'))) {
+    await knex.schema.createTable('bot_processed_events', (table) => {
+      table.string('event_key', 128).primary();
+      table.string('channel', 32).notNullable();
+      table.string('created_at', 64).notNullable();
+      table.index(['channel', 'created_at']);
+    });
+  }
+
+  // 14. Bot Usage Logs (UU PDP sender_hash only — never raw chat_id or phone number)
+  if (!(await knex.schema.hasTable('bot_usage_logs'))) {
+    await knex.schema.createTable('bot_usage_logs', (table) => {
+      table.increments('id').primary();
+      table.string('channel', 32).notNullable();
+      table.string('sender_hash', 128).notNullable();
+      table.string('action_type', 32).notNullable();
+      table.string('billing_period', 16).notNullable();
+      table.string('created_at', 64).notNullable();
+      table.index(['channel', 'sender_hash', 'billing_period']);
+      table.index(['billing_period', 'channel', 'action_type']);
+    });
+  }
+
   migratedInstances.add(knex);
 }
 

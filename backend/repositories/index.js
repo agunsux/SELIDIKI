@@ -17,6 +17,8 @@ const merchantRepo = require('./MerchantRepository');
 const intelligenceCollectorRepo = require('./IntelligenceCollectorRepository');
 const bankValidationCacheRepo = require('./BankValidationCacheRepository');
 const moderationAuditRepo = require('./ModerationAuditRepository');
+const apiKeyRepo = require('./ApiKeyRepository');
+const botRepo = require('./BotRepository');
 
 // ── Preserved Unified / Multi-Provider Repositories ──────────────────
 const phoneRepo = require('./PhoneRepository');
@@ -38,6 +40,8 @@ module.exports = {
   intelligenceCollectorRepo,
   bankValidationCacheRepo,
   moderationAuditRepo,
+  apiKeyRepo,
+  botRepo,
 
   // Preserved legacy/unified repositories
   phoneRepo,

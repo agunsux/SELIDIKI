@@ -117,6 +117,57 @@ const PHONE_EXTRACTION_REGEX = /(?<!\d)(?:\+62|62|0)8[\d\s\-\.]{7,15}\d(?!\d)/g;
 
 class ScamAnalyzerService {
   /**
+   * Extract normalized Indonesian bank/e-wallet accounts and phone numbers from free-form text.
+   * Single source of truth reused by analyzeText() and BotAssistantService (in-memory only).
+   * @param {string} rawText
+   * @returns {Array<{ type: 'PHONE'|'BANK_ACCOUNT', canonical: string, bankCode: string|null, accountNumber?: string, lookupHash: string, maskedDisplay: string }>}
+   */
+  static extractNormalizedEntities(rawText) {
+    if (typeof rawText !== 'string' || rawText.trim().length === 0) return [];
+
+    const extractedMap = new Map();
+
+    // 1. Bank / E-wallet accounts first
+    const bankDigitsSeen = new Set();
+    let bankMatch;
+    BANK_EXTRACTION_REGEX.lastIndex = 0;
+    while ((bankMatch = BANK_EXTRACTION_REGEX.exec(rawText)) !== null) {
+      const rawBank = bankMatch[1];
+      const rawDigits = bankMatch[2];
+      try {
+        const normalized = EntityNormalizer.normalizeBankAccount(rawDigits, rawBank);
+        bankDigitsSeen.add(normalized.accountNumber);
+        if (!extractedMap.has(normalized.lookupHash)) {
+          extractedMap.set(normalized.lookupHash, normalized);
+        }
+      } catch {
+        // Ignore non-valid candidate
+      }
+    }
+
+    // 2. Phone numbers (skip numbers already captured as e-wallet account numbers unless distinct)
+    let phoneMatch;
+    PHONE_EXTRACTION_REGEX.lastIndex = 0;
+    while ((phoneMatch = PHONE_EXTRACTION_REGEX.exec(rawText)) !== null) {
+      const candidate = phoneMatch[0].trim();
+      const digitsOnly = candidate.replace(/\D/g, '');
+      if (bankDigitsSeen.has(digitsOnly)) {
+        continue;
+      }
+      try {
+        const normalized = EntityNormalizer.normalizePhone(candidate);
+        if (!extractedMap.has(normalized.lookupHash)) {
+          extractedMap.set(normalized.lookupHash, normalized);
+        }
+      } catch {
+        // Ignore invalid phone candidate
+      }
+    }
+
+    return Array.from(extractedMap.values());
+  }
+
+  /**
    * Analyze Indonesian chat/OCR text for scam patterns and extract embedded phone/bank entities.
    * @param {{ text?: string, message?: string, source?: string, queryId?: string }} params
    */
@@ -160,50 +211,13 @@ class ScamAnalyzerService {
     contentScore = Math.min(100, contentScore);
 
     // Extract embedded bank/e-wallet accounts and phone numbers
-    const extractedMap = new Map();
-
-    // 1. Bank / E-wallet accounts first
-    const bankDigitsSeen = new Set();
-    let bankMatch;
-    BANK_EXTRACTION_REGEX.lastIndex = 0;
-    while ((bankMatch = BANK_EXTRACTION_REGEX.exec(rawText)) !== null) {
-      const rawBank = bankMatch[1];
-      const rawDigits = bankMatch[2];
-      try {
-        const normalized = EntityNormalizer.normalizeBankAccount(rawDigits, rawBank);
-        bankDigitsSeen.add(normalized.accountNumber);
-        if (!extractedMap.has(normalized.lookupHash)) {
-          extractedMap.set(normalized.lookupHash, normalized);
-        }
-      } catch {
-        // Ignore non-valid candidate
-      }
-    }
-
-    // 2. Phone numbers (skip numbers already captured as e-wallet account numbers unless distinct)
-    let phoneMatch;
-    PHONE_EXTRACTION_REGEX.lastIndex = 0;
-    while ((phoneMatch = PHONE_EXTRACTION_REGEX.exec(rawText)) !== null) {
-      const candidate = phoneMatch[0].trim();
-      const digitsOnly = candidate.replace(/\D/g, '');
-      if (bankDigitsSeen.has(digitsOnly)) {
-        continue;
-      }
-      try {
-        const normalized = EntityNormalizer.normalizePhone(candidate);
-        if (!extractedMap.has(normalized.lookupHash)) {
-          extractedMap.set(normalized.lookupHash, normalized);
-        }
-      } catch {
-        // Ignore invalid phone candidate
-      }
-    }
+    const normalizedEntities = ScamAnalyzerService.extractNormalizedEntities(rawText);
 
     // Enrich extracted entities with existing DB risk score (read-only lookup)
     const extractedEntities = [];
     let maxLinkedEntityReportScore = 0;
 
-    for (const norm of extractedMap.values()) {
+    for (const norm of normalizedEntities) {
       const dbEntity = await entityRepo.findByLookupHash(norm.lookupHash).catch(() => null);
       const entityRiskScore = dbEntity ? dbEntity.riskScore : 0;
       if (entityRiskScore > maxLinkedEntityReportScore) {
@@ -270,5 +284,7 @@ class ScamAnalyzerService {
     };
   }
 }
+
+ScamAnalyzerService.analyzeMessage = ScamAnalyzerService.analyzeText;
 
 module.exports = ScamAnalyzerService;

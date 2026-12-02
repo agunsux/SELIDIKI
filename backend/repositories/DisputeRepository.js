@@ -60,6 +60,23 @@ class DisputeRepository {
     return rows.map((r) => this._mapDispute(r));
   }
 
+  async getStatusCounts() {
+    const db = await sqliteDb.ensureReady();
+    const rows = await db('disputes')
+      .select(db.raw("UPPER(COALESCE(status, 'OPEN')) as status_norm"))
+      .count('* as cnt')
+      .groupBy('status_norm');
+    const counts = { open: 0, underReview: 0, resolvedCleared: 0, rejected: 0 };
+    for (const row of rows) {
+      const n = Number(row.cnt || 0);
+      if (row.status_norm === 'OPEN') counts.open += n;
+      else if (row.status_norm === 'UNDER_REVIEW') counts.underReview += n;
+      else if (row.status_norm === 'RESOLVED_CLEARED') counts.resolvedCleared += n;
+      else if (row.status_norm === 'REJECTED') counts.rejected += n;
+    }
+    return counts;
+  }
+
   /**
    * Determine surfaceable disputeStatus for entity lookup responses:
    * NONE | OPEN | UNDER_REVIEW | RESOLVED_CLEARED

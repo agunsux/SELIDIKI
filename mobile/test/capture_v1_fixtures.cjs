@@ -19,9 +19,9 @@ async function main() {
   try {
     await repositories.ensureSchema();
     const token = jwt.sign({ uid: 'mobile-fixture-user', role: 'user' }, process.env.JWT_SECRET, { expiresIn: '5m' });
-    const collection = JSON.parse(await readFile(resolve(__dirname, '../../docs/selidiki-v1.postman_collection.json'), 'utf8'));
+    const collection = JSON.parse(await readFile(resolve(__dirname, '../../docs/SELIDIKI_API_v1.postman_collection.json'), 'utf8'));
     const fixtures = [];
-    for (const { request: item } of collection.item) {
+    for (const { request: item } of collection.item.find(folder => folder.name === 'Mobile MVP examples').item) {
       const path = item.url.raw.replace('{{baseUrl}}', '');
       const input = item.body ? JSON.parse(item.body.raw) : null;
       let req = request(app)[item.method.toLowerCase()](path);

@@ -2,7 +2,7 @@
 
 The default entry point is `lib/main.dart`. It opens the three Material 3 screens
 without Firebase initialization. The typed Dio client speaks directly to the
-hardened routes documented in the repository's `docs/openapi-v1.yaml`. The old
+hardened routes documented in the repository's `docs/openapi.v1.yaml`. The old
 prototype feature files are not part of this navigation or API flow.
 
 ```sh

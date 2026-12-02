@@ -13,8 +13,9 @@ const repos = require('../repositories');
 const health = require('../services/productionHealthService');
 
 const docs = resolve(__dirname, '../../docs');
-const spec = yaml.load(readFileSync(resolve(docs, 'openapi-v1.yaml'), 'utf8'));
-const collection = JSON.parse(readFileSync(resolve(docs, 'selidiki-v1.postman_collection.json'), 'utf8'));
+const spec = yaml.load(readFileSync(resolve(docs, 'openapi.v1.yaml'), 'utf8'));
+const collection = JSON.parse(readFileSync(resolve(docs, 'SELIDIKI_API_v1.postman_collection.json'), 'utf8'));
+const items = collection.item.find(folder => folder.name === 'Mobile MVP examples').item;
 // These Schema Objects use a subset shared by JSON Schema 2020-12 and draft-07.
 const ajv = new Ajv({ allErrors: true });
 const schemaId = 'https://selidiki.invalid/schema/flutter-mvp-v1';
@@ -78,13 +79,13 @@ test('Postman requests are valid OpenAPI examples and return the documented resp
   expect(spec.openapi).toBe('3.1.0');
   expect(collection.variable.find(v => v.key === 'baseUrl').value).toBe('http://localhost:3000');
   const seen = new Set();
-  for (const { request: item, name } of collection.item) {
+  for (const { request: item, name } of items) {
     const method = item.method.toLowerCase();
     const path = item.url.raw.replace(/^\{\{baseUrl\}\}/, '');
     const operation = spec.paths[path][method];
     seen.add(`${method} ${path}`);
     let req = request(app)[method](path);
-    const scheme = { bearer: 'UserJwt', apikey: 'PilotKey' }[item.auth.type];
+    const scheme = { bearer: 'UserJwt', apikey: 'ApiKeyAuth' }[item.auth.type];
     if (scheme) {
       expect(operation.security).toContainEqual({ [scheme]: [] });
       req = scheme === 'UserJwt' ? req.set('Authorization', `Bearer ${token}`) : req.set('X-API-Key', pilotKey);
@@ -100,7 +101,7 @@ test('Postman requests are valid OpenAPI examples and return the documented resp
     catch (error) { throw new Error(`${name}: ${error.message}`, { cause: error }); }
   }
   expect(seen).toEqual(new Set([`get /health`, `post ${scan}`, `post ${entity}`, `post ${reports}`]));
-  expect(collection.item).toHaveLength(5);
+  expect(items).toHaveLength(5);
 });
 
 test('representative auth, validation, duplicate, throttling and readiness errors match the spec', async () => {

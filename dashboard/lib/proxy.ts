@@ -73,12 +73,14 @@ export async function dispatch(req: Request, segments: string[]) {
   const method = req.method;
   const admin = first === 'admin';
   const bearer = /^Bearer [A-Za-z0-9._~-]+$/i.test(req.headers.get('authorization') || '') ? req.headers.get('authorization')! : undefined;
+  if (method === 'GET' && segments.length === 1 && first === 'openapi.json') return upstream('openapi.json', 'GET', true);
   if (method === 'GET' && segments.length === 2 && first === 'merchants') return readMerchant(topic, bearer);
   const queue = admin && (topic === 'reports' || topic === 'disputes');
   const readQueue = method === 'GET' && queue && segments.length === 2;
-  const patchQueue = method === 'PATCH' && queue && segments.length === 3 && idPattern.test(id);
-  const write = method === 'POST' && (consumer.has(segments.join('/')) || (admin && segments.length === 2 && topic === 'merchants'));
-  if (!readQueue && !patchQueue && !write) return proxyError(404, 'TIDAK_DITEMUKAN');
+  const readAdminData = method === 'GET' && admin && segments.length === 2 && (topic === 'metrics' || topic === 'api-keys');
+  const patchQueue = method === 'PATCH' && admin && (topic === 'reports' || topic === 'disputes' || topic === 'api-keys') && segments.length === 3 && idPattern.test(id);
+  const write = method === 'POST' && (consumer.has(segments.join('/')) || (admin && segments.length === 2 && (topic === 'merchants' || topic === 'api-keys')));
+  if (!readQueue && !readAdminData && !patchQueue && !write) return proxyError(404, 'TIDAK_DITEMUKAN');
   if (admin && !bearer) return proxyError(401, 'MASUK_DIPERLUKAN');
   const query = new URLSearchParams();
   if (readQueue) {

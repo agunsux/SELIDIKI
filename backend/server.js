@@ -87,9 +87,17 @@ app.use(cors((req, callback) => {
     origin: parseCorsOrigins(),
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Request-ID'],
+    exposedHeaders: ['X-Quota-Limit', 'X-Quota-Remaining', 'X-Quota-Reset', 'X-Request-ID'],
   });
 }));
-app.use(express.json({ limit: '10mb' })); // For image uploads
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    if (req.originalUrl && req.originalUrl.startsWith('/api/v1/webhooks/')) {
+      req.rawBody = buf;
+    }
+  },
+})); // For image uploads + exact rawBody verification for WhatsApp webhooks
 app.use(morgan('combined'));
 
 const responseFormatter = require('./middleware/responseFormatter');
@@ -115,6 +123,8 @@ app.use('/api/v1/scan', strictLimiter);
 app.use('/api/v1/report', strictLimiter);
 
 // ── Routes ────────────────────────────────────────────────
+const webhookRoutes = require('./routes/webhooks');
+app.use('/api/v1/webhooks', webhookRoutes);
 const v1HardenedRoutes = require('./routes/v1Hardened');
 app.use('/api/v1', v1HardenedRoutes);
 app.use('/api/v1/scan', scanRoutes);

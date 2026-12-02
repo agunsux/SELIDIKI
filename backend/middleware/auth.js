@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { getAuth } = require('firebase-admin/auth');
 const jwt = require('jsonwebtoken');
 const UserService = require('../services/userService');
+const ApiKeyService = require('../services/apiKeyService');
 
 function getJwtSecret() {
   return process.env.JWT_SECRET || 'selidiki_secret_key_change_in_production';
@@ -142,17 +143,45 @@ async function verifyFirebaseToken(req, res, next) {
 }
 
 /**
- * Dual authentication middleware: accepts User JWT OR Pilot API Key (X-API-Key).
+ * Dual authentication middleware: accepts User JWT OR Pilot/B2B API Key (X-API-Key).
+ * Env PILOT_API_KEYS stay backward-compatible; DB-backed keys enforce monthly quotas & emit X-Quota-* headers.
  */
 async function authenticateUserOrApiKey(req, res, next) {
-  // 1. Check Pilot API Key first if header is present
-  if (req.headers['x-api-key']) {
-    const pilotPrincipal = verifyPilotApiKeyHeader(req);
-    if (pilotPrincipal) {
-      req.user = pilotPrincipal;
+  // 1. Check API Key first if header is present
+  if (req.headers['x-api-key'] !== undefined) {
+    try {
+      const result = await ApiKeyService.authenticateAndMeter(req.headers['x-api-key'], {
+        endpoint: req.originalUrl || req.path,
+        method: req.method,
+      });
+      req.user = result.principal;
+      req.apiKeyQuota = result.quota || null;
+      if (result.quotaHeaders) {
+        for (const [header, value] of Object.entries(result.quotaHeaders)) {
+          res.setHeader(header, value);
+        }
+      }
       return next();
+    } catch (err) {
+      if (err?.quotaHeaders) {
+        for (const [header, value] of Object.entries(err.quotaHeaders)) {
+          res.setHeader(header, value);
+        }
+      }
+      if (err?.statusCode === 429) {
+        return res.status(429).json({
+          error: err.code || 'QUOTA_EXCEEDED',
+          message: err.message,
+          statusCode: 429,
+          ...(err.details || {}),
+        });
+      }
+      return res.status(401).json({
+        error: err?.code || 'API_KEY_INVALID',
+        message: err?.message || 'API key tidak valid',
+        statusCode: 401,
+      });
     }
-    return res.apiError('Pilot API Key tidak valid', 'Autentikasi gagal', 401);
   }
 
   // 2. Otherwise require Bearer JWT

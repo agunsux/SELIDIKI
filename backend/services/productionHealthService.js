@@ -9,6 +9,10 @@ async function getHealth() {
     version,
     db: walOk ? 'wal_ok' : 'wal_unavailable',
     bankValidationEnabled: paidApiCallsEnabled(),
+    telegramBotEnabled: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim()),
+    whatsappBotEnabled: Boolean(
+      process.env.WHATSAPP_ACCESS_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
+    ),
     timestamp: new Date().toISOString(),
   };
 }

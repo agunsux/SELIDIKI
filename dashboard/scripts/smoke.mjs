@@ -95,6 +95,53 @@ try {
   await bff('admin/reports?status=PENDING&status=APPROVED','GET',undefined,admin,400);
   await bff('entity/check','POST',{type:'PHONE',value:phone},undefined,200,{'X-API-Key':'browser-value-is-not-forwarded'});
   console.log('BFF: browser key ignored; anonymous admin 401; user admin 403; duplicate filter 400; no-store');
+  for (const path of ['admin/metrics', 'admin/api-keys']) {
+    await bff(path, 'GET', undefined, undefined, 401);
+    await bff(path, 'GET', undefined, user, 403);
+  }
+  for (const path of ['admin/metrics', 'openapi.json']) {
+    const res = await fetch(`${backend}/api/v1/${path}`, { headers: path === 'admin/metrics' ? { Authorization: `Bearer ${admin}` } : {} });
+    assert.equal(res.status, 200);
+    if (path === 'openapi.json') assert.equal((await res.json()).openapi, '3.1.0');
+    else await res.json();
+    console.log(`GET /api/v1/${path}: ${res.status}`);
+  }
+  const sitemap = await (await fetch(`${web}/sitemap.xml`)).text();
+  const robots = await (await fetch(`${web}/robots.txt`)).text();
+  const paths = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => new URL(match[1]).pathname);
+  for (const path of ['/', '/check', '/lapor', '/sanggah', '/modus', '/developers', '/privasi']) assert(paths.includes(path));
+  assert.match(robots, /Disallow: \/admin\b/);
+  assert.match(robots, /Disallow: \/api\//);
+  console.log('SEO: sitemap contains all 7 required routes; robots disallows /admin and /api/');
+  const { apiKey, record } = await bff('admin/api-keys', 'POST', {
+    clientName: 'Pilot smoke', contactEmail: 'pilot@example.test', plan: 'PILOT', monthlyQuota: 2,
+  }, admin, 201);
+  assert.equal(record.monthlyQuota, 2);
+  assert.equal(typeof apiKey, 'string');
+  assert(!JSON.stringify(await bff('admin/api-keys', 'GET', undefined, admin)).includes(apiKey));
+  const quotaCheck = () => fetch(`${backend}/api/v1/entity/check`, {
+    method: 'POST', headers: { 'X-API-Key': apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'PHONE', value: phone }),
+  });
+  for (const remaining of ['1', '0']) {
+    const res = await quotaCheck();
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('X-Quota-Remaining'), remaining);
+    await res.json();
+    console.log(`B2B quota=2: ${res.status}, X-Quota-Remaining: ${remaining}`);
+  }
+  const exhausted = await quotaCheck();
+  assert.equal(exhausted.status, 429);
+  await exhausted.json();
+  console.log(`B2B third request: ${exhausted.status}`);
+  const keyPath = `admin/api-keys/${record.id}`;
+  for (const [token, status] of [[undefined, 401], [user, 403], [admin, 200]]) {
+    await bff(keyPath, 'PATCH', { status: 'REVOKED' }, token, status);
+  }
+  const revoked = await quotaCheck();
+  assert.equal(revoked.status, 401);
+  await revoked.json();
+  console.log(`B2B after revoke: ${revoked.status}`);
   const queue = await bff('admin/reports?status=PENDING&limit=100','GET',undefined,admin);
   const fixture = queue.reports.find(r => r.entity.type === 'PHONE' && r.entity.maskedDisplay.endsWith('0001'));
   assert(fixture);
@@ -155,14 +202,49 @@ try {
     const browser = await chromium.launch({ executablePath: process.env.SELIDIKI_SMOKE_BROWSER, headless:true });
     try {
       const page = await browser.newPage({ viewport:{ width:375, height:812 } });
+      const errors = [];
+      page.on('pageerror', err => errors.push(err.message));
+      page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+      const layout = async (label, width) => {
+        const overflow = await page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth));
+        assert.equal(overflow, 0, `${label} overflows at ${width}px`);
+        assert.deepEqual(errors, [], `${label} console/page errors`);
+      };
       await page.goto(web);
       await page.getByRole('heading',{name:'Selidiki Sebelum Transaksi. Aman Terpercaya.'}).waitFor();
       for (const width of [375,1280]) {
         await page.setViewportSize({width,height:812});
-        for (const path of ['/', '/check', '/privasi', '/syarat', '/toko/contoh']) {
+        for (const path of ['/', '/check', '/modus', '/developers', '/privasi', '/syarat', '/toko/contoh']) {
           assert((await page.goto(`${web}${path}`))?.ok(), `${path} should render`);
-          assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} overflows at ${width}px`);
+          await layout(path, width);
         }
+        await page.goto(`${web}/modus`);
+        const examples = page.getByRole('button', { name: /Uji Contoh Pesan Ini/ });
+        assert.equal(await examples.count(), 5);
+        const [scan] = await Promise.all([
+          page.waitForResponse(res => res.url().endsWith('/api/selidiki/scam/analyze') && res.request().method() === 'POST'),
+          examples.first().click(),
+        ]);
+        await page.waitForURL(`${web}/check`);
+        assert.equal(scan.status(), 200);
+        const text = await page.getByRole('textbox', { name: /Isi pesan WhatsApp/ }).inputValue();
+        assert.match(text, /\.apk/i);
+        assert.equal(scan.request().postDataJSON().text, text);
+        await layout('/modus → /check', width);
+        assert((await page.goto(`${web}/admin`))?.ok());
+        await page.getByLabel('Token akses moderator').fill(admin);
+        await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+        for (const [tab, body] of [
+          ['Antrean Laporan', 'Laporan menunggu tinjauan'], ['Antrean Sanggahan', 'Sanggahan terbuka'],
+          ['Registrasi Lencana Usaha', 'Alamat pendek toko'], ['Metrik & Audit 90 Hari', 'Kunci B2B Aktif'],
+          ['Kunci API B2B', 'Pilot smoke'],
+        ]) {
+          await page.getByRole('button', { name: tab, exact: true }).click();
+          await page.getByText(body, { exact: true }).first().waitFor();
+          await layout(`/admin · ${tab}`, width);
+        }
+        await page.getByRole('button', { name: 'Keluar', exact: true }).click();
+        console.log(`Chromium ${width}px: /, /check, /modus, /developers, /admin (5 tabs); auto-scan HTTP 200; overflow=0px, console/page errors=0`);
       }
       for (const draft of [
         { mode:'Nomor HP', field:'Nomor HP atau WhatsApp', target:'Nomor HP atau WhatsApp', value:phone },
@@ -197,6 +279,7 @@ try {
       await page.getByRole('button',{name:'Cek Entitas Ini',exact:true}).click();
       await page.getByRole('heading',{name:'+62811****0001',exact:true}).waitFor();
       await page.getByRole('link',{name:'Ajukan Sanggahan / Koreksi',exact:true}).click();
+      await page.waitForURL(`${web}/sanggah`);
       const prefilled = page.getByRole('textbox',{name:'Nomor HP atau WhatsApp'});
       await page.waitForFunction(value => [...document.querySelectorAll('input')].some(input => input.value === value), phone);
       assert.equal(await prefilled.inputValue(),phone);
@@ -218,6 +301,7 @@ try {
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
       console.log('Chromium: 375px and 1280px layouts; all quick-check modes; demo/beta drafts; chat lookup, dispute prefill, reporting, moderation, and service worker');
+      assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   }
 } catch (err) {
