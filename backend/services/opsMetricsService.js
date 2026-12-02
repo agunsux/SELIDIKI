@@ -10,6 +10,7 @@ const {
   merchantRepo,
   apiKeyRepo,
   moderationAuditRepo,
+  botRepo,
 } = require('../repositories');
 const ApiKeyService = require('./apiKeyService');
 
@@ -25,6 +26,7 @@ class OpsMetricsService {
       merchantsActive,
       apiKeyMetrics,
       recentAuditLogs,
+      botStats,
     ] = await Promise.all([
       intelligenceCollectorRepo.getLookupCounts(sevenDaysAgoIso),
       communityReportRepo.getStatusCounts(),
@@ -32,6 +34,7 @@ class OpsMetricsService {
       merchantRepo.countActive(),
       apiKeyRepo.getMetrics(billingPeriod),
       moderationAuditRepo.list(25),
+      botRepo.getMonthlyBotStats(billingPeriod),
     ]);
 
     return {
@@ -48,6 +51,7 @@ class OpsMetricsService {
       merchantsActive,
       b2bKeysActive: apiKeyMetrics.b2bKeysActive,
       b2bLookupsThisMonth: apiKeyMetrics.b2bLookupsThisMonth,
+      botStats,
       recentAuditLogs,
     };
   }

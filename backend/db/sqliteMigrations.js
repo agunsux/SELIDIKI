@@ -299,6 +299,30 @@ async function ensureHardeningSchema(knex) {
     });
   }
 
+  // 13. Bot Processed Events (strict webhook idempotency for Telegram & WhatsApp)
+  if (!(await knex.schema.hasTable('bot_processed_events'))) {
+    await knex.schema.createTable('bot_processed_events', (table) => {
+      table.string('event_key', 128).primary();
+      table.string('channel', 32).notNullable();
+      table.string('created_at', 64).notNullable();
+      table.index(['channel', 'created_at']);
+    });
+  }
+
+  // 14. Bot Usage Logs (UU PDP sender_hash only — never raw chat_id or phone number)
+  if (!(await knex.schema.hasTable('bot_usage_logs'))) {
+    await knex.schema.createTable('bot_usage_logs', (table) => {
+      table.increments('id').primary();
+      table.string('channel', 32).notNullable();
+      table.string('sender_hash', 128).notNullable();
+      table.string('action_type', 32).notNullable();
+      table.string('billing_period', 16).notNullable();
+      table.string('created_at', 64).notNullable();
+      table.index(['channel', 'sender_hash', 'billing_period']);
+      table.index(['billing_period', 'channel', 'action_type']);
+    });
+  }
+
   migratedInstances.add(knex);
 }
 

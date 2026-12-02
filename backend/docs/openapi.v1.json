@@ -1313,6 +1313,8 @@
           "version",
           "db",
           "bankValidationEnabled",
+          "telegramBotEnabled",
+          "whatsappBotEnabled",
           "timestamp"
         ],
         "properties": {
@@ -1326,6 +1328,12 @@
             "const": "wal_ok"
           },
           "bankValidationEnabled": {
+            "type": "boolean"
+          },
+          "telegramBotEnabled": {
+            "type": "boolean"
+          },
+          "whatsappBotEnabled": {
             "type": "boolean"
           },
           "timestamp": {
@@ -2166,6 +2174,29 @@
           "b2bLookupsThisMonth": {
             "type": "integer"
           },
+          "botStats": {
+            "type": "object",
+            "required": [
+              "totalThisMonth",
+              "telegramThisMonth",
+              "whatsappThisMonth",
+              "quotaBlockedThisMonth"
+            ],
+            "properties": {
+              "totalThisMonth": {
+                "type": "integer"
+              },
+              "telegramThisMonth": {
+                "type": "integer"
+              },
+              "whatsappThisMonth": {
+                "type": "integer"
+              },
+              "quotaBlockedThisMonth": {
+                "type": "integer"
+              }
+            }
+          },
           "recentAuditLogs": {
             "type": "array",
             "items": {
@@ -2812,6 +2843,8 @@
           "version",
           "db",
           "bankValidationEnabled",
+          "telegramBotEnabled",
+          "whatsappBotEnabled",
           "timestamp"
         ],
         "properties": {
@@ -2825,6 +2858,12 @@
             "const": "wal_unavailable"
           },
           "bankValidationEnabled": {
+            "type": "boolean"
+          },
+          "telegramBotEnabled": {
+            "type": "boolean"
+          },
+          "whatsappBotEnabled": {
             "type": "boolean"
           },
           "timestamp": {
