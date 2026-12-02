@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
+import { BotStrip } from '@/components/bot-strip';
 import { InterestForm } from '@/components/interest-form';
 import { QuickCheck } from '@/components/quick-check';
+import { getBotLinks } from '@/lib/bot-links';
 import './landing.css';
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
@@ -13,6 +15,7 @@ export default async function Home() {
   const inbox = contact && /^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(contact) ? contact : undefined;
   const merchant = process.env.SELIDIKI_SHOWCASE_SLUG?.trim();
   const showcase = merchant && merchant.length <= 100 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(merchant) ? merchant : 'contoh';
+  const { telegramUrl, whatsappUrl } = getBotLinks();
 
   return <div className="landing">
     <section className="landing-hero" aria-labelledby="landing-title">
@@ -31,6 +34,7 @@ export default async function Home() {
         <p>Contoh tampilan, bukan hasil pemeriksaan nyata.</p>
       </aside>
     </section>
+    <BotStrip telegramUrl={telegramUrl} whatsappUrl={whatsappUrl} />
     <section className="landing-section difference" aria-labelledby="difference-title">
       <div><p className="landing-kicker">01 / Dasar penilaian</p><h2 id="difference-title">Mengapa SELIDIKI Berbeda</h2><p>Label caller ID saja tidak menjelaskan mengapa sebuah nomor perlu diwaspadai. SELIDIKI menunjukkan sinyal di balik skor agar Anda tahu apa yang perlu dicek lagi.</p></div>
       <dl className="signal-list">

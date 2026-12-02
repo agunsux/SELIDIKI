@@ -34,6 +34,12 @@ type OpsMetrics = {
   merchantsActive: number;
   b2bKeysActive: number;
   b2bLookupsThisMonth: number;
+  botStats?: {
+    totalThisMonth: number;
+    telegramThisMonth: number;
+    whatsappThisMonth: number;
+    quotaBlockedThisMonth: number;
+  };
   recentAuditLogs: AuditLog[];
 };
 type ApiKeyItem = {
@@ -437,6 +443,14 @@ export function Moderation() {
                   <span className="eyebrow">Kunci B2B Aktif</span>
                   <strong className="kpi-value">{metrics.b2bKeysActive}</strong>
                   <span className="kpi-sub">Lookup B2B ({metrics.billingPeriod}): {metrics.b2bLookupsThisMonth}</span>
+                </article>
+                <article className="kpi-card">
+                  <span className="eyebrow">Cek via Bot Bulan Ini</span>
+                  <strong className="kpi-value">{metrics.botStats?.totalThisMonth ?? 0}</strong>
+                  <span className="kpi-sub">
+                    Telegram: {metrics.botStats?.telegramThisMonth ?? 0} · WhatsApp: {metrics.botStats?.whatsappThisMonth ?? 0}
+                  </span>
+                  <span className="kpi-sub">Kuota tercapai: {metrics.botStats?.quotaBlockedThisMonth ?? 0}</span>
                 </article>
               </div>
 
