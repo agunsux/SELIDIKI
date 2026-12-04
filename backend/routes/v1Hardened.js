@@ -100,7 +100,7 @@ const adminAuth = [verifyFirebaseToken, requireRole(['admin'])];
 
 router.get('/admin/reports', ...adminAuth, async (req, res, next) => {
   try {
-    res.set('Cache-Control', 'no-store').json({ reports: await ReportService.listForModeration(req.query) });
+    res.json({ reports: await ReportService.listForModeration(req.query) });
   } catch (err) {
     next(err);
   }
@@ -108,7 +108,7 @@ router.get('/admin/reports', ...adminAuth, async (req, res, next) => {
 
 router.get('/admin/disputes', ...adminAuth, async (req, res, next) => {
   try {
-    res.set('Cache-Control', 'no-store').json({ disputes: await DisputeService.listForModeration(req.query) });
+    res.json({ disputes: await DisputeService.listForModeration(req.query) });
   } catch (err) {
     next(err);
   }
@@ -134,7 +134,7 @@ router.post('/admin/api-keys', ...adminAuth, async (req, res, next) => {
       monthlyQuota: body.monthlyQuota,
       createdBy,
     });
-    res.set('Cache-Control', 'no-store').status(201).json(created);
+    res.status(201).json(created);
   } catch (err) {
     next(err);
   }
@@ -143,7 +143,7 @@ router.post('/admin/api-keys', ...adminAuth, async (req, res, next) => {
 router.get('/admin/api-keys', ...adminAuth, async (req, res, next) => {
   try {
     const apiKeys = await ApiKeyService.listApiKeys();
-    res.set('Cache-Control', 'no-store').status(200).json({ apiKeys });
+    res.status(200).json({ apiKeys });
   } catch (err) {
     next(err);
   }
@@ -158,7 +158,7 @@ router.patch('/admin/api-keys/:id', ...adminAuth, async (req, res, next) => {
       monthlyQuota: body.monthlyQuota,
       moderatorId,
     });
-    res.set('Cache-Control', 'no-store').status(200).json({ record });
+    res.status(200).json({ record });
   } catch (err) {
     next(err);
   }
@@ -167,7 +167,7 @@ router.patch('/admin/api-keys/:id', ...adminAuth, async (req, res, next) => {
 router.get('/admin/metrics', ...adminAuth, async (req, res, next) => {
   try {
     const metrics = await OpsMetricsService.getOpsMetrics();
-    res.set('Cache-Control', 'no-store').status(200).json(metrics);
+    res.status(200).json(metrics);
   } catch (err) {
     next(err);
   }

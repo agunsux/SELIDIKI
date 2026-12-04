@@ -21,6 +21,7 @@ describe('Phase 2 — OpenAPI 3.1 Spec, GET /api/v1/openapi.json & Postman Colle
     expect(bundledJson).toEqual(parsedYaml);
 
     const res = await request(app).get('/api/v1/openapi.json');
+    expect(res.headers['cache-control']).toBe('public, max-age=300');
     expect(res.status).toBe(200);
     expect(res.type).toBe('application/json');
     expect(res.body.openapi).toBe('3.1.0');

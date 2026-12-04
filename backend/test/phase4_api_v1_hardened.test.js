@@ -94,7 +94,7 @@ describe('Phase 4 — Hardened API v1 Contract, Bank Provider & E2E Flow', () =>
       expect([older.status, newer.status]).toEqual([201, 201]);
       let response = await asAdmin(request(app).get('/api/v1/admin/reports?status=PENDING&limit=1'));
       expect(response.status).toBe(200);
-      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['cache-control']).toBe('private, no-store, max-age=0');
       expect(response.body.reports).toEqual([expect.objectContaining({
         id: newer.body.reportId,
         entity: expect.objectContaining({ maskedDisplay: newer.body.entity.maskedDisplay }),
@@ -302,6 +302,14 @@ describe('Phase 4 — Hardened API v1 Contract, Bank Provider & E2E Flow', () =>
   });
 
   describe('POST /api/v1/scam/analyze — Indonesian Scam Intelligence & Extraction', () => {
+    test('detects a percentage deposit at the end of a message', async () => {
+      const res = await request(app).post('/api/v1/scam/analyze')
+        .set('X-API-Key', pilotKey).send({ text: 'Pembayaran DP 50%' });
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('private, no-store, max-age=0');
+      expect(res.body.signals.map(s => s.code)).toContain('NON_ESCROW_DP_PRESSURE_COD_REFUSAL');
+    });
+
     test('detects phishing, OTP, fake prize, .APK invite, DP pressure / COD refusal & extracts entities', async () => {
       const scamText =
         'Selamat anda menang hadiah uang tunai 10 juta! Segera klik link berikut http://bit.ly/klaim-bri-2026 ' +

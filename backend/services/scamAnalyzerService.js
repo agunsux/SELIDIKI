@@ -88,7 +88,7 @@ const SCAM_RULES = [
     weight: 25,
     patterns: [
       /\b(wajib|harus)\s+dp\b/i,
-      /\bdp\s+(dulu|duluan|minimal|sekarang|50%)\b/i,
+      /\bdp\s+(?:(dulu|duluan|minimal|sekarang)\b|50%(?!\w))/i,
       /\b(tidak\s+bisa|tolak|no|anti|tanpa)\s+cod\b/i,
       /\b(tanpa|no|tidak\s+terima)\s+(rekber|escrow|aplikasi)\b/i,
       /\b(transfer|tf)\s+langsung\b/i,

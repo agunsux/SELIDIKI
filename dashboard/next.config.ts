@@ -10,6 +10,9 @@ const config: NextConfig = {
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
       ] },
+      ...['/admin/:path*', '/check', '/lapor', '/sanggah', '/toko/:path*', '/api/:path*'].map(source => ({
+        source, headers: [{ key: 'Cache-Control', value: 'private, no-store, max-age=0' }],
+      })),
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
     ];
   },

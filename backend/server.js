@@ -80,6 +80,11 @@ try {
 }
 
 // ── Middleware ────────────────────────────────────────────
+// Set before body parsing, authentication, and rate limiting so failures are private too.
+app.use((_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store, max-age=0');
+  next();
+});
 app.use(helmet());
 app.use(compression());
 app.use(cors((req, callback) => {
