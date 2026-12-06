@@ -13,6 +13,7 @@ const { botRepo } = require('../repositories');
 const EntityCheckService = require('./entityCheckService');
 const ScamAnalyzerService = require('./scamAnalyzerService');
 const ApiKeyService = require('./apiKeyService');
+const QuotaGuardService = require('./quotaGuardService');
 const EntityNormalizer = require('../utils/entityNormalizer');
 const {
   resolvePublicSiteUrl,
@@ -184,6 +185,34 @@ class BotAssistantService {
           limit,
           used,
           billingPeriod,
+          siteUrl,
+        }),
+      };
+    }
+
+    // Lightweight daily quota guard (SQLite-backed, hashed sender only)
+    const dailyQuota = await QuotaGuardService.consumeDailyQuota({
+      scope: `bot_${normalizedChannel.toLowerCase()}`,
+      actorId: senderHash,
+      now,
+    });
+    if (!dailyQuota.allowed) {
+      await botRepo.recordUsage({
+        channel: normalizedChannel,
+        senderHash,
+        actionType: 'QUOTA_BLOCKED',
+        billingPeriod,
+      });
+      return {
+        handled: true,
+        duplicate: false,
+        actionType: 'QUOTA_BLOCKED',
+        replyText: formatQuotaBlockedReply({
+          channel: normalizedChannel,
+          limit: dailyQuota.limit,
+          used: dailyQuota.limit,
+          billingPeriod: dailyQuota.dayUtc,
+          windowType: 'daily',
           siteUrl,
         }),
       };

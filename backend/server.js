@@ -46,8 +46,13 @@ const ProductionHealthService = require('./services/productionHealthService');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || '127.0.0.1';
 const { parseCorsOrigins } = require('./utils/corsOrigins');
-if (process.env.FLY_APP_NAME) {
+if (
+  process.env.FLY_APP_NAME ||
+  process.env.TRUST_PROXY === '1' ||
+  process.env.TRUST_PROXY === 'true'
+) {
   app.set('trust proxy', 1);
 }
 
@@ -98,7 +103,10 @@ app.use(express.json({
     }
   },
 })); // For image uploads + exact rawBody verification for WhatsApp webhooks
-app.use(morgan('combined'));
+// WhatsApp challenge query strings contain the verification token.
+app.use(morgan('combined', {
+  skip: req => req.path === '/api/v1/webhooks/whatsapp' && req.method === 'GET',
+}));
 
 const responseFormatter = require('./middleware/responseFormatter');
 app.use(responseFormatter);
@@ -352,11 +360,10 @@ app.use((err, req, res, next) => {
 });
 
 // ── Start ─────────────────────────────────────────────────
-// Vercel Serverless: must NOT call app.listen()
-// Vercel manages HTTP lifecycle itself.
-if (!process.env.VERCEL && process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, () => {
-    console.log(`🛡️  SELIDIKI API running on port ${PORT}`);
+// Vercel Serverless & unified root server: must NOT auto-call app.listen() when imported.
+if (require.main === module && !process.env.VERCEL && process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, HOST, () => {
+    console.log(`🛡️  SELIDIKI API running on http://${HOST}:${PORT}`);
     console.log(`   Environment: ${process.env.NODE_ENV || 'development'}`);
   });
 }

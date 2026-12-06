@@ -60,7 +60,7 @@ function buildDisplayMessage(label, disputeStatus = 'NONE') {
       break;
     case RISK_LABELS.BELUM_ADA_LAPORAN:
     default:
-      base = 'Belum terdapat laporan terverifikasi untuk entitas ini. Tetap lakukan verifikasi mandiri sebelum bertransaksi.';
+      base = 'Belum ada laporan tercatat — tetap waspada. Lakukan verifikasi mandiri melalui kanal resmi sebelum bertransaksi.';
       break;
   }
 

@@ -15,6 +15,7 @@ class CommunityReportRepository {
       for (const record of records) {
         if (await this.findByTrackingId(record.trackingId, trx)) continue;
         const entity = await entityRepo.findOrCreate(record, trx);
+        if (await this.findActiveByEntityAndReporter(entity.id, record.reporterId, trx)) continue;
         await this.insertPendingReport({
           ...record, entityId: entity.id, targetHash: record.lookupHash, targetType: record.entityType,
         }, trx);

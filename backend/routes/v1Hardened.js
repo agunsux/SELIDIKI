@@ -6,6 +6,7 @@
  * Zero direct repository or database imports.
  */
 
+const crypto = require('crypto');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
@@ -25,7 +26,19 @@ const MerchantService = require('../services/merchantService');
 const ApiKeyService = require('../services/apiKeyService');
 const OpsMetricsService = require('../services/opsMetricsService');
 const OpenApiService = require('../services/openApiService');
+const QuotaGuardService = require('../services/quotaGuardService');
+const SeedSyncService = require('../services/seedSyncService');
+const WaitlistService = require('../services/waitlistService');
+const RadarService = require('../services/radarService');
 const { ValidationError } = require('../utils/errors');
+
+function timingSafeCompare(candidate, expected) {
+  if (typeof candidate !== 'string' || typeof expected !== 'string') return false;
+  const a = Buffer.from(candidate, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 // ── Endpoint Rate Limiters (return clean 429 JSON) ───────────────────
 function createLimiter(envMaxKey, defaultMax, windowMs, message) {
@@ -86,12 +99,101 @@ const publicDocsLimiter = createLimiter(
   'Terlalu banyak permintaan dokumentasi OpenAPI. Coba lagi dalam 1 menit.'
 );
 
+const publicRadarLimiter = createLimiter(
+  'RADAR_RATE_LIMIT_MAX',
+  120,
+  60 * 1000,
+  'Terlalu banyak permintaan Radar Modus. Coba lagi dalam 1 menit.'
+);
+
+const publicWaitlistLimiter = createLimiter(
+  'WAITLIST_RATE_LIMIT_MAX',
+  20,
+  15 * 60 * 1000,
+  'Terlalu banyak pendaftaran daftar tunggu. Coba lagi dalam 15 menit.'
+);
+
+const internalSyncLimiter = createLimiter(
+  'INTERNAL_SYNC_RATE_LIMIT_MAX',
+  30,
+  60 * 1000,
+  'Terlalu banyak permintaan sinkronisasi internal.'
+);
+
+const publicDailyQuotaGuard = QuotaGuardService.middleware('public_api');
+
 router.get('/openapi.json', publicDocsLimiter, (req, res, next) => {
   try {
     const spec = OpenApiService.getSpec();
     res.set('Cache-Control', 'public, max-age=300').status(200).json(spec);
   } catch (err) {
     next(err);
+  }
+});
+
+/**
+ * GET /api/v1/radar
+ * Auth: Public (rate-limited, cached)
+ * Returns strictly anonymous aggregate modus trends and telemetry (zero PII).
+ */
+router.get('/radar', publicRadarLimiter, async (req, res, next) => {
+  try {
+    const summary = await RadarService.getRadarSummary();
+    res.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300').status(200).json(summary);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/v1/waitlist
+ * Auth: Public (rate-limited + daily quota guard)
+ * Registers hashed email into Public Beta waitlist (no payment gateway, zero plaintext email).
+ */
+router.post('/waitlist', publicWaitlistLimiter, publicDailyQuotaGuard, async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const result = await WaitlistService.register({
+      email: body.email,
+      planInterest: body.planInterest || body.plan,
+      note: body.note || null,
+    });
+    res.set('Cache-Control', 'no-store').status(result.created ? 201 : 200).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/v1/internal/seed-sync
+ * Auth: x-api-key matched timing-safely against SELIDIKI_INTERNAL_API_KEY
+ * Receives curated public sync batches (e.g., from GitHub Actions) with dedup,
+ * source: 'auto_extracted', status: 'PENDING', and low initial confidence.
+ */
+router.post('/internal/seed-sync', internalSyncLimiter, async (req, res, next) => {
+  try {
+    const expectedKey = String(process.env.SELIDIKI_INTERNAL_API_KEY || '').trim();
+    if (!expectedKey) {
+      return res.set('Cache-Control', 'no-store').status(503).json({
+        error: 'INTERNAL_SYNC_DISABLED',
+        message: 'SELIDIKI_INTERNAL_API_KEY belum dikonfigurasi.',
+        statusCode: 503,
+      });
+    }
+
+    const providedKey = String(req.headers['x-api-key'] || '').trim();
+    if (!timingSafeCompare(providedKey, expectedKey)) {
+      return res.set('Cache-Control', 'no-store').status(401).json({
+        error: 'INVALID_INTERNAL_API_KEY',
+        message: 'Kunci API internal tidak valid.',
+        statusCode: 401,
+      });
+    }
+
+    const result = await SeedSyncService.syncBatch(req.body || {});
+    return res.set('Cache-Control', 'no-store').status(200).json(result);
+  } catch (err) {
+    return next(err);
   }
 });
 
@@ -178,7 +280,7 @@ router.get('/admin/metrics', ...adminAuth, async (req, res, next) => {
  * Auth: User JWT / Pilot API Key
  * Returns the exact mandatory SELIDIKI v1 explainable risk payload.
  */
-router.post('/entity/check', entityCheckLimiter, authenticateUserOrApiKey, async (req, res, next) => {
+router.post('/entity/check', entityCheckLimiter, authenticateUserOrApiKey, publicDailyQuotaGuard, async (req, res, next) => {
   try {
     const body = req.body || {};
     const type = body.type || body.entityType;
@@ -206,7 +308,7 @@ router.post('/entity/check', entityCheckLimiter, authenticateUserOrApiKey, async
  * Auth: User JWT / Pilot API Key
  * Analyzes Indonesian chat/OCR text, extracts embedded phone/bank numbers, returns itemized breakdown.
  */
-router.post('/scam/analyze', scamAnalyzeLimiter, authenticateUserOrApiKey, async (req, res, next) => {
+router.post('/scam/analyze', scamAnalyzeLimiter, authenticateUserOrApiKey, publicDailyQuotaGuard, async (req, res, next) => {
   try {
     const body = req.body || {};
     const result = await ScamAnalyzerService.analyzeText({
@@ -227,7 +329,7 @@ router.post('/scam/analyze', scamAnalyzeLimiter, authenticateUserOrApiKey, async
  * Auth: User JWT
  * Submits fraud report -> creates PENDING record with reporter deduplication (409 on duplicate).
  */
-router.post('/reports', reportsLimiter, verifyFirebaseToken, async (req, res, next) => {
+router.post('/reports', reportsLimiter, verifyFirebaseToken, publicDailyQuotaGuard, async (req, res, next) => {
   try {
     const body = req.body || {};
     const reporterId = req.user?.uid || req.user?.phoneHash || req.user?.sub;
@@ -254,7 +356,7 @@ router.post('/reports', reportsLimiter, verifyFirebaseToken, async (req, res, ne
  * Auth: Public (rate-limited) / User JWT
  * Submits dispute/correction request for an entity (status = OPEN).
  */
-router.post('/disputes', publicDisputeLimiter, optionalAuth, async (req, res, next) => {
+router.post('/disputes', publicDisputeLimiter, optionalAuth, publicDailyQuotaGuard, async (req, res, next) => {
   try {
     const body = req.body || {};
     const result = await DisputeService.submitDispute({

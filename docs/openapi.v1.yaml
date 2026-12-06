@@ -844,6 +844,9 @@ components:
         - status
         - version
         - db
+        - aiMode
+        - cronEnabled
+        - monetizationEnabled
         - bankValidationEnabled
         - telegramBotEnabled
         - whatsappBotEnabled
@@ -855,6 +858,12 @@ components:
           type: string
         db:
           const: wal_ok
+        aiMode:
+          type: string
+        cronEnabled:
+          type: boolean
+        monetizationEnabled:
+          type: boolean
         bankValidationEnabled:
           type: boolean
         telegramBotEnabled:
@@ -1921,6 +1930,9 @@ components:
         - status
         - version
         - db
+        - aiMode
+        - cronEnabled
+        - monetizationEnabled
         - bankValidationEnabled
         - telegramBotEnabled
         - whatsappBotEnabled
@@ -1932,6 +1944,12 @@ components:
           type: string
         db:
           const: wal_unavailable
+        aiMode:
+          type: string
+        cronEnabled:
+          type: boolean
+        monetizationEnabled:
+          type: boolean
         bankValidationEnabled:
           type: boolean
         telegramBotEnabled:

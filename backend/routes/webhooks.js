@@ -228,7 +228,7 @@ router.post('/whatsapp', async (req, res, next) => {
 
       if (msg.type === 'text') {
         text = typeof msg.text?.body === 'string' ? msg.text.body : '';
-      } else if (['image', 'audio', 'document', 'video', 'sticker'].includes(msg.type)) {
+      } else if (['image', 'audio', 'voice', 'document', 'video', 'sticker'].includes(msg.type)) {
         const caption = typeof msg[msg.type]?.caption === 'string' ? msg[msg.type].caption : '';
         if (caption.trim()) {
           text = caption;

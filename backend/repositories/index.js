@@ -19,6 +19,9 @@ const bankValidationCacheRepo = require('./BankValidationCacheRepository');
 const moderationAuditRepo = require('./ModerationAuditRepository');
 const apiKeyRepo = require('./ApiKeyRepository');
 const botRepo = require('./BotRepository');
+const quotaGuardRepo = require('./QuotaGuardRepository');
+const waitlistRepo = require('./WaitlistRepository');
+const radarRepo = require('./RadarRepository');
 
 // ── Preserved Unified / Multi-Provider Repositories ──────────────────
 const phoneRepo = require('./PhoneRepository');
@@ -42,6 +45,9 @@ module.exports = {
   moderationAuditRepo,
   apiKeyRepo,
   botRepo,
+  quotaGuardRepo,
+  waitlistRepo,
+  radarRepo,
 
   // Preserved legacy/unified repositories
   phoneRepo,

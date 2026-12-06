@@ -99,11 +99,12 @@ function formatHelpReply({ siteUrl = resolvePublicSiteUrl() } = {}) {
 function formatUnsupportedMediaReply({ siteUrl = resolvePublicSiteUrl() } = {}) {
   return clampReply(
     [
-      'SELIDIKI Bot saat ini hanya memproses pesan teks.',
-      'Silakan tempel atau forward teks chat, kirim nomor HP/WA (contoh: 081234567890), atau kirim Bank + nomor rekening (contoh: BCA 1234567890).',
+      'SELIDIKI Bot saat ini hanya memproses pesan teks (voice note, gambar, dan screenshot tidak dikirim ke AI pihak ketiga demi privasi UU PDP).',
+      'Silakan forward atau salin teks chat, kirim tautan, nomor HP/WA (contoh: 081234567890), atau Bank + nomor rekening (contoh: BCA 1234567890).',
       '',
-      `Pengecekan gratis ini tidak mengurangi kuota Anda.`,
-      `Cek di web: ${siteUrl}/check`,
+      'Ingin cek lewat suara langsung di browser (id-ID)? Buka Web PWA SELIDIKI:',
+      `${siteUrl}/check`,
+      'Pesan ini tidak mengurangi kuota Anda.',
     ].join('\n')
   );
 }
@@ -113,12 +114,17 @@ function formatQuotaBlockedReply({
   limit,
   used,
   billingPeriod,
+  windowType = 'monthly',
   siteUrl = resolvePublicSiteUrl(),
 }) {
   const channelLabel = String(channel).toUpperCase() === 'WHATSAPP' ? 'WhatsApp' : 'Telegram';
+  const periodPhrase =
+    windowType === 'daily'
+      ? `harian (${billingPeriod})`
+      : `bulan ini (${billingPeriod})`;
   return clampReply(
     [
-      `Kuota gratis SELIDIKI Bot ${channelLabel} bulan ini (${billingPeriod}) telah tercapai (${used}/${limit}).`,
+      `Kuota gratis SELIDIKI Bot ${channelLabel} ${periodPhrase} telah tercapai (${used}/${limit}).`,
       '',
       `Anda tetap dapat memeriksa nomor, rekening, dan chat secara gratis melalui web SELIDIKI:`,
       `${siteUrl}/check`,
@@ -148,6 +154,9 @@ function formatEntityReply({
   }
 
   lines.push(`Skor Risiko: ${risk.score}/100 | Status: ${risk.label}`);
+  if (risk.label === 'BELUM_ADA_LAPORAN') {
+    lines.push('Belum ada laporan tercatat — tetap waspada.');
+  }
   lines.push(
     `Rincian: Laporan +${risk.breakdown.reports}, Lonjakan +${risk.breakdown.velocity}`
   );

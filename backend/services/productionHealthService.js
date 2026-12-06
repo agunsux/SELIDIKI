@@ -8,6 +8,9 @@ async function getHealth() {
     status: walOk ? 'ok' : 'unavailable',
     version,
     db: walOk ? 'wal_ok' : 'wal_unavailable',
+    aiMode: 'local_rule_engine',
+    cronEnabled: process.env.ENABLE_CRON === 'true',
+    monetizationEnabled: process.env.MONETIZATION_ENABLED === 'true',
     bankValidationEnabled: paidApiCallsEnabled(),
     telegramBotEnabled: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim()),
     whatsappBotEnabled: Boolean(

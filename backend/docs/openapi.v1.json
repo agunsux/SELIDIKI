@@ -1312,6 +1312,9 @@
           "status",
           "version",
           "db",
+          "aiMode",
+          "cronEnabled",
+          "monetizationEnabled",
           "bankValidationEnabled",
           "telegramBotEnabled",
           "whatsappBotEnabled",
@@ -1326,6 +1329,15 @@
           },
           "db": {
             "const": "wal_ok"
+          },
+          "aiMode": {
+            "type": "string"
+          },
+          "cronEnabled": {
+            "type": "boolean"
+          },
+          "monetizationEnabled": {
+            "type": "boolean"
           },
           "bankValidationEnabled": {
             "type": "boolean"
@@ -2842,6 +2854,9 @@
           "status",
           "version",
           "db",
+          "aiMode",
+          "cronEnabled",
+          "monetizationEnabled",
           "bankValidationEnabled",
           "telegramBotEnabled",
           "whatsappBotEnabled",
@@ -2856,6 +2871,15 @@
           },
           "db": {
             "const": "wal_unavailable"
+          },
+          "aiMode": {
+            "type": "string"
+          },
+          "cronEnabled": {
+            "type": "boolean"
+          },
+          "monetizationEnabled": {
+            "type": "boolean"
           },
           "bankValidationEnabled": {
             "type": "boolean"
