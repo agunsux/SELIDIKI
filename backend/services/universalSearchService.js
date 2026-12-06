@@ -214,78 +214,78 @@ class UniversalSearchService {
           // Fall through
         }
       }
+    }
 
-      // 3. Direct URL / Domain / IPv4 Check
-      if (DIRECT_URL_REGEX.test(raw) || (DIRECT_DOMAIN_OR_IP_REGEX.test(raw) && raw.includes('.'))) {
-        try {
-          const normUrl = EntityNormalizer.normalizeUrlOrDomain(raw);
-          const dbMatches = await threatIntelRepo.findByUrlOrDomain({
-            lookupHash: normUrl.lookupHash,
+    // 3. Direct URL / Domain / IPv4 Check (supports full URLs up to 2048 chars without spaces)
+    if (!/\s/.test(raw) && raw.length <= 2048 && (DIRECT_URL_REGEX.test(raw) || (DIRECT_DOMAIN_OR_IP_REGEX.test(raw) && raw.includes('.')))) {
+      try {
+        const normUrl = EntityNormalizer.normalizeUrlOrDomain(raw);
+        const dbMatches = await threatIntelRepo.findByUrlOrDomain({
+          lookupHash: normUrl.lookupHash,
+          domain: normUrl.domain,
+          limit: 5,
+        });
+
+        const localScan = await ScamAnalyzerService.analyzeText({
+          text: raw,
+          source: 'url_search',
+          queryId: resolvedQueryId,
+        });
+
+        const formattedMatches = dbMatches.map(formatMatchItem);
+        const threatScore = formattedMatches.reduce((max, m) => Math.max(max, m.riskScore), 0);
+        const contentScore = localScan.risk?.breakdown?.content || 0;
+        const totalScore = Math.max(0, Math.min(100, Math.max(threatScore, contentScore)));
+        const label = scoreToRiskLabel(totalScore);
+        const displayMessage = buildSourceAttributedMessage('URL_DOMAIN', formattedMatches, totalScore);
+
+        const sourceAttribution = formattedMatches.length > 0
+          ? Array.from(
+              new Map(
+                formattedMatches.map((m) => [
+                  m.source,
+                  { source: m.source, label: m.sourceLabel, sourceType: m.sourceType, externalRef: m.externalRef },
+                ])
+              ).values()
+            )
+          : [{ source: 'local_rule_engine', label: 'Mesin Aturan Lokal & Indeks SELIDIKI', sourceType: 'local_engine' }];
+
+        return {
+          queryId: resolvedQueryId,
+          detectedType: 'URL_DOMAIN',
+          matched: formattedMatches.length > 0,
+          queryDisplay: normUrl.maskedDisplay,
+          entity: {
+            type: 'URL_DOMAIN',
+            bankCode: null,
+            maskedDisplay: normUrl.maskedDisplay,
             domain: normUrl.domain,
-            limit: 5,
-          });
-
-          const localScan = await ScamAnalyzerService.analyzeText({
-            text: raw,
-            source: 'url_search',
-            queryId: resolvedQueryId,
-          });
-
-          const formattedMatches = dbMatches.map(formatMatchItem);
-          const threatScore = formattedMatches.reduce((max, m) => Math.max(max, m.riskScore), 0);
-          const contentScore = localScan.risk?.breakdown?.content || 0;
-          const totalScore = Math.max(0, Math.min(100, Math.max(threatScore, contentScore)));
-          const label = scoreToRiskLabel(totalScore);
-          const displayMessage = buildSourceAttributedMessage('URL_DOMAIN', formattedMatches, totalScore);
-
-          const sourceAttribution = formattedMatches.length > 0
-            ? Array.from(
-                new Map(
-                  formattedMatches.map((m) => [
-                    m.source,
-                    { source: m.source, label: m.sourceLabel, sourceType: m.sourceType, externalRef: m.externalRef },
-                  ])
-                ).values()
-              )
-            : [{ source: 'local_rule_engine', label: 'Mesin Aturan Lokal & Indeks SELIDIKI', sourceType: 'local_engine' }];
-
-          return {
-            queryId: resolvedQueryId,
-            detectedType: 'URL_DOMAIN',
-            matched: formattedMatches.length > 0,
-            queryDisplay: normUrl.maskedDisplay,
-            entity: {
-              type: 'URL_DOMAIN',
-              bankCode: null,
-              maskedDisplay: normUrl.maskedDisplay,
-              domain: normUrl.domain,
-              accountHolderName: null,
-              nameValidated: false,
+            accountHolderName: null,
+            nameValidated: false,
+          },
+          risk: {
+            score: totalScore,
+            label,
+            displayMessage,
+            breakdown: {
+              base: 0,
+              content: contentScore,
+              reports: threatScore,
+              velocity: 0,
             },
-            risk: {
-              score: totalScore,
-              label,
-              displayMessage,
-              breakdown: {
-                base: 0,
-                content: contentScore,
-                reports: threatScore,
-                velocity: 0,
-              },
-            },
-            matches: formattedMatches,
-            signals: localScan.signals || [],
-            extractedEntities: localScan.extractedEntities || [],
-            sourceAttribution,
-            dataFreshness: nowIso,
-            actions: {
-              canReport: true,
-              disputeUrl: getDisputeUrl(),
-            },
-          };
-        } catch {
-          // Fall through to entity name / message analysis
-        }
+          },
+          matches: formattedMatches,
+          signals: localScan.signals || [],
+          extractedEntities: localScan.extractedEntities || [],
+          sourceAttribution,
+          dataFreshness: nowIso,
+          actions: {
+            canReport: true,
+            disputeUrl: getDisputeUrl(),
+          },
+        };
+      } catch {
+        // Fall through to entity name / message analysis
       }
     }
 
