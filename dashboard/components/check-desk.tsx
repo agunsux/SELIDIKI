@@ -44,6 +44,7 @@ export function CheckDesk() {
     } else {
       setMode('check');
       setInput(draft.entity);
+      if (draft.autoCheck) void check(draft.entity);
     }
   }, []);
   async function check(entity: EntityInput) {

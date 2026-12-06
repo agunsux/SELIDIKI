@@ -1,13 +1,31 @@
 import 'server-only';
 
 const noStore = { 'Cache-Control': 'private, no-store, max-age=0' };
+const radarCache = { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' };
 export const proxyError = (status: number, error: string) => Response.json({ error }, { status, headers: noStore });
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const idPattern = /^(?:\d{1,15}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i;
-const consumer = new Set(['entity/check', 'scam/analyze', 'reports', 'disputes']);
+const consumer = new Set(['entity/check', 'scam/analyze', 'reports', 'disputes', 'waitlist']);
 const MAX_BODY = 64 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
-const upstreamErrors: Record<number, string> = { 400: 'DATA_TIDAK_VALID', 401: 'MASUK_DIPERLUKAN', 403: 'AKSES_DITOLAK', 404: 'TIDAK_DITEMUKAN', 409: 'DATA_DUPLIKAT', 422: 'DATA_TIDAK_VALID', 429: 'BATAS_PERMINTAAN' };
+const upstreamErrors: Record<number, string> = {
+  400: 'DATA_TIDAK_VALID',
+  401: 'MASUK_DIPERLUKAN',
+  403: 'AKSES_DITOLAK',
+  404: 'TIDAK_DITEMUKAN',
+  409: 'DATA_DUPLIKAT',
+  422: 'DATA_TIDAK_VALID',
+  429: 'BATAS_PERMINTAAN',
+};
+
+function extractClientIp(req?: Request) {
+  if (!req) return undefined;
+  const xff = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  const candidate = xff || realIp;
+  if (candidate && /^[0-9a-fA-F:.]{3,45}$/.test(candidate)) return candidate;
+  return undefined;
+}
 
 async function readBody(req: Request) {
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type') || '')) throw new Error('415');
@@ -31,10 +49,19 @@ async function readBody(req: Request) {
   } finally { reader.releaseLock(); }
 }
 
-async function upstream(path: string, method: string, admin: boolean, bearer?: string, body?: string) {
+async function upstream(
+  path: string,
+  method: string,
+  admin: boolean,
+  bearer?: string,
+  body?: string,
+  clientIp?: string,
+  responseHeaders: Record<string, string> = noStore
+) {
   const key = process.env.SELIDIKI_INTERNAL_API_KEY?.trim();
   const base = process.env.SELIDIKI_API_BASE_URL?.trim();
-  if (!base || (!admin && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
+  const publicReadOnly = method === 'GET' && (path === 'openapi.json' || path === 'radar');
+  if (!base || (!admin && !publicReadOnly && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
   let origin: URL;
   try { origin = new URL(base); }
   catch { return proxyError(503, 'LAYANAN_BELUM_SIAP'); }
@@ -46,6 +73,7 @@ async function upstream(path: string, method: string, admin: boolean, bearer?: s
     const headers = new Headers({ Accept: 'application/json' });
     if (!admin && key) headers.set('X-API-Key', key);
     if (bearer) headers.set('Authorization', bearer);
+    if (clientIp) headers.set('X-Forwarded-For', clientIp);
     if (body) headers.set('Content-Type', 'application/json');
     const res = await fetch(new URL(`/api/v1/${path}`, origin), {
       method, body, headers, cache: 'no-store', redirect: 'error', signal: deadline,
@@ -57,7 +85,7 @@ async function upstream(path: string, method: string, admin: boolean, bearer?: s
       if (res.status >= 400 && res.status < 500) return proxyError(res.status, upstreamErrors[res.status] || 'LAYANAN_GAGAL');
       return proxyError(502, 'LAYANAN_GAGAL');
     }
-    return Response.json(await res.json(), { status: res.status, headers: noStore });
+    return Response.json(await res.json(), { status: res.status, headers: responseHeaders });
   } catch {
     return deadline.aborted ? proxyError(504, 'LAYANAN_TIMEOUT') : proxyError(502, 'LAYANAN_GAGAL');
   }
@@ -68,12 +96,18 @@ export function readMerchant(slug: string, bearer?: string) {
   return upstream(`merchants/${slug}`, 'GET', false, bearer);
 }
 
+export async function readRadarSummary() {
+  return upstream('radar', 'GET', false, undefined, undefined, undefined, radarCache);
+}
+
 export async function dispatch(req: Request, segments: string[]) {
   const [first, topic, id] = segments;
   const method = req.method;
   const admin = first === 'admin';
+  const clientIp = extractClientIp(req);
   const bearer = /^Bearer [A-Za-z0-9._~-]+$/i.test(req.headers.get('authorization') || '') ? req.headers.get('authorization')! : undefined;
-  if (method === 'GET' && segments.length === 1 && first === 'openapi.json') return upstream('openapi.json', 'GET', true);
+  if (method === 'GET' && segments.length === 1 && first === 'openapi.json') return upstream('openapi.json', 'GET', true, undefined, undefined, clientIp);
+  if (method === 'GET' && segments.length === 1 && first === 'radar') return upstream('radar', 'GET', false, undefined, undefined, clientIp, radarCache);
   if (method === 'GET' && segments.length === 2 && first === 'merchants') return readMerchant(topic, bearer);
   const queue = admin && (topic === 'reports' || topic === 'disputes');
   const readQueue = method === 'GET' && queue && segments.length === 2;
@@ -98,5 +132,5 @@ export async function dispatch(req: Request, segments: string[]) {
       return proxyError(status, status === 413 ? 'DATA_TERLALU_BESAR' : 'DATA_TIDAK_VALID');
     }
   }
-  return upstream(segments.join('/') + (query.size ? `?${query}` : ''), method, admin, bearer, body);
+  return upstream(segments.join('/') + (query.size ? `?${query}` : ''), method, admin, bearer, body, clientIp);
 }

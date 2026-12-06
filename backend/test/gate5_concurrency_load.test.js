@@ -271,7 +271,7 @@ describe('Gate 5 — SQLite WAL Concurrency, 100x Load Test & Legacy Bypass Clos
       expect(sortedByPrev[i].new_score).toBe((i + 1) * 7);
     }
 
-    // Verify lookup reflects accumulated 70 reports + 15 HIGH velocity (10 reports in 24h & 1h -> 25 CRITICAL) -> clamped 95 RISIKO_TINGGI
+    // Verify lookup reflects 70 accumulated points + 15 velocity points at the 10-report boundary.
     const checkRes = await request(app)
       .post('/api/v1/entity/check')
       .set('X-API-Key', pilotKey)
@@ -280,9 +280,9 @@ describe('Gate 5 — SQLite WAL Concurrency, 100x Load Test & Legacy Bypass Clos
     expect(checkRes.status).toBe(200);
     expect(checkRes.body.risk.breakdown.reports).toBe(70);
     expect(checkRes.body.velocity.reportsLast1h).toBe(10);
-    expect(checkRes.body.velocity.level).toBe('CRITICAL');
-    expect(checkRes.body.velocity.score).toBe(25);
-    expect(checkRes.body.risk.score).toBe(95);
+    expect(checkRes.body.velocity.level).toBe('HIGH');
+    expect(checkRes.body.velocity.score).toBe(15);
+    expect(checkRes.body.risk.score).toBe(85);
     expect(checkRes.body.risk.label).toBe('RISIKO_TINGGI');
     expect(checkRes.body.confidence.factors.approvedReports).toBe(10);
     expect(checkRes.body.confidence.factors.uniqueProvinces).toBe(10);

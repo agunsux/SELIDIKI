@@ -25,7 +25,7 @@ class VelocityService {
    * - 0 reports in 24h -> score: 0, level: 'NORMAL', isAnomalous: false
    * - 1–3 reports in 24h -> score: 5, level: 'ELEVATED', isAnomalous: false
    * - 4–10 reports in 24h -> score: 15, level: 'HIGH', isAnomalous: true
-   * - >10 reports in 24h OR >=10 reports in 1h -> score: 25, level: 'CRITICAL', isAnomalous: true
+   * - >10 reports in 24h -> score: 25, level: 'CRITICAL', isAnomalous: true
    *
    * Trend (current 24h vs previous 24h):
    * - ACCELERATING | INCREASING | STABLE | DECREASING
@@ -39,7 +39,7 @@ class VelocityService {
     let level = 'NORMAL';
     let isAnomalous = false;
 
-    if (r24h > 10 || r1h >= 10) {
+    if (r24h > 10) {
       score = 25;
       level = 'CRITICAL';
       isAnomalous = true;

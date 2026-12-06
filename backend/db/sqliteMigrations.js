@@ -323,6 +323,31 @@ async function ensureHardeningSchema(knex) {
     });
   }
 
+  // 15. Public Beta Waitlist Entries (UU PDP: stores HMAC email_hash only, never plaintext email)
+  if (!(await knex.schema.hasTable('waitlist_entries'))) {
+    await knex.schema.createTable('waitlist_entries', (table) => {
+      table.string('id', 64).primary();
+      table.string('email_hash', 128).unique().notNullable();
+      table.string('plan_interest', 64).notNullable().defaultTo('pro_umkm');
+      table.text('note');
+      table.string('created_at', 64).notNullable();
+      table.string('updated_at', 64).notNullable();
+      table.index(['plan_interest', 'created_at']);
+    });
+  }
+
+  // 16. Lightweight Daily Quota Guard Counters (HMAC actor key only — never raw IP/phone)
+  if (!(await knex.schema.hasTable('daily_quota_usage'))) {
+    await knex.schema.createTable('daily_quota_usage', (table) => {
+      table.string('quota_key', 192).primary();
+      table.string('scope', 64).notNullable();
+      table.string('day_utc', 16).notNullable();
+      table.integer('hit_count').notNullable().defaultTo(0);
+      table.string('updated_at', 64).notNullable();
+      table.index(['scope', 'day_utc']);
+    });
+  }
+
   migratedInstances.add(knex);
 }
 

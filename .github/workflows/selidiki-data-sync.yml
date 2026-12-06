@@ -1,0 +1,94 @@
+name: SELIDIKI Curated Data Sync
+
+on:
+  schedule:
+    # Daily at 02:00 UTC (09:00 WIB) — zero cron jobs required on VPS
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate curated JSON without pushing to VPS'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selidiki-data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-curated-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate curated sync payload
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const payload = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
+            if (!Array.isArray(payload.items) || payload.items.length === 0) {
+              throw new Error('Curated sync file must contain at least 1 item');
+            }
+            console.log('Validated curated sync batch:', { origin: payload.origin, count: payload.items.length });
+          "
+
+      - name: Push curated batch to SELIDIKI internal seed-sync endpoint
+        if: ${{ inputs.dry_run != 'true' }}
+        env:
+          SELIDIKI_API_URL: ${{ secrets.SELIDIKI_API_URL }}
+          SELIDIKI_INTERNAL_API_KEY: ${{ secrets.SELIDIKI_INTERNAL_API_KEY }}
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const apiUrl = (process.env.SELIDIKI_API_URL || '').trim().replace(/\/+$/, '');
+            const apiKey = (process.env.SELIDIKI_INTERNAL_API_KEY || '').trim();
+            if (!apiUrl || !apiKey) {
+              console.log('::notice::SELIDIKI_API_URL or SELIDIKI_INTERNAL_API_KEY secret is not configured yet; skipping remote push.');
+              process.exit(0);
+            }
+            const target = new URL('/api/v1/internal/seed-sync', apiUrl);
+            const payload = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
+            (async () => {
+              const res = await fetch(target, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'x-api-key': apiKey,
+                },
+                body: JSON.stringify({ origin: payload.origin, items: payload.items }),
+                signal: AbortSignal.timeout(15000),
+              });
+              const text = await res.text();
+              if (!res.ok) {
+                console.error('Seed sync failed with HTTP status:', res.status);
+                process.exit(1);
+              }
+              const summary = JSON.parse(text);
+              console.log('Seed sync succeeded:', {
+                accepted: summary.accepted,
+                inserted: summary.inserted,
+                skipped: summary.skipped,
+                invalid: summary.invalid,
+                source: summary.source,
+                initialStatus: summary.initialStatus,
+                initialConfidence: summary.initialConfidence,
+              });
+            })().catch((err) => {
+              console.error('Seed sync request error:', err.message);
+              process.exit(1);
+            });
+          "

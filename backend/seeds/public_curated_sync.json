@@ -1,0 +1,31 @@
+{
+  "origin": "github_actions_curated_public",
+  "notes": "Curated public-pattern reference batch synced to POST /api/v1/internal/seed-sync. Every item enters as PENDING with source=auto_extracted and initial confidence=25; requires moderator review before affecting approved public risk scores.",
+  "items": [
+    {
+      "id": "curated-apk-001",
+      "phone": "+6281100009001",
+      "category": "apk_malware",
+      "province": "DKI Jakarta",
+      "description": "Pola publik kurasi: kiriman berkas undangan nikah berekstensi .apk dari kontak tidak dikenal.",
+      "sourceRef": "public_advisory:apk_invitation_pattern"
+    },
+    {
+      "id": "curated-dp-002",
+      "bankCode": "BCA",
+      "account": "0000009002",
+      "category": "dp_scam",
+      "province": "Jawa Barat",
+      "description": "Pola publik kurasi: desakan transfer DP langsung di luar escrow/COD pada iklan marketplace.",
+      "sourceRef": "public_advisory:marketplace_dp_pattern"
+    },
+    {
+      "id": "curated-cs-003",
+      "phone": "+6281100009003",
+      "category": "fake_cs",
+      "province": "Jawa Timur",
+      "description": "Pola publik kurasi: akun mengatasnamakan CS bank meminta OTP/PIN dengan dalih pembatalan tarif.",
+      "sourceRef": "public_advisory:fake_cs_otp_pattern"
+    }
+  ]
+}

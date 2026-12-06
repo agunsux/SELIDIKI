@@ -1,7 +1,7 @@
 // test/gate3_velocity_confidence_collector.test.js
 /**
  * Gate 3 & 4 Verification Tests:
- *  - VelocityService: all 4 tiers (NORMAL, ELEVATED, HIGH, CRITICAL), >=10 in 1h CRITICAL rule,
+ *  - VelocityService: all 4 tiers (NORMAL, ELEVATED, HIGH, CRITICAL), based on 24h volume,
  *    ACCELERATING / INCREASING / STABLE / DECREASING trends, exclusion of REJECTED reports
  *  - CommunityConfidenceService: base formula min(1.0, 0.3 + N * 0.05), N=0 -> NONE,
  *    -50% coordinated bot-burst penalty, -30% low geo diversity penalty,
@@ -70,15 +70,15 @@ describe('Gate 3 & 4 — Velocity, Anti-Bot Confidence & FraudDataCollector', ()
         trend: 'ACCELERATING',
       });
 
-      // Exactly 10 reports in 1h (and 10 in 24h) MUST trigger CRITICAL (score: 25)
-      const criticalBy1h = VelocityService.computeFromCounts({
+      // Exactly 10 reports in 24h stays HIGH, even when they all occurred in the last hour.
+      const highAtBoundary = VelocityService.computeFromCounts({
         reportsLast1h: 10,
         reportsLast24h: 10,
         reportsPrev24h: 2,
       });
-      expect(criticalBy1h).toMatchObject({
-        score: 25,
-        level: 'CRITICAL',
+      expect(highAtBoundary).toMatchObject({
+        score: 15,
+        level: 'HIGH',
         isAnomalous: true,
         trend: 'ACCELERATING',
       });

@@ -16,6 +16,30 @@ export type Merchant = {
   slug: string; name: string; category: string; city: string | null; verified: boolean; status: string; risk: Pick<Risk, 'score' | 'label'>;
   officialChannels: { phoneMasked: string | null; bankCode: string | null; accountMasked: string | null };
 };
+export type RadarSummary = {
+  betaMode: boolean;
+  monetizationEnabled: boolean;
+  generatedAt: string;
+  stats: {
+    totalEntitiesTracked: number;
+    approvedReportsTotal: number;
+    pendingReportsTotal: number;
+    lookupsLast7d: number;
+    scansLast7d: number;
+  };
+  categoriesVerifiedOnly: boolean;
+  topCategories: { category: string; count: number }[];
+  topSignals: { signalType: string; count: number }[];
+  topProvinces: { province: string; count: number }[];
+  privacyNotice: string;
+};
+export type WaitlistResult = {
+  created: boolean;
+  status: 'REGISTERED' | 'ALREADY_REGISTERED';
+  planInterest: string;
+  monetizationEnabled: boolean;
+  message: string;
+};
 
 export const banks = [
   ['BCA','BCA'], ['BRI','BRI'], ['BNI','BNI'], ['MANDIRI','Mandiri'], ['BSI','BSI'], ['CIMB','CIMB Niaga'],
@@ -34,7 +58,7 @@ export const categories: Record<string, string> = {
   cod_scam: 'Bayar di tempat (COD)', other: 'Lainnya',
 };
 export const riskNames: Record<RiskLabel, string> = {
-  BELUM_ADA_LAPORAN: 'Belum ada laporan', PERLU_DIWASPADAI: 'Perlu diwaspadai',
+  BELUM_ADA_LAPORAN: 'Belum ada laporan tercatat — tetap waspada', PERLU_DIWASPADAI: 'Perlu diwaspadai',
   INDIKASI_RISIKO: 'Indikasi risiko', RISIKO_TINGGI: 'Risiko tinggi',
 };
 export const disclaimer = 'Skor ini menunjukkan indikasi dari data yang tersedia, bukan bukti penipuan atau jaminan keamanan transaksi.';
