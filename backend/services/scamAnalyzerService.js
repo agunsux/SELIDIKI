@@ -15,7 +15,7 @@
  */
 
 const { v4: uuidv4 } = require('uuid');
-const { entityRepo } = require('../repositories');
+const { entityRepo, threatIntelRepo } = require('../repositories');
 const EntityNormalizer = require('../utils/entityNormalizer');
 const FraudDataCollector = require('../data/FraudDataCollector');
 const {
@@ -209,6 +209,32 @@ class ScamAnalyzerService {
     }
 
     contentScore = Math.min(100, contentScore);
+
+    // Enrich with local SQLite threat-intel match if message contains a known malicious URL/domain
+    const urlMatches = rawText.match(/(?:hxxps?:\/\/|https?:\/\/)[^\s<>"']+/gi) || [];
+    for (const rawUrl of urlMatches.slice(0, 3)) {
+      try {
+        const normUrl = EntityNormalizer.normalizeUrlOrDomain(rawUrl.replace(/[),.;!?]+$/, ''));
+        const threatHits = await threatIntelRepo
+          .findByUrlOrDomain({ lookupHash: normUrl.lookupHash, domain: normUrl.domain, limit: 1 })
+          .catch(() => []);
+        if (threatHits.length > 0) {
+          const hit = threatHits[0];
+          const weight = 40;
+          contentScore = Math.min(100, contentScore + weight);
+          signals.push({
+            code: 'THREAT_INTEL_URL_MATCH',
+            category: hit.primaryCategory || 'phishing_url',
+            weight,
+            matchedSnippet: normUrl.domain,
+            explanation: `Tautan cocok dengan indikator ancaman publik terindeks (${hit.sourceName}). Hindari membuka tautan atau mengisi data rahasia.`,
+          });
+          break;
+        }
+      } catch {
+        // Ignore non-URL token
+      }
+    }
 
     // Extract embedded bank/e-wallet accounts and phone numbers
     const normalizedEntities = ScamAnalyzerService.extractNormalizedEntities(rawText);

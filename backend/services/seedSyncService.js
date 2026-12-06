@@ -9,7 +9,9 @@
  * - Deduplicates idempotently via deterministic trackingId and (entityId, reporterId)
  */
 const crypto = require('crypto');
-const { entityRepo, communityReportRepo } = require('../repositories');
+const { entityRepo, communityReportRepo, threatIntelRepo } = require('../repositories');
+const ThreatFeedSyncService = require('./threatFeedSyncService');
+const PublicStatsService = require('./publicStatsService');
 const EntityNormalizer = require('../utils/entityNormalizer');
 const { ValidationError } = require('../utils/errors');
 
@@ -45,7 +47,93 @@ function sanitizeCategory(raw) {
 }
 
 class SeedSyncService {
+  static async syncFeeds(options = {}) {
+    const result = await ThreatFeedSyncService.syncAllFeeds(options);
+    PublicStatsService.clearCache();
+    return result;
+  }
+
   static async syncBatch(payload = {}) {
+    if (payload && payload.mode === 'feeds') {
+      return SeedSyncService.syncFeeds({
+        sources: Array.isArray(payload.sources) ? payload.sources : undefined,
+      });
+    }
+
+    if (payload && payload.mode === 'threat_entities') {
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      if (items.length === 0 || items.length > 2000) {
+        throw new ValidationError('Field "items" untuk threat_entities harus berisi 1-2000 entri', 'INVALID_THREAT_BATCH');
+      }
+      const sourceName = String(payload.source || 'curated_seed').trim().slice(0, 64);
+      const sourceType = String(payload.sourceType || 'threat_feed').trim().slice(0, 32);
+      const records = [];
+      let invalid = 0;
+
+      for (const item of items) {
+        try {
+          if (item.url || item.domain) {
+            const norm = EntityNormalizer.normalizeUrlOrDomain(item.url || item.domain);
+            records.push({
+              entityType: 'URL_DOMAIN',
+              lookupHash: norm.lookupHash,
+              maskedDisplay: norm.maskedDisplay,
+              riskScore: Number(item.riskScore) || 75,
+              primaryCategory: String(item.category || 'phishing_url').trim(),
+              sourceType,
+              sourceName,
+              normalizedDomain: norm.domain,
+              externalRef: item.externalRef || null,
+              lastSeenAt: item.lastSeenAt || new Date().toISOString(),
+            });
+          } else if (item.name) {
+            const norm = EntityNormalizer.normalizeEntityName(item.name);
+            records.push({
+              entityType: 'ILLEGAL_ENTITY',
+              lookupHash: norm.lookupHash,
+              maskedDisplay: norm.displayName,
+              riskScore: Number(item.riskScore) || 80,
+              primaryCategory: String(item.category || 'pinjol_ilegal').trim(),
+              sourceType: sourceName === 'ojk_satgas_pasti' ? 'regulatory_list' : sourceType,
+              sourceName,
+              normalizedName: norm.normalizedName,
+              externalRef: item.externalRef || null,
+              lastSeenAt: item.lastSeenAt || new Date().toISOString(),
+            });
+          } else {
+            invalid++;
+          }
+        } catch {
+          invalid++;
+        }
+      }
+
+      const startedAt = new Date().toISOString();
+      const upsertResult = await threatIntelRepo.upsertThreatEntitiesBatch(records);
+      await threatIntelRepo.recordSyncRun({
+        sourceName,
+        sourceLabel: payload.sourceLabel || sourceName,
+        feedUrl: 'internal:seed-sync',
+        status: 'SUCCESS',
+        recordsFetched: items.length,
+        recordsIngested: upsertResult.ingested,
+        recordsUpdated: upsertResult.updated,
+        recordsSkipped: upsertResult.skipped + invalid,
+        durationMs: 0,
+        startedAt,
+      });
+      PublicStatsService.clearCache();
+      return {
+        mode: 'threat_entities',
+        source: sourceName,
+        accepted: records.length,
+        inserted: upsertResult.ingested,
+        updated: upsertResult.updated,
+        skipped: upsertResult.skipped,
+        invalid,
+      };
+    }
+
     const rawItems = Array.isArray(payload.items)
       ? payload.items
       : Array.isArray(payload.cases)
@@ -153,6 +241,7 @@ class SeedSyncService {
     }
 
     const { inserted, skipped } = await communityReportRepo.insertSeedReports(records, entityRepo);
+    PublicStatsService.clearCache();
 
     return {
       accepted: records.length,

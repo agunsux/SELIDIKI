@@ -40,6 +40,71 @@ export type WaitlistResult = {
   monetizationEnabled: boolean;
   message: string;
 };
+export type PublicStatsSource = {
+  source: string;
+  label: string;
+  source_type: string;
+  count: number;
+  last_synced_at: string | null;
+  status: string;
+};
+export type PublicStatsCategory = {
+  category: string;
+  label: string;
+  count: number;
+  percentage: number;
+};
+export type PublicStats = {
+  total_indicators: number;
+  total_entities?: number;
+  total_community_reports: number;
+  by_type: {
+    url_domain: number;
+    illegal_entity: number;
+    phone: number;
+    bank_account: number;
+    message_pattern: number;
+  };
+  by_source: PublicStatsSource[];
+  top_categories: PublicStatsCategory[];
+  last_updated_at: string | null;
+};
+export type UniversalSearchMatch = {
+  id: string;
+  type: string;
+  display: string;
+  category: string;
+  categoryLabel: string;
+  riskScore: number;
+  source: string;
+  sourceLabel: string;
+  sourceType: string;
+  sourceTypeLabel: string;
+  externalRef: string | null;
+  lastSeenAt: string | null;
+  matchQuality?: string;
+};
+export type UniversalSearchResult = {
+  queryId: string;
+  detectedType: 'PHONE' | 'BANK_ACCOUNT' | 'URL_DOMAIN' | 'ILLEGAL_ENTITY' | 'MESSAGE';
+  matched: boolean;
+  queryDisplay: string;
+  entity: {
+    type: string;
+    bankCode: string | null;
+    maskedDisplay: string;
+    domain?: string;
+    accountHolderName: string | null;
+    nameValidated: boolean;
+  } | null;
+  risk: Risk;
+  matches: UniversalSearchMatch[];
+  signals: { code: string; weight: number; explanation: string }[];
+  extractedEntities: Extracted[];
+  sourceAttribution: { source: string; label: string; sourceType: string; externalRef?: string | null }[];
+  disputeStatus?: DisputeStatus;
+  dataFreshness: string;
+};
 
 export const banks = [
   ['BCA','BCA'], ['BRI','BRI'], ['BNI','BNI'], ['MANDIRI','Mandiri'], ['BSI','BSI'], ['CIMB','CIMB Niaga'],

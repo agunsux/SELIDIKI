@@ -5,7 +5,7 @@ const radarCache = { 'Cache-Control': 'public, s-maxage=60, stale-while-revalida
 export const proxyError = (status: number, error: string) => Response.json({ error }, { status, headers: noStore });
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const idPattern = /^(?:\d{1,15}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i;
-const consumer = new Set(['entity/check', 'scam/analyze', 'reports', 'disputes', 'waitlist']);
+const consumer = new Set(['entity/check', 'scam/analyze', 'reports', 'disputes', 'waitlist', 'search/universal']);
 const MAX_BODY = 64 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const upstreamErrors: Record<number, string> = {
@@ -60,7 +60,7 @@ async function upstream(
 ) {
   const key = process.env.SELIDIKI_INTERNAL_API_KEY?.trim();
   const base = process.env.SELIDIKI_API_BASE_URL?.trim();
-  const publicReadOnly = method === 'GET' && (path === 'openapi.json' || path === 'radar');
+  const publicReadOnly = method === 'GET' && (path === 'openapi.json' || path === 'radar' || path === 'stats/public');
   if (!base || (!admin && !publicReadOnly && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
   let origin: URL;
   try { origin = new URL(base); }
@@ -100,6 +100,10 @@ export async function readRadarSummary() {
   return upstream('radar', 'GET', false, undefined, undefined, undefined, radarCache);
 }
 
+export async function readPublicStats() {
+  return upstream('stats/public', 'GET', false, undefined, undefined, undefined, radarCache);
+}
+
 export async function dispatch(req: Request, segments: string[]) {
   const [first, topic, id] = segments;
   const method = req.method;
@@ -108,6 +112,7 @@ export async function dispatch(req: Request, segments: string[]) {
   const bearer = /^Bearer [A-Za-z0-9._~-]+$/i.test(req.headers.get('authorization') || '') ? req.headers.get('authorization')! : undefined;
   if (method === 'GET' && segments.length === 1 && first === 'openapi.json') return upstream('openapi.json', 'GET', true, undefined, undefined, clientIp);
   if (method === 'GET' && segments.length === 1 && first === 'radar') return upstream('radar', 'GET', false, undefined, undefined, clientIp, radarCache);
+  if (method === 'GET' && segments.length === 2 && first === 'stats' && topic === 'public') return upstream('stats/public', 'GET', false, undefined, undefined, clientIp, radarCache);
   if (method === 'GET' && segments.length === 2 && first === 'merchants') return readMerchant(topic, bearer);
   const queue = admin && (topic === 'reports' || topic === 'disputes');
   const readQueue = method === 'GET' && queue && segments.length === 2;

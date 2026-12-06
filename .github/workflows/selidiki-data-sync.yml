@@ -1,4 +1,4 @@
-name: SELIDIKI Curated Data Sync
+name: SELIDIKI Free Threat-Intel & Curated Data Sync
 
 on:
   schedule:
@@ -7,13 +7,18 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Validate curated JSON without pushing to VPS'
+        description: 'Validate curated seeds locally without calling VPS'
         required: false
         default: 'false'
         type: choice
         options:
           - 'false'
           - 'true'
+      sources:
+        description: 'Comma-separated feed sources (blank = all: ojk_satgas_pasti,openphish,urlhaus_abuse_ch,phishtank)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -23,9 +28,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  sync-curated-data:
+  sync-threat-intel:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,22 +40,30 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Validate curated sync payload
+      - name: Validate curated sync & OJK Satgas PASTI seeds
         run: |
           node -e "
             const fs = require('node:fs');
-            const payload = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
-            if (!Array.isArray(payload.items) || payload.items.length === 0) {
-              throw new Error('Curated sync file must contain at least 1 item');
+            const curated = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
+            const ojk = JSON.parse(fs.readFileSync('backend/seeds/ojk_satgas_pasti.json', 'utf8'));
+            if (!Array.isArray(curated.items) || curated.items.length === 0) {
+              throw new Error('public_curated_sync.json must contain at least 1 item');
             }
-            console.log('Validated curated sync batch:', { origin: payload.origin, count: payload.items.length });
+            if (!Array.isArray(ojk.items) || ojk.items.length === 0) {
+              throw new Error('ojk_satgas_pasti.json must contain at least 1 item');
+            }
+            console.log('Validated seeds:', {
+              curatedCount: curated.items.length,
+              ojkCount: ojk.items.length,
+            });
           "
 
-      - name: Push curated batch to SELIDIKI internal seed-sync endpoint
+      - name: Trigger remote free threat-intel sync & curated seed push
         if: ${{ inputs.dry_run != 'true' }}
         env:
           SELIDIKI_API_URL: ${{ secrets.SELIDIKI_API_URL }}
           SELIDIKI_INTERNAL_API_KEY: ${{ secrets.SELIDIKI_INTERNAL_API_KEY }}
+          SYNC_SOURCES: ${{ inputs.sources }}
         run: |
           node -e "
             const fs = require('node:fs');
@@ -61,34 +74,53 @@ jobs:
               process.exit(0);
             }
             const target = new URL('/api/v1/internal/seed-sync', apiUrl);
-            const payload = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
-            (async () => {
+            const sources = (process.env.SYNC_SOURCES || '')
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
+
+            async function postSync(body, timeoutMs) {
               const res = await fetch(target, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
                   'x-api-key': apiKey,
                 },
-                body: JSON.stringify({ origin: payload.origin, items: payload.items }),
-                signal: AbortSignal.timeout(15000),
+                body: JSON.stringify(body),
+                signal: AbortSignal.timeout(timeoutMs),
               });
               const text = await res.text();
               if (!res.ok) {
-                console.error('Seed sync failed with HTTP status:', res.status);
-                process.exit(1);
+                throw new Error('HTTP ' + res.status + ' from seed-sync');
               }
-              const summary = JSON.parse(text);
-              console.log('Seed sync succeeded:', {
-                accepted: summary.accepted,
-                inserted: summary.inserted,
-                skipped: summary.skipped,
-                invalid: summary.invalid,
-                source: summary.source,
-                initialStatus: summary.initialStatus,
-                initialConfidence: summary.initialConfidence,
+              return JSON.parse(text);
+            }
+
+            (async () => {
+              // 1. Trigger live free threat-intel feeds (URLhaus, OpenPhish, PhishTank, OJK Satgas PASTI)
+              const feedSummary = await postSync(
+                { mode: 'feeds', ...(sources.length ? { sources } : {}) },
+                120000
+              );
+              console.log('Threat feeds synced:', {
+                sourcesSucceeded: feedSummary.sourcesSucceeded + '/' + feedSummary.sourcesAttempted,
+                totalIngested: feedSummary.totalIngested,
+                totalUpdated: feedSummary.totalUpdated,
+              });
+
+              // 2. Push curated pending seed batch
+              const payload = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
+              const curatedSummary = await postSync(
+                { origin: payload.origin, items: payload.items },
+                20000
+              );
+              console.log('Curated batch synced:', {
+                accepted: curatedSummary.accepted,
+                inserted: curatedSummary.inserted,
+                skipped: curatedSummary.skipped,
               });
             })().catch((err) => {
-              console.error('Seed sync request error:', err.message);
+              console.error('Sync workflow error:', err.message);
               process.exit(1);
             });
           "

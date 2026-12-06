@@ -8,7 +8,9 @@
   ],
   "scripts": {
     "start": "node server.js",
-    "build": "npm run build --workspace dashboard"
+    "build": "npm run build --workspace dashboard",
+    "sync:feeds": "node backend/scripts/syncFeeds.js",
+    "import:ojk": "node backend/scripts/importOjkSatgasPasti.js"
   },
   "dependencies": {
     "knex": "^3.3.0",

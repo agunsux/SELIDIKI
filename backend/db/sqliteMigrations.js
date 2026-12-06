@@ -48,19 +48,25 @@ async function ensureHardeningSchema(knex) {
     });
   }
 
-  // 2. Canonical Entities table
+  // 2. Canonical Entities table (extended additively for v1.4 Threat-Intel Hub)
   if (!(await knex.schema.hasTable('entities'))) {
     await knex.schema.createTable('entities', (table) => {
       table.string('id', 64).primary();
       table.string('entity_type', 32).notNullable();
       table.string('lookup_hash', 128).unique().notNullable();
       table.string('bank_code', 32);
-      table.string('masked_display', 128).notNullable();
+      table.string('masked_display', 255).notNullable();
       table.string('account_holder_name', 255);
       table.integer('name_validated').notNullable().defaultTo(0);
       table.integer('risk_score').notNullable().defaultTo(0);
       table.integer('approved_reports_count').notNullable().defaultTo(0);
       table.string('primary_category', 64);
+      table.string('source_type', 32).notNullable().defaultTo('community');
+      table.string('source_name', 64).notNullable().defaultTo('community');
+      table.string('normalized_name', 255);
+      table.string('normalized_domain', 255);
+      table.string('external_ref', 255);
+      table.string('last_seen_at', 64);
       table.string('first_reported_at', 64);
       table.string('last_reported_at', 64);
       table.string('created_at', 64).notNullable();
@@ -68,7 +74,29 @@ async function ensureHardeningSchema(knex) {
       table.index(['lookup_hash']);
       table.index(['entity_type', 'risk_score']);
     });
+  } else {
+    const entityAdditiveColumns = [
+      ['source_type', (t) => t.string('source_type', 32).notNullable().defaultTo('community')],
+      ['source_name', (t) => t.string('source_name', 64).notNullable().defaultTo('community')],
+      ['normalized_name', (t) => t.string('normalized_name', 255)],
+      ['normalized_domain', (t) => t.string('normalized_domain', 255)],
+      ['external_ref', (t) => t.string('external_ref', 255)],
+      ['last_seen_at', (t) => t.string('last_seen_at', 64)],
+    ];
+    for (const [colName, addCol] of entityAdditiveColumns) {
+      if (!(await knex.schema.hasColumn('entities', colName))) {
+        await knex.schema.alterTable('entities', (table) => {
+          addCol(table);
+        });
+      }
+    }
   }
+
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_normalized_domain ON entities (normalized_domain)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_normalized_name ON entities (normalized_name)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_source_name ON entities (source_name)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_primary_category ON entities (primary_category)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_type_source ON entities (entity_type, source_name)');
 
   // 3. Fraud Reports table (additive columns if table already exists)
   if (!(await knex.schema.hasTable('fraud_reports'))) {
@@ -345,6 +373,26 @@ async function ensureHardeningSchema(knex) {
       table.integer('hit_count').notNullable().defaultTo(0);
       table.string('updated_at', 64).notNullable();
       table.index(['scope', 'day_utc']);
+    });
+  }
+
+  // 17. Threat-Intel Sync Runs Audit Log (URLhaus, OpenPhish, PhishTank, OJK Satgas PASTI)
+  if (!(await knex.schema.hasTable('sync_runs'))) {
+    await knex.schema.createTable('sync_runs', (table) => {
+      table.string('id', 64).primary();
+      table.string('source_name', 64).notNullable();
+      table.string('source_label', 128).notNullable();
+      table.text('feed_url');
+      table.string('status', 32).notNullable();
+      table.integer('records_fetched').notNullable().defaultTo(0);
+      table.integer('records_ingested').notNullable().defaultTo(0);
+      table.integer('records_updated').notNullable().defaultTo(0);
+      table.integer('records_skipped').notNullable().defaultTo(0);
+      table.integer('duration_ms').notNullable().defaultTo(0);
+      table.text('error_message');
+      table.string('started_at', 64).notNullable();
+      table.string('finished_at', 64).notNullable();
+      table.index(['source_name', 'finished_at']);
     });
   }
 

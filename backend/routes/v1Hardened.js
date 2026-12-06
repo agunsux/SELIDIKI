@@ -30,6 +30,8 @@ const QuotaGuardService = require('../services/quotaGuardService');
 const SeedSyncService = require('../services/seedSyncService');
 const WaitlistService = require('../services/waitlistService');
 const RadarService = require('../services/radarService');
+const PublicStatsService = require('../services/publicStatsService');
+const UniversalSearchService = require('../services/universalSearchService');
 const { ValidationError } = require('../utils/errors');
 
 function timingSafeCompare(candidate, expected) {
@@ -106,6 +108,20 @@ const publicRadarLimiter = createLimiter(
   'Terlalu banyak permintaan Radar Modus. Coba lagi dalam 1 menit.'
 );
 
+const publicStatsLimiter = createLimiter(
+  'PUBLIC_STATS_RATE_LIMIT_MAX',
+  180,
+  60 * 1000,
+  'Terlalu banyak permintaan statistik publik. Coba lagi dalam 1 menit.'
+);
+
+const universalSearchLimiter = createLimiter(
+  'UNIVERSAL_SEARCH_RATE_LIMIT_MAX',
+  120,
+  60 * 1000,
+  'Terlalu banyak permintaan pencarian. Coba lagi dalam 1 menit.'
+);
+
 const publicWaitlistLimiter = createLimiter(
   'WAITLIST_RATE_LIMIT_MAX',
   20,
@@ -130,6 +146,53 @@ router.get('/openapi.json', publicDocsLimiter, (req, res, next) => {
     next(err);
   }
 });
+
+/**
+ * GET /api/v1/stats/public
+ * Auth: Public (rate-limited, 60s in-memory + CDN cache)
+ * Returns 100% real aggregate SQLite counts for homepage live infographics (zero PII).
+ */
+router.get('/stats/public', publicStatsLimiter, async (req, res, next) => {
+  try {
+    const stats = await PublicStatsService.getPublicStats();
+    res
+      .set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300')
+      .status(200)
+      .json(stats);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/v1/search/universal
+ * Auth: User JWT / Pilot API Key + Daily Quota Guard
+ * Single-box universal search across URL/domain, OJK Satgas PASTI entities, phone, bank account, and chat text.
+ */
+router.post(
+  '/search/universal',
+  universalSearchLimiter,
+  authenticateUserOrApiKey,
+  publicDailyQuotaGuard,
+  async (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const query = body.query ?? body.q ?? body.text ?? body.value;
+      const queryId = req.headers['x-request-id'] || undefined;
+      const actorId = req.user?.uid || req.user?.phoneHash || null;
+
+      const result = await UniversalSearchService.search({
+        query,
+        actorId,
+        queryId,
+      });
+
+      return res.set('Cache-Control', 'no-store').status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
 
 /**
  * GET /api/v1/radar
@@ -288,6 +351,16 @@ router.post('/entity/check', entityCheckLimiter, authenticateUserOrApiKey, publi
     const bankCode = body.bankCode || body.bank || null;
     const queryId = req.headers['x-request-id'] || undefined;
     const actorId = req.user?.uid || req.user?.phoneHash || null;
+
+    const upperType = String(type || '').trim().toUpperCase();
+    if (['URL_DOMAIN', 'URL', 'DOMAIN', 'ILLEGAL_ENTITY', 'ENTITY_NAME'].includes(upperType)) {
+      const result = await UniversalSearchService.search({
+        query: value,
+        actorId,
+        queryId,
+      });
+      return res.status(200).json(result);
+    }
 
     const result = await EntityCheckService.checkEntity({
       type,

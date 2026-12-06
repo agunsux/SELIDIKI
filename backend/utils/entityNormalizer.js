@@ -295,6 +295,100 @@ function normalizeBankAccount(rawValue, explicitBankCode = null) {
 }
 
 /**
+ * Normalize a public URL, hostname, or IPv4 indicator for threat-intel indexing and lookup.
+ * Strips fragments, lowercases host, trims trailing slash, and returns canonical domain + display.
+ * @param {string} rawInput
+ * @returns {{ type: 'URL_DOMAIN', canonical: string, domain: string, path: string, bankCode: null, lookupHash: string, maskedDisplay: string }}
+ */
+function normalizeUrlOrDomain(rawInput) {
+  if (typeof rawInput !== 'string' || rawInput.trim().length === 0) {
+    throw new ValidationError('URL atau domain tidak boleh kosong', 'INVALID_URL_DOMAIN');
+  }
+
+  let cleaned = rawInput.trim();
+  // Strip common defanging markers ([.] / hxxp)
+  cleaned = cleaned
+    .replace(/^hxxps?:\/\//i, (m) => m.replace(/^hxxp/i, 'http'))
+    .replace(/\[\.\]/g, '.')
+    .replace(/\(\.\)/g, '.');
+
+  // Strip adblock-style prefixes/suffixes if present (e.g. ||example.com^ or ||example.com/path^)
+  cleaned = cleaned.replace(/^\|\|/, '').replace(/\^.*$/, '').trim();
+
+  // Reject spaces or control characters
+  if (/[\s\u0000-\u001F\u007F]/.test(cleaned) || cleaned.length > 2048) {
+    throw new ValidationError('Format URL atau domain tidak valid', 'INVALID_URL_DOMAIN');
+  }
+
+  const withScheme = /^https?:\/\//i.test(cleaned) ? cleaned : `http://${cleaned}`;
+  let parsed;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    throw new ValidationError('Format URL atau domain tidak valid', 'INVALID_URL_DOMAIN');
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
+  const isIpv4 = /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host);
+  const isDomain = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host);
+  if (!isIpv4 && !isDomain) {
+    throw new ValidationError('Hostname atau domain tidak valid', 'INVALID_URL_DOMAIN');
+  }
+
+  const rawPath = (parsed.pathname || '').replace(/\/+$/, '');
+  const safePath = rawPath && rawPath !== '/' ? rawPath.slice(0, 180) : '';
+  const canonical = safePath ? `${host}${safePath}` : host;
+  const lookupHash = computeLookupHash(`URL_DOMAIN:${canonical}`);
+  const maskedDisplay = canonical.length > 120 ? `${canonical.slice(0, 117)}...` : canonical;
+
+  return {
+    type: 'URL_DOMAIN',
+    canonical,
+    domain: host,
+    path: safePath,
+    bankCode: null,
+    lookupHash,
+    maskedDisplay,
+  };
+}
+
+/**
+ * Normalize a public entity / app / financial institution name for OJK Satgas PASTI matching.
+ * Lowercases, strips punctuation noise, collapses spaces, keeps Indonesian alphanumeric words.
+ * @param {string} rawInput
+ * @returns {{ type: 'ILLEGAL_ENTITY', canonical: string, normalizedName: string, displayName: string, bankCode: null, lookupHash: string, maskedDisplay: string }}
+ */
+function normalizeEntityName(rawInput) {
+  if (typeof rawInput !== 'string' || rawInput.trim().length === 0) {
+    throw new ValidationError('Nama entitas tidak boleh kosong', 'INVALID_ENTITY_NAME');
+  }
+
+  const displayName = rawInput.trim().replace(/\s+/g, ' ').slice(0, 160);
+  const normalizedName = displayName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+
+  if (normalizedName.length < 2) {
+    throw new ValidationError('Nama entitas minimal 2 karakter alfanumerik', 'INVALID_ENTITY_NAME');
+  }
+
+  const canonical = `ENTITY:${normalizedName}`;
+  const lookupHash = computeLookupHash(canonical);
+
+  return {
+    type: 'ILLEGAL_ENTITY',
+    canonical,
+    normalizedName,
+    displayName,
+    bankCode: null,
+    lookupHash,
+    maskedDisplay: displayName,
+  };
+}
+
+/**
  * Normalize an entity based on its type.
  * @param {{ type?: string, entityType?: string, value: string, bankCode?: string }} params
  */
@@ -307,9 +401,15 @@ function normalizeEntity({ type, entityType, value, bankCode } = {}) {
   if (rawType === 'BANK_ACCOUNT' || rawType === 'ACCOUNT' || rawType === 'EWALLET' || rawType === 'BANK') {
     return normalizeBankAccount(value, bankCode);
   }
+  if (rawType === 'URL_DOMAIN' || rawType === 'URL' || rawType === 'DOMAIN') {
+    return normalizeUrlOrDomain(value);
+  }
+  if (rawType === 'ILLEGAL_ENTITY' || rawType === 'ENTITY_NAME') {
+    return normalizeEntityName(value);
+  }
 
   throw new ValidationError(
-    `Tipe entitas tidak didukung: "${type || entityType || ''}". Gunakan PHONE atau BANK_ACCOUNT.`,
+    `Tipe entitas tidak didukung: "${type || entityType || ''}". Gunakan PHONE, BANK_ACCOUNT, URL_DOMAIN, atau ILLEGAL_ENTITY.`,
     'UNSUPPORTED_ENTITY_TYPE'
   );
 }
@@ -351,6 +451,8 @@ module.exports = {
   normalizePhone,
   normalizeBankAccount,
   normalizeBankCode,
+  normalizeUrlOrDomain,
+  normalizeEntityName,
   normalizeEntity,
   computeLookupHash,
   computeScopedHash,

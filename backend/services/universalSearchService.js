@@ -1,0 +1,487 @@
+// services/universalSearchService.js
+/**
+ * UniversalSearchService — Single-Box Universal Fraud & Threat-Intel Search Engine.
+ *
+ * Automatically detects and checks:
+ *  1. Indonesian Bank / E-Wallet Account (`BCA 1234567890`, `DANA 0812...`)
+ *  2. Indonesian Phone Number (`0812...`, `+62811...`)
+ *  3. Full URL, Domain, or IPv4 (`https://...`, `evil.shop`, `1.117.74.144`)
+ *  4. Illegal Financial Entity / App Name (`Smart Wallet`, `Dana Siap`, `GPUCore`, `Pangkalan Gadai`) — OJK Satgas PASTI
+ *  5. Forwarded / Free-form Chat Text (local rule engine + embedded URL/domain + OJK entity + phone/bank checks)
+ *
+ * Strictly enforces:
+ *  - Non-definitive, source-attributed risk language (UU PDP & anti-defamation safety)
+ *  - Neutral 0-match status: "Belum ada laporan tercatat — tetap waspada."
+ *  - Strict DI: routes -> services -> repositories -> sqliteDb
+ */
+const { v4: uuidv4 } = require('uuid');
+const { threatIntelRepo } = require('../repositories');
+const EntityNormalizer = require('../utils/entityNormalizer');
+const EntityCheckService = require('./entityCheckService');
+const ScamAnalyzerService = require('./scamAnalyzerService');
+const { scoreToRiskLabel, buildDisplayMessage, getDisputeUrl } = require('../utils/riskLabels');
+const { ValidationError, UnprocessableEntityError } = require('../utils/errors');
+
+const MAX_QUERY_LENGTH = 10_000;
+
+const DIRECT_BANK_REGEX =
+  /^(?:cek\s+)?(?:bank\s+)?(BCA|BRI|BNI|MANDIRI|BSI|BTN|CIMB(?:\s+NIAGA)?|PERMATA|SEABANK|BANK\s+JAGO|JAGO|NEO(?:BANK)?|BLU|DANAMON|OCBC(?:\s+NISP)?|PANIN|MEGA|DANA|OVO|GOPAY|GO-PAY|SHOPEEPAY|SPAY|LINKAJA|ISAKU|SAKU)[\s:\-]+([0-9][0-9\s\-\.\(\)]{4,24}[0-9])$/i;
+const DIRECT_PHONE_REGEX = /^(?:cek\s+)?((?:\+62|62|0)[2-9][0-9\s\-\.\(\)]{6,18}[0-9])$/i;
+const DIRECT_URL_REGEX = /^(?:hxxps?:\/\/|https?:\/\/)[^\s]+$/i;
+const DIRECT_DOMAIN_OR_IP_REGEX =
+  /^(?:(?:\d{1,3}\.){3}\d{1,3}|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)(?:\/[^\s]*)?$/i;
+const EMBEDDED_URL_REGEX = /(?:hxxps?:\/\/|https?:\/\/)[^\s<>"']+/gi;
+const EMBEDDED_BARE_DOMAIN_REGEX =
+  /\b([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:xyz|top|site|shop|click|cfd|icu|buzz|info|online|live|vip|club|tk|ml|ga|cf|id|com|net|org)(?:\/[^\s<>"']*)?)\b/gi;
+
+const SOURCE_LABELS = Object.freeze({
+  urlhaus_abuse_ch: 'URLhaus (abuse.ch)',
+  openphish: 'OpenPhish Community',
+  phishtank: 'PhishTank Verified',
+  ojk_satgas_pasti: 'OJK Satgas PASTI',
+  curated_seed: 'Kurasi Publik',
+  community: 'Laporan Komunitas',
+});
+
+const SOURCE_TYPE_LABELS = Object.freeze({
+  regulatory_list: 'Daftar Otoritas Resmi (OJK Satgas PASTI)',
+  threat_feed: 'Umpan Intelijen Ancaman Publik (Otomatis)',
+  curated_seed: 'Kurasi Publik (Antrean Moderasi)',
+  community: 'Laporan Komunitas Terverifikasi',
+});
+
+const CATEGORY_LABELS = threatIntelRepo.constructor.CATEGORY_LABELS || {};
+
+function formatMatchItem(entity) {
+  return {
+    id: entity.id,
+    type: entity.entityType,
+    display: entity.maskedDisplay,
+    category: entity.primaryCategory || 'other',
+    categoryLabel: CATEGORY_LABELS[entity.primaryCategory] || entity.primaryCategory || 'Lainnya',
+    riskScore: entity.riskScore,
+    source: entity.sourceName || 'community',
+    sourceLabel: SOURCE_LABELS[entity.sourceName] || entity.sourceName || 'SELIDIKI',
+    sourceType: entity.sourceType || 'community',
+    sourceTypeLabel: SOURCE_TYPE_LABELS[entity.sourceType] || 'Data Publik',
+    externalRef: entity.externalRef || null,
+    lastSeenAt: entity.lastSeenAt || null,
+    matchQuality: entity.matchQuality || 'EXACT',
+  };
+}
+
+function buildSourceAttributedMessage(detectedType, matches, fallbackScore, disputeStatus = 'NONE') {
+  if (!matches || matches.length === 0) {
+    const label = scoreToRiskLabel(fallbackScore);
+    if (detectedType === 'ILLEGAL_ENTITY' && label === 'BELUM_ADA_LAPORAN') {
+      return 'Belum ada laporan tercatat — tetap waspada. Nama entitas belum ditemukan pada daftar terindeks; tetap pastikan legalitas melalui Kontak OJK 157 atau ojk.go.id.';
+    }
+    return buildDisplayMessage(label, disputeStatus);
+  }
+
+  const primary = matches[0];
+  if (primary.source === 'ojk_satgas_pasti' || primary.sourceType === 'regulatory_list') {
+    return `Terindikasi cocok dengan entitas tanpa izin pada daftar OJK Satgas PASTI (${primary.categoryLabel}). Informasi ini bersumber dari rilis pengawasan publik OJK, bukan putusan pengadilan — konfirmasi legalitas resmi melalui Kontak OJK 157 atau ojk.go.id.`;
+  }
+  if (primary.source === 'urlhaus_abuse_ch') {
+    return 'Terdeteksi kecocokan pada umpan publik URLhaus (abuse.ch) untuk distribusi malware/.APK. Jangan mengunduh berkas atau memasukkan data rahasia pada tautan ini.';
+  }
+  if (primary.source === 'phishtank' || primary.source === 'openphish') {
+    return `Terdeteksi kecocokan pada umpan intelijen phishing publik aktif (${primary.sourceLabel}). Hindari membuka tautan atau memasukkan OTP, PIN, maupun kata sandi.`;
+  }
+  return buildDisplayMessage(scoreToRiskLabel(Math.max(fallbackScore, primary.riskScore)), disputeStatus);
+}
+
+function extractUrlsFromText(text) {
+  const candidates = new Set();
+  EMBEDDED_URL_REGEX.lastIndex = 0;
+  let m;
+  while ((m = EMBEDDED_URL_REGEX.exec(text)) !== null) {
+    const cleaned = m[0].replace(/[),.;!?]+$/, '');
+    if (cleaned) candidates.add(cleaned);
+    if (candidates.size >= 5) break;
+  }
+  if (candidates.size < 5) {
+    EMBEDDED_BARE_DOMAIN_REGEX.lastIndex = 0;
+    while ((m = EMBEDDED_BARE_DOMAIN_REGEX.exec(text)) !== null) {
+      const cleaned = m[1].replace(/[),.;!?]+$/, '');
+      if (cleaned) candidates.add(cleaned);
+      if (candidates.size >= 5) break;
+    }
+  }
+  return Array.from(candidates);
+}
+
+function looksLikeShortEntityName(trimmed) {
+  if (!trimmed || trimmed.includes('\n') || trimmed.length > 80) return false;
+  if (/[?!]/.test(trimmed)) return false;
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  return words.length >= 1 && words.length <= 6;
+}
+
+class UniversalSearchService {
+  static async search({ query, actorId = null, queryId = null } = {}) {
+    const raw = typeof query === 'string' ? query.trim() : '';
+    if (!raw) {
+      throw new ValidationError('Field "query" wajib diisi dan tidak boleh kosong', 'MISSING_QUERY');
+    }
+    if (raw.length > MAX_QUERY_LENGTH) {
+      throw new UnprocessableEntityError(
+        `Kueri terlalu panjang (maksimal ${MAX_QUERY_LENGTH} karakter)`,
+        'QUERY_TOO_LONG'
+      );
+    }
+
+    const resolvedQueryId = queryId || uuidv4();
+    const nowIso = new Date().toISOString();
+
+    // 1. Direct Bank / E-Wallet Check
+    if (!raw.includes('\n') && raw.length <= 64) {
+      const bankMatch = raw.match(DIRECT_BANK_REGEX);
+      if (bankMatch) {
+        try {
+          const normBank = EntityNormalizer.normalizeBankAccount(bankMatch[2], bankMatch[1]);
+          const checkResult = await EntityCheckService.checkEntity({
+            type: 'BANK_ACCOUNT',
+            value: normBank.accountNumber,
+            bankCode: normBank.bankCode,
+            actorId,
+            queryId: resolvedQueryId,
+          });
+          return {
+            queryId: resolvedQueryId,
+            detectedType: 'BANK_ACCOUNT',
+            matched: checkResult.risk.score > 0,
+            queryDisplay: checkResult.entity.maskedDisplay,
+            entity: checkResult.entity,
+            risk: checkResult.risk,
+            velocity: checkResult.velocity,
+            confidence: checkResult.confidence,
+            disputeStatus: checkResult.disputeStatus,
+            matches: [],
+            signals: [],
+            extractedEntities: [],
+            sourceAttribution: [
+              {
+                source: 'community',
+                label: SOURCE_LABELS.community,
+                sourceType: 'community',
+              },
+            ],
+            dataFreshness: nowIso,
+            actions: checkResult.actions,
+          };
+        } catch {
+          // Fall through
+        }
+      }
+
+      // 2. Direct Indonesian Phone Number Check
+      const phoneMatch = raw.match(DIRECT_PHONE_REGEX);
+      if (phoneMatch) {
+        try {
+          const normPhone = EntityNormalizer.normalizePhone(phoneMatch[1]);
+          const checkResult = await EntityCheckService.checkEntity({
+            type: 'PHONE',
+            value: normPhone.canonical,
+            actorId,
+            queryId: resolvedQueryId,
+          });
+          return {
+            queryId: resolvedQueryId,
+            detectedType: 'PHONE',
+            matched: checkResult.risk.score > 0,
+            queryDisplay: checkResult.entity.maskedDisplay,
+            entity: checkResult.entity,
+            risk: checkResult.risk,
+            velocity: checkResult.velocity,
+            confidence: checkResult.confidence,
+            disputeStatus: checkResult.disputeStatus,
+            matches: [],
+            signals: [],
+            extractedEntities: [],
+            sourceAttribution: [
+              {
+                source: 'community',
+                label: SOURCE_LABELS.community,
+                sourceType: 'community',
+              },
+            ],
+            dataFreshness: nowIso,
+            actions: checkResult.actions,
+          };
+        } catch {
+          // Fall through
+        }
+      }
+
+      // 3. Direct URL / Domain / IPv4 Check
+      if (DIRECT_URL_REGEX.test(raw) || (DIRECT_DOMAIN_OR_IP_REGEX.test(raw) && raw.includes('.'))) {
+        try {
+          const normUrl = EntityNormalizer.normalizeUrlOrDomain(raw);
+          const dbMatches = await threatIntelRepo.findByUrlOrDomain({
+            lookupHash: normUrl.lookupHash,
+            domain: normUrl.domain,
+            limit: 5,
+          });
+
+          const localScan = await ScamAnalyzerService.analyzeText({
+            text: raw,
+            source: 'url_search',
+            queryId: resolvedQueryId,
+          });
+
+          const formattedMatches = dbMatches.map(formatMatchItem);
+          const threatScore = formattedMatches.reduce((max, m) => Math.max(max, m.riskScore), 0);
+          const contentScore = localScan.risk?.breakdown?.content || 0;
+          const totalScore = Math.max(0, Math.min(100, Math.max(threatScore, contentScore)));
+          const label = scoreToRiskLabel(totalScore);
+          const displayMessage = buildSourceAttributedMessage('URL_DOMAIN', formattedMatches, totalScore);
+
+          const sourceAttribution = formattedMatches.length > 0
+            ? Array.from(
+                new Map(
+                  formattedMatches.map((m) => [
+                    m.source,
+                    { source: m.source, label: m.sourceLabel, sourceType: m.sourceType, externalRef: m.externalRef },
+                  ])
+                ).values()
+              )
+            : [{ source: 'local_rule_engine', label: 'Mesin Aturan Lokal & Indeks SELIDIKI', sourceType: 'local_engine' }];
+
+          return {
+            queryId: resolvedQueryId,
+            detectedType: 'URL_DOMAIN',
+            matched: formattedMatches.length > 0,
+            queryDisplay: normUrl.maskedDisplay,
+            entity: {
+              type: 'URL_DOMAIN',
+              bankCode: null,
+              maskedDisplay: normUrl.maskedDisplay,
+              domain: normUrl.domain,
+              accountHolderName: null,
+              nameValidated: false,
+            },
+            risk: {
+              score: totalScore,
+              label,
+              displayMessage,
+              breakdown: {
+                base: 0,
+                content: contentScore,
+                reports: threatScore,
+                velocity: 0,
+              },
+            },
+            matches: formattedMatches,
+            signals: localScan.signals || [],
+            extractedEntities: localScan.extractedEntities || [],
+            sourceAttribution,
+            dataFreshness: nowIso,
+            actions: {
+              canReport: true,
+              disputeUrl: getDisputeUrl(),
+            },
+          };
+        } catch {
+          // Fall through to entity name / message analysis
+        }
+      }
+    }
+
+    // 4. Short Entity / App Name Check (OJK Satgas PASTI)
+    if (looksLikeShortEntityName(raw)) {
+      try {
+        const normName = EntityNormalizer.normalizeEntityName(raw);
+        const ojkMatches = await threatIntelRepo.searchIllegalEntitiesByName(normName.normalizedName, {
+          limit: 10,
+        });
+
+        if (ojkMatches.length > 0) {
+          const formattedMatches = ojkMatches.map(formatMatchItem);
+          const topScore = formattedMatches.reduce((max, m) => Math.max(max, m.riskScore), 0);
+          const label = scoreToRiskLabel(topScore);
+          const displayMessage = buildSourceAttributedMessage('ILLEGAL_ENTITY', formattedMatches, topScore);
+
+          return {
+            queryId: resolvedQueryId,
+            detectedType: 'ILLEGAL_ENTITY',
+            matched: true,
+            queryDisplay: normName.displayName,
+            entity: {
+              type: 'ILLEGAL_ENTITY',
+              bankCode: null,
+              maskedDisplay: formattedMatches[0].display,
+              accountHolderName: null,
+              nameValidated: false,
+            },
+            risk: {
+              score: topScore,
+              label,
+              displayMessage,
+              breakdown: {
+                base: 0,
+                content: 0,
+                reports: topScore,
+                velocity: 0,
+              },
+            },
+            matches: formattedMatches,
+            signals: [],
+            extractedEntities: [],
+            sourceAttribution: [
+              {
+                source: 'ojk_satgas_pasti',
+                label: SOURCE_LABELS.ojk_satgas_pasti,
+                sourceType: 'regulatory_list',
+                externalRef: formattedMatches[0].externalRef,
+              },
+            ],
+            dataFreshness: nowIso,
+            actions: {
+              canReport: true,
+              disputeUrl: getDisputeUrl(),
+            },
+          };
+        }
+
+        // Check whether short input triggers any chat scam signal before concluding it's an unmatched entity name
+        const quickScan = await ScamAnalyzerService.analyzeText({
+          text: raw,
+          source: 'universal_search',
+          queryId: resolvedQueryId,
+        });
+
+        if ((quickScan.signals || []).length === 0 && (quickScan.extractedEntities || []).length === 0) {
+          const displayMessage = buildSourceAttributedMessage('ILLEGAL_ENTITY', [], 0);
+          return {
+            queryId: resolvedQueryId,
+            detectedType: 'ILLEGAL_ENTITY',
+            matched: false,
+            queryDisplay: normName.displayName,
+            entity: {
+              type: 'ILLEGAL_ENTITY',
+              bankCode: null,
+              maskedDisplay: normName.displayName,
+              accountHolderName: null,
+              nameValidated: false,
+            },
+            risk: {
+              score: 0,
+              label: 'BELUM_ADA_LAPORAN',
+              displayMessage,
+              breakdown: { base: 0, content: 0, reports: 0, velocity: 0 },
+            },
+            matches: [],
+            signals: [],
+            extractedEntities: [],
+            sourceAttribution: [
+              {
+                source: 'ojk_satgas_pasti',
+                label: SOURCE_LABELS.ojk_satgas_pasti,
+                sourceType: 'regulatory_list',
+              },
+            ],
+            dataFreshness: nowIso,
+            actions: {
+              canReport: true,
+              disputeUrl: getDisputeUrl(),
+            },
+          };
+        }
+      } catch {
+        // Fall through to full message scan
+      }
+    }
+
+    // 5. Forwarded / Free-Form Chat Text Analysis + Embedded Threat-Intel URL & OJK Entity Enrichment
+    const analysis = await ScamAnalyzerService.analyzeText({
+      text: raw,
+      source: 'universal_search',
+      queryId: resolvedQueryId,
+    });
+
+    const matches = [];
+    const seenMatchIds = new Set();
+
+    // 5a. Check any embedded URLs/domains in the text against URLhaus/OpenPhish/PhishTank
+    const embeddedUrls = extractUrlsFromText(raw);
+    for (const u of embeddedUrls) {
+      try {
+        const normUrl = EntityNormalizer.normalizeUrlOrDomain(u);
+        const found = await threatIntelRepo.findByUrlOrDomain({
+          lookupHash: normUrl.lookupHash,
+          domain: normUrl.domain,
+          limit: 2,
+        });
+        for (const item of found) {
+          if (!seenMatchIds.has(item.id)) {
+            seenMatchIds.add(item.id);
+            matches.push(formatMatchItem(item));
+          }
+        }
+      } catch {
+        // Skip invalid URL fragment
+      }
+    }
+
+    // 5b. Check whether message mentions any indexed OJK Satgas PASTI entity name
+    const lowerClean = ` ${raw.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+    const ojkIndex = await threatIntelRepo.listIllegalEntityIndex(1000).catch(() => []);
+    for (const ojkItem of ojkIndex) {
+      if (!ojkItem.normalizedName || ojkItem.normalizedName.length < 4) continue;
+      if (lowerClean.includes(` ${ojkItem.normalizedName} `) && !seenMatchIds.has(ojkItem.id)) {
+        seenMatchIds.add(ojkItem.id);
+        matches.push(formatMatchItem(ojkItem));
+        if (matches.length >= 6) break;
+      }
+    }
+
+    const intelScore = matches.reduce((max, m) => Math.max(max, m.riskScore), 0);
+    const combinedScore = Math.max(0, Math.min(100, Math.max(analysis.risk.score, intelScore)));
+    const combinedLabel = scoreToRiskLabel(combinedScore);
+    const displayMessage =
+      matches.length > 0 && intelScore >= analysis.risk.score
+        ? buildSourceAttributedMessage('MESSAGE', matches, combinedScore)
+        : buildDisplayMessage(combinedLabel, 'NONE');
+
+    const sourceAttribution = [
+      { source: 'local_rule_engine', label: 'Mesin Aturan Lokal SELIDIKI', sourceType: 'local_engine' },
+      ...Array.from(
+        new Map(
+          matches.map((m) => [
+            m.source,
+            { source: m.source, label: m.sourceLabel, sourceType: m.sourceType, externalRef: m.externalRef },
+          ])
+        ).values()
+      ),
+    ];
+
+    return {
+      queryId: resolvedQueryId,
+      detectedType: 'MESSAGE',
+      matched: matches.length > 0 || (analysis.signals || []).length > 0,
+      queryDisplay: raw.length > 90 ? `${raw.slice(0, 87)}...` : raw,
+      entity: null,
+      risk: {
+        score: combinedScore,
+        label: combinedLabel,
+        displayMessage,
+        breakdown: {
+          base: analysis.risk.breakdown.base,
+          content: analysis.risk.breakdown.content,
+          reports: Math.max(analysis.risk.breakdown.reports, intelScore),
+          velocity: analysis.risk.breakdown.velocity,
+        },
+      },
+      matches,
+      signals: analysis.signals || [],
+      extractedEntities: analysis.extractedEntities || [],
+      sourceAttribution,
+      dataFreshness: nowIso,
+      actions: analysis.actions,
+    };
+  }
+}
+
+module.exports = UniversalSearchService;

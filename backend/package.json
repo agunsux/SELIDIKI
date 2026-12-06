@@ -13,7 +13,9 @@
     "test:coverage": "jest --coverage",
     "lint": "eslint .",
     "seed:validate": "node scripts/validateSeedFile.js",
-    "seed:import": "node scripts/seedInitialData.js"
+    "seed:import": "node scripts/seedInitialData.js",
+    "sync:feeds": "node scripts/syncFeeds.js",
+    "import:ojk": "node scripts/importOjkSatgasPasti.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.14.0",
