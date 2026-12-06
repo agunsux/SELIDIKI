@@ -23,6 +23,7 @@ const quotaGuardRepo = require('./QuotaGuardRepository');
 const waitlistRepo = require('./WaitlistRepository');
 const radarRepo = require('./RadarRepository');
 const threatIntelRepo = require('./ThreatIntelRepository');
+const blogRepo = require('./BlogRepository');
 
 // ── Preserved Unified / Multi-Provider Repositories ──────────────────
 const phoneRepo = require('./PhoneRepository');
@@ -50,6 +51,7 @@ module.exports = {
   waitlistRepo,
   radarRepo,
   threatIntelRepo,
+  blogRepo,
 
   // Preserved legacy/unified repositories
   phoneRepo,

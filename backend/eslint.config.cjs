@@ -12,4 +12,22 @@ module.exports = [
       'valid-typeof': 'error',
     },
   },
+  {
+    files: ['routes/blogRoutes.js', 'services/blogService.js', 'repositories/BlogRepository.js'],
+    rules: {
+      'no-restricted-modules': ['error', { paths: ['knex', 'sqlite3', 'pg', 'firebase-admin'], patterns: ['../db/**', '../utils/db', '../providers/**'] }],
+    },
+  },
+  {
+    files: ['routes/blogRoutes.js'],
+    rules: {
+      'no-restricted-modules': ['error', { paths: ['knex', 'sqlite3', 'pg', 'firebase-admin', '../repositories', '../utils/db'], patterns: ['../db/**', '../providers/**', '../repositories/**'] }],
+    },
+  },
+  {
+    files: ['services/blogService.js'],
+    rules: {
+      'no-restricted-modules': ['error', { paths: ['knex', 'sqlite3', 'pg', 'firebase-admin', '../utils/db'], patterns: ['../db/**', '../providers/**', '../repositories/**', '../routes/**'] }],
+    },
+  },
 ];

@@ -1,0 +1,36 @@
+name: SELIDIKI Blog Auto-Publish
+
+on:
+  schedule:
+    - cron: '5 1 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: selidiki-blog-publish
+  cancel-in-progress: false
+
+jobs:
+  publish-due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Publish due posts
+        env:
+          SELIDIKI_API_URL: ${{ secrets.SELIDIKI_API_URL }}
+          SELIDIKI_INTERNAL_API_KEY: ${{ secrets.SELIDIKI_INTERNAL_API_KEY }}
+        run: |
+          node <<'NODE'
+          (async () => {
+            const base = process.env.SELIDIKI_API_URL?.trim();
+            const key = process.env.SELIDIKI_INTERNAL_API_KEY?.trim();
+            if (!base || !key) throw new Error('Required workflow secrets are missing');
+            const url = new URL('/api/v1/internal/blog/publish-due', base);
+            if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid HTTPS API URL');
+            const res = await fetch(url, { method: 'POST', headers: { 'x-internal-api-key': key }, redirect: 'error', signal: AbortSignal.timeout(20000) });
+            if (!res.ok) throw new Error(`Auto-publish failed (HTTP ${res.status})`);
+            const { publishedCount, publishedSlugs, nextScheduledAt } = await res.json();
+            console.log(JSON.stringify({ publishedCount, publishedSlugs, nextScheduledAt }));
+          })().catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE

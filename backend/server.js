@@ -134,6 +134,7 @@ app.use('/api/v1/report', strictLimiter);
 const webhookRoutes = require('./routes/webhooks');
 app.use('/api/v1/webhooks', webhookRoutes);
 const v1HardenedRoutes = require('./routes/v1Hardened');
+app.use('/api/v1', require('./routes/blogRoutes').createBlogRoutes());
 app.use('/api/v1', v1HardenedRoutes);
 app.use('/api/v1/scan', scanRoutes);
 app.use('/api/v1/check', checkRoutes);

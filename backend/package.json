@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "seed:validate": "node scripts/validateSeedFile.js",
     "seed:import": "node scripts/seedInitialData.js",
+    "seed:blog": "node scripts/seedBlog.js",
     "sync:feeds": "node scripts/syncFeeds.js",
     "import:ojk": "node scripts/importOjkSatgasPasti.js"
   },

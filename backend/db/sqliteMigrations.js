@@ -396,6 +396,7 @@ async function ensureHardeningSchema(knex) {
     });
   }
 
+  await require('./blogSchema').ensureBlogSchema(knex);
   migratedInstances.add(knex);
 }
 

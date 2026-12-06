@@ -27,7 +27,7 @@ function extractClientIp(req?: Request) {
   return undefined;
 }
 
-async function readBody(req: Request) {
+export async function readBody(req: Request) {
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type') || '')) throw new Error('415');
   if (Number(req.headers.get('content-length')) > MAX_BODY) throw new Error('413');
   if (!req.body) throw new Error('400');
@@ -49,6 +49,8 @@ async function readBody(req: Request) {
   } finally { reader.releaseLock(); }
 }
 
+export function internalApiKey() { return process.env.SELIDIKI_INTERNAL_API_KEY?.trim(); }
+
 async function upstream(
   path: string,
   method: string,
@@ -58,7 +60,7 @@ async function upstream(
   clientIp?: string,
   responseHeaders: Record<string, string> = noStore
 ) {
-  const key = process.env.SELIDIKI_INTERNAL_API_KEY?.trim();
+  const key = internalApiKey();
   const base = process.env.SELIDIKI_API_BASE_URL?.trim();
   const publicReadOnly = method === 'GET' && (path === 'openapi.json' || path === 'radar' || path === 'stats/public');
   if (!base || (!admin && !publicReadOnly && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
