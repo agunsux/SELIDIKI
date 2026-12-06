@@ -23,6 +23,7 @@ const app = require('../server');
 const knexFactory = require('../db/knex');
 const repositories = require('../repositories');
 const BotTransportService = require('../services/botTransportService');
+const WhatsAppWebhook = require('../services/whatsappWebhookService');
 const ReportService = require('../services/reportService');
 const verifyProdEnv = require('../scripts/verifyProdEnv');
 const { registerTelegramWebhook } = require('../scripts/setupTelegramWebhook');
@@ -300,20 +301,24 @@ describe('SELIDIKI v1.2 — Telegram & WhatsApp Cloud API Bots ("2 Pintu, 1 Otak
               changes: [
                 {
                   field: 'messages',
-                  value: statuses ? { statuses } : { messages },
+                  value: { metadata: { phone_number_id: WA_PHONE_ID }, ...(statuses ? { statuses } : {
+                    messages: messages.map(msg => ({ timestamp: String(Math.floor(Date.now() / 1000)), ...msg })),
+                  }) },
                 },
               ],
             },
           ],
         });
 
-      const sendWa = (rawJson, sigOverride = undefined) => {
+      const sendWa = async (rawJson, sigOverride = undefined) => {
         const sig = sigOverride !== undefined ? sigOverride : signWhatsAppPayload(rawJson, WA_APP_SECRET);
         const req = request(app)
           .post('/api/v1/webhooks/whatsapp')
           .set('Content-Type', 'application/json');
         if (sig !== null) req.set('X-Hub-Signature-256', sig);
-        return req.send(rawJson);
+        const response = await req.send(rawJson);
+        await WhatsAppWebhook.drain();
+        return response;
       };
 
       // 1. Missing or tampered HMAC signature -> 401
@@ -337,7 +342,7 @@ describe('SELIDIKI v1.2 — Telegram & WhatsApp Cloud API Bots ("2 Pintu, 1 Otak
       ]);
       expect((await sendWa(helpBody)).status).toBe(200);
       expect(outboundCalls).toHaveLength(1);
-      expect(outboundCalls[0].url).toContain(`/v21.0/${WA_PHONE_ID}/messages`);
+      expect(outboundCalls[0].url).toContain(`/v25.0/${WA_PHONE_ID}/messages`);
       expect(outboundCalls[0].body.messaging_product).toBe('whatsapp');
       expect(outboundCalls[0].body.text.preview_url).toBe(false);
 
@@ -355,13 +360,13 @@ describe('SELIDIKI v1.2 — Telegram & WhatsApp Cloud API Bots ("2 Pintu, 1 Otak
       ]);
       expect((await sendWa(check1)).status).toBe(200);
       expect(outboundCalls).toHaveLength(3);
-      expect(outboundCalls[2].body.text.body).toContain('+62812****7890');
-      expect(outboundCalls[2].body.text.body).toContain('Sisa kuota gratis bulan ini: 1/2');
+      expect(outboundCalls[2].body.text.body).toContain('Belum ada laporan tercatat — tetap waspada');
+      expect(outboundCalls[2].body.text.body).not.toContain('081234567890');
 
       // 6. Duplicate wamid.c1 retry -> ignored cleanly, no re-reply & no double quota
       const dupRes = await sendWa(check1);
       expect(dupRes.status).toBe(200);
-      expect(dupRes.body).toEqual({ ok: true, processed: 0, duplicates: 1 });
+      expect(dupRes.body).toEqual({ ok: true });
       expect(outboundCalls).toHaveLength(3);
 
       // 7. Check #2 -> succeeds, remaining 0/2
@@ -370,8 +375,8 @@ describe('SELIDIKI v1.2 — Telegram & WhatsApp Cloud API Bots ("2 Pintu, 1 Otak
       ]);
       expect((await sendWa(check2)).status).toBe(200);
       expect(outboundCalls).toHaveLength(4);
-      expect(outboundCalls[3].body.text.body).toContain('DANA ****6789');
-      expect(outboundCalls[3].body.text.body).toContain('Sisa kuota gratis bulan ini: 0/2');
+      expect(outboundCalls[3].body.text.body).toContain('Skor: 0/100');
+      expect(outboundCalls[3].body.text.body).not.toContain('08123456789');
 
       // 8. Check #3 -> exceeds quota (2/2) -> friendly quota-limit message pointing to PWA & /developers
       const check3 = makeWaBody([

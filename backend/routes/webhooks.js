@@ -11,6 +11,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const BotAssistantService = require('../services/botAssistantService');
 const BotTransportService = require('../services/botTransportService');
+const WhatsAppWebhook = require('../services/whatsappWebhookService');
 
 const router = express.Router();
 
@@ -161,7 +162,7 @@ router.get('/whatsapp', (req, res) => {
  * POST /api/v1/webhooks/whatsapp
  * Receives Meta WhatsApp Cloud API message webhooks with strict HMAC-SHA256 verification.
  */
-router.post('/whatsapp', async (req, res, next) => {
+router.post('/whatsapp', (req, res, next) => {
   try {
     const accessToken = (process.env.WHATSAPP_ACCESS_TOKEN || '').trim();
     const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
@@ -183,82 +184,17 @@ router.post('/whatsapp', async (req, res, next) => {
     }
 
     const signatureHeader = String(req.headers['x-hub-signature-256'] || '');
-    const rawBuffer = Buffer.isBuffer(req.rawBody)
-      ? req.rawBody
-      : Buffer.from(JSON.stringify(req.body || {}), 'utf8');
-    const expectedSignature = `sha256=${crypto
+    const expectedSignature = Buffer.isBuffer(req.rawBody) ? `sha256=${crypto
       .createHmac('sha256', appSecret)
-      .update(rawBuffer)
-      .digest('hex')}`;
-
+      .update(req.rawBody)
+      .digest('hex')}` : null;
     if (!timingSafeCompare(signatureHeader, expectedSignature)) {
-      return res.status(401).json({
-        error: 'WEBHOOK_SIGNATURE_INVALID',
-        message: 'Tanda tangan webhook WhatsApp tidak valid.',
-        statusCode: 401,
-      });
+      return res.status(401).json({ error: 'WEBHOOK_SIGNATURE_INVALID', statusCode: 401 });
     }
-
-    const payload = req.body && typeof req.body === 'object' ? req.body : {};
-    const entries = Array.isArray(payload.entry) ? payload.entry : [];
-    const incomingMessages = [];
-
-    for (const entry of entries) {
-      const changes = Array.isArray(entry?.changes) ? entry.changes : [];
-      for (const change of changes) {
-        const value = change?.value;
-        if (Array.isArray(value?.messages) && value.messages.length > 0) {
-          incomingMessages.push(...value.messages);
-        }
-      }
-    }
-
-    if (incomingMessages.length === 0) {
-      return res.status(200).json({ ok: true, ignored: true });
-    }
-
-    let processed = 0;
-    let duplicates = 0;
-
-    for (const msg of incomingMessages) {
-      if (!msg || !msg.from || !msg.id) continue;
-
-      let text = '';
-      let isUnsupportedMedia = false;
-
-      if (msg.type === 'text') {
-        text = typeof msg.text?.body === 'string' ? msg.text.body : '';
-      } else if (['image', 'audio', 'voice', 'document', 'video', 'sticker'].includes(msg.type)) {
-        const caption = typeof msg[msg.type]?.caption === 'string' ? msg[msg.type].caption : '';
-        if (caption.trim()) {
-          text = caption;
-        } else {
-          isUnsupportedMedia = true;
-        }
-      } else {
-        continue;
-      }
-
-      const outcome = await BotAssistantService.handleIncoming({
-        channel: 'WHATSAPP',
-        senderId: msg.from,
-        eventId: msg.id,
-        text,
-        isUnsupportedMedia,
-      });
-
-      if (outcome.duplicate) {
-        duplicates++;
-        continue;
-      }
-
-      if (outcome.handled && outcome.replyText) {
-        await BotTransportService.sendWhatsAppText(msg.from, outcome.replyText);
-        processed++;
-      }
-    }
-
-    return res.status(200).json({ ok: true, processed, duplicates });
+    const jobs = WhatsAppWebhook.parse(req.body, phoneNumberId);
+    if (!jobs.length) return res.status(200).json({ ok: true, ignored: true });
+    if (!WhatsAppWebhook.enqueue(jobs)) return res.status(503).set('Retry-After', '5').json({ error: 'WEBHOOK_BUSY' });
+    return res.status(200).json({ ok: true });
   } catch (err) {
     return next(err);
   }

@@ -15,6 +15,7 @@ const ScamAnalyzerService = require('./scamAnalyzerService');
 const ApiKeyService = require('./apiKeyService');
 const QuotaGuardService = require('./quotaGuardService');
 const EntityNormalizer = require('../utils/entityNormalizer');
+const WhatsAppReply = require('./whatsappReplyService');
 const {
   resolvePublicSiteUrl,
   formatHelpReply,
@@ -25,7 +26,7 @@ const {
 } = require('../utils/botReplyFormatter');
 
 const MAX_SCAN_TEXT_LENGTH = 10000;
-const HELP_PATTERN = /^(?:\/(?:start|help)(?:@[a-zA-Z0-9_]+)?|help|menu|halo|hai|hello|hi|p|tes|test)[!.?\s]*$/i;
+const HELP_PATTERN = /^(?:\/(?:start|help)(?:@[a-zA-Z0-9_]+)?|help|menu|halo|bantuan|hai|hello|hi|p|tes|test)[!.?\s]*$/i;
 
 const DIRECT_BANK_REGEX =
   /^(?:cek\s+)?(?:bank\s+)?(BCA|BRI|BNI|MANDIRI|BSI|BTN|CIMB(?:\s+NIAGA)?|PERMATA|SEABANK|JAGO|NEO(?:BANK)?|BLU|DANAMON|OCBC(?:\s+NISP)?|PANIN|MEGA|DANA|OVO|GOPAY|GO-PAY|SHOPEEPAY|SPAY|LINKAJA|ISAKU|SAKU)[\s:\-]+([0-9][0-9\s\-\.\(\)]{4,24}[0-9])$/i;
@@ -98,6 +99,10 @@ class BotAssistantService {
     return EntityNormalizer.computeScopedHash(normalizedChannel, String(senderId));
   }
 
+  static reserveWhatsAppSend(senderId, now = new Date()) {
+    return botRepo.reserveWhatsAppSend({ senderHash: this.computeSenderHash('WHATSAPP', senderId), billingPeriod: ApiKeyService.getCurrentBillingPeriod(now), now });
+  }
+
   /**
    * Handle an incoming Telegram or WhatsApp event.
    *
@@ -117,6 +122,8 @@ class BotAssistantService {
     eventId,
     text = '',
     isUnsupportedMedia = false,
+    mediaType = null,
+    isApk = false,
     now = new Date(),
   }) {
     const normalizedChannel = String(channel || '').trim().toUpperCase();
@@ -124,8 +131,11 @@ class BotAssistantService {
       return { handled: false, duplicate: false, actionType: null, replyText: null };
     }
 
-    const eventKey = `${normalizedChannel}:${String(eventId)}`;
-    const claimed = await botRepo.claimEventOnce(eventKey, normalizedChannel);
+    const isWhatsApp = normalizedChannel === 'WHATSAPP';
+    // Preserve matching with existing event keys while hashing new WA identifiers.
+    const legacyKey = `${normalizedChannel}:${String(eventId)}`;
+    const eventKey = isWhatsApp ? `${normalizedChannel}:${EntityNormalizer.computeScopedHash('wa-event', eventId)}` : legacyKey;
+    const claimed = await botRepo.claimEventOnce(eventKey, normalizedChannel, isWhatsApp ? legacyKey : null);
     if (!claimed) {
       return { handled: false, duplicate: true, actionType: null, replyText: null };
     }
@@ -135,7 +145,7 @@ class BotAssistantService {
     const billingPeriod = ApiKeyService.getCurrentBillingPeriod(now);
     const siteUrl = resolvePublicSiteUrl();
 
-    if (isUnsupportedMedia) {
+    if (isUnsupportedMedia || (isWhatsApp && mediaType)) {
       await botRepo.recordUsage({
         channel: normalizedChannel,
         senderHash,
@@ -146,12 +156,12 @@ class BotAssistantService {
         handled: true,
         duplicate: false,
         actionType: 'HELP',
-        replyText: formatUnsupportedMediaReply({ siteUrl }),
+        replyText: isWhatsApp ? WhatsAppReply.mediaReply(mediaType, isApk) : formatUnsupportedMediaReply({ siteUrl }),
       };
     }
 
     const trimmed = String(text || '').trim();
-    if (!trimmed || HELP_PATTERN.test(trimmed)) {
+    if (!trimmed || HELP_PATTERN.test(trimmed) || (isWhatsApp && trimmed === 'Halo SELIDIKI, saya mau cek pesan/rekening mencurigakan')) {
       await botRepo.recordUsage({
         channel: normalizedChannel,
         senderHash,
@@ -162,7 +172,7 @@ class BotAssistantService {
         handled: true,
         duplicate: false,
         actionType: 'HELP',
-        replyText: formatHelpReply({ siteUrl }),
+        replyText: isWhatsApp ? WhatsAppReply.help : formatHelpReply({ siteUrl }),
       };
     }
 
@@ -219,6 +229,14 @@ class BotAssistantService {
     }
 
     const actorId = `bot:${normalizedChannel}:${senderHash}`;
+    if (isWhatsApp) {
+      const query = trimmed.slice(0, MAX_SCAN_TEXT_LENGTH);
+      const reporting = /^lapor(?:\s|$)/i.test(query);
+      const actionType = reporting ? 'REPORT' : classifyDirectQuery(query) ? 'ENTITY_CHECK' : 'SCAM_ANALYZE';
+      const replyText = reporting ? await WhatsAppReply.report(query, senderHash) : await WhatsAppReply.lookup(query, actorId);
+      await botRepo.recordUsage({ channel: normalizedChannel, senderHash, actionType, billingPeriod });
+      return { handled: true, duplicate: false, actionType, replyText };
+    }
     const directQuery = classifyDirectQuery(trimmed);
 
     // Case A & Case B: Direct bank/e-wallet or direct phone check

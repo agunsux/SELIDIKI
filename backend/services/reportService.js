@@ -91,6 +91,7 @@ class ReportService {
     province = null,
     reporterId,
     createdAt = null,
+    hashOnly = false,
   }) {
     if (!reporterId || String(reporterId).trim().length === 0) {
       throw new ValidationError('Identitas pelapor diperlukan', 'MISSING_REPORTER_ID');
@@ -135,7 +136,7 @@ class ReportService {
       entityType: normalized.type,
       lookupHash: normalized.lookupHash,
       bankCode: normalized.bankCode,
-      maskedDisplay: normalized.maskedDisplay,
+      maskedDisplay: hashOnly ? normalized.type : normalized.maskedDisplay,
     });
 
     const trackingId = `SLD-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;

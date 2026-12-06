@@ -48,6 +48,7 @@ async function verifyWhatsAppConfig(env = process.env, fetchImpl = globalThis.fe
 }
 
 if (require.main === module) {
+  require('dotenv').config({ path: require('node:path').resolve(__dirname, '../../.env.production'), quiet: true });
   verifyWhatsAppConfig().then(ok => { if (!ok) process.exitCode = 1; });
 }
 

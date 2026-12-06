@@ -38,6 +38,7 @@ const { createKnexInstance } = require('../db/knex');
 const { ensureHardeningSchema, resetMigrationCache } = require('../db/sqliteMigrations');
 const repositories = require('../repositories');
 const BotTransportService = require('../services/botTransportService');
+const WhatsAppWebhook = require('../services/whatsappWebhookService');
 const app = require('../server');
 
 const FORBIDDEN_LABEL_REGEX = new RegExp(`\\b${['PEN', 'IPU'].join('')}\\b|${['CONFIRMED', 'SCAMMER'].join('_')}`, 'i');
@@ -301,13 +302,18 @@ describe('SELIDIKI v1.3 Beta Rp 0 — End-to-End API & Guardrails', () => {
       const sendWa = async (messages) => {
         const raw = JSON.stringify({
           object: 'whatsapp_business_account',
-          entry: [{ id: 'e1', changes: [{ field: 'messages', value: { messages } }] }],
+          entry: [{ id: 'e1', changes: [{ field: 'messages', value: {
+            metadata: { phone_number_id: process.env.WHATSAPP_PHONE_NUMBER_ID },
+            messages: messages.map(msg => ({ timestamp: String(Math.floor(Date.now() / 1000)), ...msg })),
+          } }] }],
         });
-        return request(app)
+        const response = await request(app)
           .post('/api/v1/webhooks/whatsapp')
           .set('Content-Type', 'application/json')
           .set('X-Hub-Signature-256', signWhatsAppPayload(raw, process.env.WHATSAPP_APP_SECRET))
           .send(raw);
+        await WhatsAppWebhook.drain();
+        return response;
       };
 
       // Voice note -> polite fallback, 0 quota cost, 0 external AI calls

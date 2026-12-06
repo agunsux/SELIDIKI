@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { BlogArticle } from '@/components/blog-article';
 import { readPost } from '@/lib/blog-api';
 import { getSiteOrigin } from '@/lib/site-url';
+import { getBotLinks } from '@/lib/bot-links';
+import { BotStrip } from '@/components/bot-strip';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ slug: string }> };
@@ -35,5 +37,6 @@ export default async function Page({ params }: Props) {
   return <><nav className="blog-actions" aria-label="Jejak navigasi"><Link href="/blog">← Semua panduan</Link></nav>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
     <BlogArticle post={post} canonical={canonical} />
+    <BotStrip whatsappUrl={getBotLinks().whatsappUrl} />
   </>;
 }

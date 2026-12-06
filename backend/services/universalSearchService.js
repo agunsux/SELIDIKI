@@ -120,7 +120,7 @@ function looksLikeShortEntityName(trimmed) {
 }
 
 class UniversalSearchService {
-  static async search({ query, actorId = null, queryId = null } = {}) {
+  static async search({ query, actorId = null, queryId = null, localOnly = false } = {}) {
     const raw = typeof query === 'string' ? query.trim() : '';
     if (!raw) {
       throw new ValidationError('Field "query" wajib diisi dan tidak boleh kosong', 'MISSING_QUERY');
@@ -147,6 +147,7 @@ class UniversalSearchService {
             bankCode: normBank.bankCode,
             actorId,
             queryId: resolvedQueryId,
+            localOnly,
           });
           return {
             queryId: resolvedQueryId,

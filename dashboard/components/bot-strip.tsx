@@ -20,7 +20,7 @@ export function BotStrip({ telegramUrl, whatsappUrl }: BotStripProps) {
         )}
         {whatsappUrl && (
           <a className="btn secondary" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
-            Buka Bot WhatsApp ↗
+            Cek Langsung via WhatsApp (Gratis) ↗
           </a>
         )}
       </div>

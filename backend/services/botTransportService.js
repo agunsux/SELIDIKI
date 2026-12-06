@@ -60,7 +60,7 @@ class BotTransportService {
     }
 
     const runFetch = fetchImpl || activeFetch;
-    const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(resolvedPhoneId)}/messages`;
+    const url = `https://graph.facebook.com/v25.0/${encodeURIComponent(resolvedPhoneId)}/messages`;
 
     try {
       const response = await runFetch(url, {
@@ -79,6 +79,7 @@ class BotTransportService {
           },
         }),
         signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
+        redirect: 'error',
       });
 
       if (!response.ok) {

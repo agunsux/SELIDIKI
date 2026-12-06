@@ -20,7 +20,7 @@ async function request<T>(url: string, method = 'GET', body?: unknown, signal?: 
   return data;
 }
 
-export function BlogLogin() {
+export function BlogLogin({ title = 'Masuk ke ruang redaksi' }: { title?: string } = {}) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -31,7 +31,7 @@ export function BlogLogin() {
     catch (err) { setError(report(err)); setBusy(false); }
   }
   return <form className="blog-login" onSubmit={submit} method="post" action="/api/admin/auth/login">
-    <h2>Masuk ke ruang redaksi</h2><p>Gunakan kunci admin yang disediakan pengelola layanan.</p>
+    <h2>{title}</h2><p>Gunakan kunci admin yang disediakan pengelola layanan.</p>
     <label>Kunci akses<input name="key" type="password" required maxLength={1024} autoComplete="off" /></label>
     {error && <p role="alert">{error}</p>}<button className="btn" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk'}</button>
   </form>;

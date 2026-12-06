@@ -1,0 +1,9 @@
+.wa-monitor{display:grid;gap:.75rem;margin-block:1.5rem 2.25rem;padding:clamp(1rem,4vw,2rem);background:var(--white);border:1px solid var(--line);border-left:5px solid var(--forest);border-radius:.25rem 1rem 1rem .25rem;overflow-wrap:anywhere}
+.wa-monitor header .eyebrow{margin-bottom:.5rem}.wa-monitor header p:last-child{color:var(--muted)}
+.wa-monitor-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.5rem;margin:0}
+.wa-monitor-metrics div{background:var(--forest);color:var(--white);padding:.7rem 1rem;border-radius:.45rem;min-width:0}
+.wa-monitor-metrics dd{font:700 1.8rem/1.25 Georgia,serif;color:var(--lime)}
+.wa-monitor-config{margin:0}.wa-monitor-config div{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:.35rem 0}
+.wa-monitor-config dd{font:700 .72rem/1.4 monospace;padding:.15rem .45rem;background:#fff0cf;border-radius:.25rem}.wa-monitor-config dd[data-status='SET']{background:#e2efd8}
+.wa-monitor label{display:grid;gap:.35rem;font-weight:700}.wa-monitor input{width:100%;border:1px solid var(--line);border-radius:.35rem;padding:.55rem;font: .9rem monospace}
+.wa-monitor ol{list-style:decimal;padding-left:1.45rem;margin:0}

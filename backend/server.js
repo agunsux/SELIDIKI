@@ -105,7 +105,7 @@ app.use(express.json({
 })); // For image uploads + exact rawBody verification for WhatsApp webhooks
 // WhatsApp challenge query strings contain the verification token.
 app.use(morgan('combined', {
-  skip: req => req.path === '/api/v1/webhooks/whatsapp' && req.method === 'GET',
+  skip: req => /^\/api\/v1\/webhooks\/whatsapp\/?$/i.test(req.path),
 }));
 
 const responseFormatter = require('./middleware/responseFormatter');
@@ -135,6 +135,7 @@ const webhookRoutes = require('./routes/webhooks');
 app.use('/api/v1/webhooks', webhookRoutes);
 const v1HardenedRoutes = require('./routes/v1Hardened');
 app.use('/api/v1', require('./routes/blogRoutes').createBlogRoutes());
+app.use('/api/v1', require('./routes/whatsappMonitor'));
 app.use('/api/v1', v1HardenedRoutes);
 app.use('/api/v1/scan', scanRoutes);
 app.use('/api/v1/check', checkRoutes);

@@ -116,7 +116,9 @@ async function startUnifiedServer() {
 
   const shutdown = (signal) => {
     console.log(`[SELIDIKI] Received ${signal}, shutting down gracefully...`);
-    server.close(() => {
+    const drainWhatsApp = require('./backend/services/whatsappWebhookService').shutdown();
+    server.close(async () => {
+      await drainWhatsApp;
       const knex = require('./backend/db/knex');
       Promise.resolve(knex.destroy?.())
         .catch(() => {})

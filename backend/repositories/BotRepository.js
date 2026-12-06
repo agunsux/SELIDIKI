@@ -18,8 +18,9 @@ class BotRepository {
    * @param {'TELEGRAM'|'WHATSAPP'} channel
    * @returns {Promise<boolean>}
    */
-  async claimEventOnce(eventKey, channel) {
+  async claimEventOnce(eventKey, channel, legacyKey = null) {
     const db = await sqliteDb.ensureReady();
+    if (legacyKey && await db('bot_processed_events').where('event_key', legacyKey.slice(0, 128)).first('event_key')) return false;
     const now = new Date().toISOString();
     const inserted = await db('bot_processed_events')
       .insert({
@@ -32,6 +33,32 @@ class BotRepository {
       .returning('event_key');
 
     return Array.isArray(inserted) && inserted.length > 0;
+  }
+
+  async getWhatsAppMonitor(day, month) {
+    const db = await sqliteDb.ensureReady();
+    const events = db('bot_processed_events').where({ channel: 'WHATSAPP' });
+    const usage = db('bot_usage_logs').where({ channel: 'WHATSAPP' }).whereIn('action_type', BILLABLE_ACTIONS);
+    const [event, today, monthly, reports] = await Promise.all([
+      events.count('* as total').max('created_at as last').first(),
+      usage.clone().where('created_at', '>=', day).count('* as total').first(),
+      usage.clone().where({ billing_period: month }).count('* as total').first(),
+      db('fraud_reports').whereRaw("CASE WHEN json_valid(evidence) THEN json_extract(evidence, '$.source') END = ?", ['wa_bot_report']).count('* as total').first(),
+    ]);
+    return { events: Number(event.total), today: Number(today.total), month: Number(monthly.total), reports: Number(reports.total), lastMessageAt: event.last };
+  }
+
+  async reserveWhatsAppSend({ senderHash, billingPeriod, now }) {
+    const db = await sqliteDb.ensureReady();
+    // A single conditional write is atomic even across processes. Reserve before
+    // sending and count failed/ambiguous requests too. 32 days spans any Meta month.
+    const cutoff = new Date(now.getTime() - 32 * 86400000).toISOString();
+    const rows = await db.raw(`INSERT INTO bot_usage_logs (channel, sender_hash, action_type, billing_period, created_at)
+      SELECT 'WHATSAPP', ?, 'SEND_RESERVED', ?, ? WHERE (
+        SELECT count(*) FROM bot_usage_logs WHERE channel = 'WHATSAPP' AND action_type = 'SEND_RESERVED'
+        AND created_at >= ?
+      ) < 1000 RETURNING id`, [senderHash, billingPeriod, now.toISOString(), cutoff]);
+    return rows.length > 0;
   }
 
   /**

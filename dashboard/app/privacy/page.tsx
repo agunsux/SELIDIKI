@@ -40,6 +40,7 @@ export default function PrivacyPage() {
         </p>
 
         <h2>5. Moderasi, Status Netral &amp; Hak Sanggahan</h2>
+        <p>Pesan yang Anda kirim lewat WhatsApp melewati infrastruktur Meta. SELIDIKI hanya memakai nomor pengirim untuk mengirim balasan lewat WhatsApp; pesan dan nomor mentah tidak disimpan di basis data atau log bot. Perintah <code>LAPOR</code> menyimpan hash entitas dan kategori modus, bukan narasi pesan Anda.</p>
         <p>
           Laporan komunitas maupun data sinkronisasi otomatis masuk dengan status awal <code>PENDING</code> (antrean moderasi) dan tidak serta-merta dianggap sebagai putusan hukum. Entitas tanpa laporan terverifikasi selalu ditampilkan dengan status netral <em>&ldquo;Belum ada laporan tercatat — tetap waspada&rdquo;</em> — bukan jaminan keamanan mutlak.
         </p>

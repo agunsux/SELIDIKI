@@ -58,7 +58,7 @@ export default async function Home() {
           {whatsappUrl && (
             <div className="wa-cta-bar">
               <a className="btn wa-cta-btn" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
-                Cek Cepat via WhatsApp Bot ↗
+                Cek Langsung via WhatsApp (Gratis) ↗
               </a>
               <span className="landing-footnote">
                 Forward chat, tautan, nomor HP, atau rekening langsung di WhatsApp (gratis).

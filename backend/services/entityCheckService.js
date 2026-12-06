@@ -38,6 +38,7 @@ class EntityCheckService {
     bankCode = null,
     actorId = null,
     queryId = null,
+    localOnly = false,
   }) {
     const resolvedQueryId = queryId || uuidv4();
 
@@ -56,7 +57,11 @@ class EntityCheckService {
     let nameValidated = Boolean(entity?.nameValidated);
     let validationCached = false;
 
-    if (normalized.type === 'BANK_ACCOUNT') {
+    if (localOnly && normalized.type === 'BANK_ACCOUNT') {
+      accountHolderName = null;
+      nameValidated = false;
+    }
+    if (normalized.type === 'BANK_ACCOUNT' && !localOnly) {
       if (!paidApiCallsEnabled()) {
         accountHolderName = null;
         nameValidated = false;
