@@ -64,7 +64,7 @@ const planDefaults: Record<ApiKeyItem['plan'], number> = {
   CUSTOM: 100,
 };
 
-export function Moderation() {
+export function Moderation({ sessionAuthenticated = false }: { sessionAuthenticated?: boolean } = {}) {
   const [token, setToken] = useState('');
   const [tab, setTab] = useState<Tab>('reports');
   const [reports, setReports] = useState<Report[]>([]);
@@ -113,8 +113,10 @@ export function Moderation() {
     setError(errorText(err));
   }
 
+  const isAuthenticated = sessionAuthenticated || Boolean(token);
+
   useEffect(() => {
-    if (!token || tab === 'merchants') return;
+    if (!isAuthenticated || tab === 'merchants') return;
     const ctrl = new AbortController();
     setLoading(true);
     let query: Promise<void>;
@@ -143,7 +145,7 @@ export function Moderation() {
       })
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
-  }, [token, tab, refresh]);
+  }, [isAuthenticated, token, tab, refresh]);
 
   async function login(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -252,7 +254,7 @@ export function Moderation() {
     }
   }
 
-  if (!token) {
+  if (!isAuthenticated) {
     return (
       <form method="post" className="paper-card narrow stack" onSubmit={login}>
         <h2>Masuk sebagai moderator</h2>
@@ -280,7 +282,7 @@ export function Moderation() {
   return (
     <div className="stack">
       <div className="form-actions">
-        <button className="btn secondary" onClick={logout}>Keluar</button>
+        {!sessionAuthenticated && <button className="btn secondary" onClick={logout}>Keluar</button>}
         {tab !== 'merchants' && (
           <button
             className="btn secondary"

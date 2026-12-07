@@ -90,6 +90,7 @@ app.use(compression());
 app.use(cors((req, callback) => {
   callback(null, {
     origin: parseCorsOrigins(),
+    credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Request-ID'],
     exposedHeaders: ['X-Quota-Limit', 'X-Quota-Remaining', 'X-Quota-Reset', 'X-Request-ID'],
@@ -134,6 +135,7 @@ app.use('/api/v1/report', strictLimiter);
 const webhookRoutes = require('./routes/webhooks');
 app.use('/api/v1/webhooks', webhookRoutes);
 const v1HardenedRoutes = require('./routes/v1Hardened');
+app.use('/api/v1', require('./routes/authRoutes'));
 app.use('/api/v1', require('./routes/blogRoutes').createBlogRoutes());
 app.use('/api/v1', require('./routes/whatsappMonitor'));
 app.use('/api/v1', v1HardenedRoutes);

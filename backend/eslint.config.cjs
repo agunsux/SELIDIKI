@@ -30,4 +30,22 @@ module.exports = [
       'no-restricted-modules': ['error', { paths: ['knex', 'sqlite3', 'pg', 'firebase-admin', '../utils/db'], patterns: ['../db/**', '../providers/**', '../repositories/**', '../routes/**'] }],
     },
   },
+  {
+    files: ['routes/authRoutes.js', 'services/authService.js', 'repositories/AuthRepository.js'],
+    rules: {
+      'no-restricted-modules': ['error', { paths: ['knex', 'sqlite3', 'pg', 'firebase-admin'], patterns: ['../db/**', '../utils/db', '../providers/**'] }],
+    },
+  },
+  {
+    files: ['routes/authRoutes.js'],
+    rules: {
+      'no-restricted-modules': ['error', { paths: ['knex', 'sqlite3', 'pg', 'firebase-admin', '../repositories', '../utils/db'], patterns: ['../db/**', '../providers/**', '../repositories/**'] }],
+    },
+  },
+  {
+    files: ['services/authService.js'],
+    rules: {
+      'no-restricted-modules': ['error', { paths: ['knex', 'sqlite3', 'pg', 'firebase-admin', '../utils/db'], patterns: ['../db/**', '../providers/**', '../repositories/**', '../routes/**'] }],
+    },
+  },
 ];

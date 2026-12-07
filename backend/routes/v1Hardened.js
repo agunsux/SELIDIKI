@@ -15,7 +15,7 @@ const {
   verifyFirebaseToken,
   authenticateUserOrApiKey,
   optionalAuth,
-  requireRole,
+  requireAdmin,
 } = require('../middleware/auth');
 
 const EntityCheckService = require('../services/entityCheckService');
@@ -261,7 +261,7 @@ router.post('/internal/seed-sync', internalSyncLimiter, async (req, res, next) =
 });
 
 const REPORT_ID_REGEX = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-const adminAuth = [verifyFirebaseToken, requireRole(['admin'])];
+const adminAuth = [requireAdmin];
 
 router.get('/admin/reports', ...adminAuth, async (req, res, next) => {
   try {
@@ -468,8 +468,7 @@ router.get('/merchants/:slug', publicMerchantLimiter, async (req, res, next) => 
  */
 router.patch(
   '/admin/reports/:id',
-  verifyFirebaseToken,
-  requireRole(['admin']),
+  ...adminAuth,
   async (req, res, next) => {
     try {
       const rawId = String(req.params.id || '').trim();
@@ -514,8 +513,7 @@ router.patch(
  */
 router.patch(
   '/admin/disputes/:id',
-  verifyFirebaseToken,
-  requireRole(['admin']),
+  ...adminAuth,
   async (req, res, next) => {
     try {
       const disputeId = String(req.params.id || '').trim();

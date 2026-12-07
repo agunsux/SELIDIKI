@@ -20,21 +20,105 @@ async function request<T>(url: string, method = 'GET', body?: unknown, signal?: 
   return data;
 }
 
-export function BlogLogin({ title = 'Masuk ke ruang redaksi' }: { title?: string } = {}) {
+export function BlogLogin({ title = 'Masuk Admin Panel (admin@selidiki.id)' }: { title?: string } = {}) {
   const [error, setError] = useState('');
+  const [keyError, setKeyError] = useState('');
   const [busy, setBusy] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setBusy(true);
+
+  async function submitAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setKeyError('');
+    setBusy(true);
     const form = event.currentTarget;
-    const key = new FormData(form).get('key'); form.reset();
-    try { await request('auth/login', 'POST', { key }); window.location.reload(); }
-    catch (err) { setError(report(err)); setBusy(false); }
+    const fields = new FormData(form);
+    const email = String(fields.get('email') || '').trim().toLowerCase();
+    const password = String(fields.get('password') || '');
+    try {
+      const res = await fetch('/api/v1/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { role?: string; message?: string; error?: string };
+      if (!res.ok) {
+        setError(data.message || data.error || 'Email atau kata sandi salah.');
+        setBusy(false);
+        return;
+      }
+      if (data.role !== 'admin') {
+        setError('Akun ini tidak memiliki hak akses administrator.');
+        setBusy(false);
+        return;
+      }
+      window.dispatchEvent(new Event('selidiki-auth-changed'));
+      window.location.reload();
+    } catch {
+      setError('Koneksi terputus. Coba lagi.');
+      setBusy(false);
+    }
   }
-  return <form className="blog-login" onSubmit={submit} method="post" action="/api/admin/auth/login">
-    <h2>{title}</h2><p>Gunakan kunci admin yang disediakan pengelola layanan.</p>
-    <label>Kunci akses<input name="key" type="password" required maxLength={1024} autoComplete="off" /></label>
-    {error && <p role="alert">{error}</p>}<button className="btn" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk'}</button>
-  </form>;
+
+  async function submitInternalKey(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setKeyError('');
+    setBusy(true);
+    const form = event.currentTarget;
+    const key = new FormData(form).get('key');
+    form.reset();
+    try {
+      await request('auth/login', 'POST', { key });
+      window.location.reload();
+    } catch (err) {
+      setKeyError(report(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="paper-card narrow stack">
+      <form className="stack" onSubmit={submitAccount} method="post">
+        <h2>{title}</h2>
+        <p className="muted">Masuk menggunakan akun administrator (<code>admin@selidiki.id</code>).</p>
+        <label className="field">
+          Email administrator
+          <input
+            name="email"
+            type="email"
+            required
+            maxLength={254}
+            defaultValue="admin@selidiki.id"
+            autoComplete="email"
+          />
+        </label>
+        <label className="field">
+          Kata sandi
+          <input
+            name="password"
+            type="password"
+            required
+            maxLength={128}
+            autoComplete="current-password"
+          />
+        </label>
+        {error && <p role="alert" className="note problem">{error}</p>}
+        <div>
+          <button className="btn" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk ke Admin Panel'}</button>
+        </div>
+      </form>
+
+      <details className="divider">
+        <summary className="muted" style={{ cursor: 'pointer' }}>Masuk dengan Kunci Akses Internal (Legacy)</summary>
+        <form className="blog-login" onSubmit={submitInternalKey} method="post" action="/api/admin/auth/login" style={{ marginTop: '.75rem' }}>
+          <label>Kunci akses internal<input name="key" type="password" required maxLength={1024} autoComplete="off" /></label>
+          {keyError && <p role="alert" className="note problem">{keyError}</p>}
+          <button className="btn secondary" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk dengan Kunci'}</button>
+        </form>
+      </details>
+    </div>
+  );
 }
 
 const fields = [

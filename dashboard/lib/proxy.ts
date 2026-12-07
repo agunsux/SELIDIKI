@@ -1,4 +1,6 @@
 import 'server-only';
+import { hasAdminSession } from './admin-session';
+import { getSessionCookieValue, SESSION_COOKIE_NAME } from './user-session';
 
 const noStore = { 'Cache-Control': 'private, no-store, max-age=0' };
 const radarCache = { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' };
@@ -58,12 +60,14 @@ async function upstream(
   bearer?: string,
   body?: string,
   clientIp?: string,
-  responseHeaders: Record<string, string> = noStore
+  responseHeaders: Record<string, string> = noStore,
+  useInternalAdminKey = false,
+  cookieHeader?: string
 ) {
   const key = internalApiKey();
   const base = process.env.SELIDIKI_API_BASE_URL?.trim();
   const publicReadOnly = method === 'GET' && (path === 'openapi.json' || path === 'radar' || path === 'stats/public');
-  if (!base || (!admin && !publicReadOnly && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
+  if (!base || (!admin && !publicReadOnly && !key) || (useInternalAdminKey && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
   let origin: URL;
   try { origin = new URL(base); }
   catch { return proxyError(503, 'LAYANAN_BELUM_SIAP'); }
@@ -74,7 +78,9 @@ async function upstream(
   try {
     const headers = new Headers({ Accept: 'application/json' });
     if (!admin && key) headers.set('X-API-Key', key);
+    if (useInternalAdminKey && key) headers.set('x-internal-api-key', key);
     if (bearer) headers.set('Authorization', bearer);
+    if (cookieHeader) headers.set('Cookie', cookieHeader);
     if (clientIp) headers.set('X-Forwarded-For', clientIp);
     if (body) headers.set('Content-Type', 'application/json');
     const res = await fetch(new URL(`/api/v1/${path}`, origin), {
@@ -122,7 +128,14 @@ export async function dispatch(req: Request, segments: string[]) {
   const patchQueue = method === 'PATCH' && admin && (topic === 'reports' || topic === 'disputes' || topic === 'api-keys') && segments.length === 3 && idPattern.test(id);
   const write = method === 'POST' && (consumer.has(segments.join('/')) || (admin && segments.length === 2 && (topic === 'merchants' || topic === 'api-keys')));
   if (!readQueue && !readAdminData && !patchQueue && !write) return proxyError(404, 'TIDAK_DITEMUKAN');
-  if (admin && !bearer) return proxyError(401, 'MASUK_DIPERLUKAN');
+  let useInternalAdminKey = false;
+  let cookieHeader: string | undefined;
+  if (admin && !bearer) {
+    if (!(await hasAdminSession())) return proxyError(401, 'MASUK_DIPERLUKAN');
+    useInternalAdminKey = true;
+    const sessionToken = await getSessionCookieValue();
+    if (sessionToken) cookieHeader = `${SESSION_COOKIE_NAME}=${encodeURIComponent(sessionToken)}`;
+  }
   const query = new URLSearchParams();
   if (readQueue) {
     const given = new URL(req.url).searchParams;
@@ -139,5 +152,15 @@ export async function dispatch(req: Request, segments: string[]) {
       return proxyError(status, status === 413 ? 'DATA_TERLALU_BESAR' : 'DATA_TIDAK_VALID');
     }
   }
-  return upstream(segments.join('/') + (query.size ? `?${query}` : ''), method, admin, bearer, body, clientIp);
+  return upstream(
+    segments.join('/') + (query.size ? `?${query}` : ''),
+    method,
+    admin,
+    bearer,
+    body,
+    clientIp,
+    noStore,
+    useInternalAdminKey,
+    cookieHeader
+  );
 }

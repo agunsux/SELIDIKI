@@ -4,6 +4,8 @@ const { getAuth } = require('firebase-admin/auth');
 const jwt = require('jsonwebtoken');
 const UserService = require('../services/userService');
 const ApiKeyService = require('../services/apiKeyService');
+const AuthService = require('../services/authService');
+const { extractSessionToken } = require('../utils/passwordAuth');
 
 function getJwtSecret() {
   return process.env.JWT_SECRET || 'selidiki_secret_key_change_in_production';
@@ -229,9 +231,133 @@ function requireRole(allowedRoles) {
   };
 }
 
+function sha256Digest(value) {
+  return crypto.createHash('sha256').update(String(value)).digest();
+}
+
+/**
+ * Unified admin protection middleware:
+ * Accepts valid x-internal-api-key, DB-backed admin session cookie/Bearer, or admin JWT.
+ */
+async function requireAdmin(req, res, next) {
+  res.setHeader('Cache-Control', 'private, no-store');
+
+  const internalKeyHeader = req.headers['x-internal-api-key'];
+  if (internalKeyHeader !== undefined) {
+    const expected = process.env.SELIDIKI_INTERNAL_API_KEY?.trim();
+    const actual = typeof internalKeyHeader === 'string' ? internalKeyHeader.trim() : '';
+    if (!expected) {
+      return res.status(503).json({
+        error: 'SERVICE_UNAVAILABLE',
+        message: 'Layanan belum dikonfigurasi.',
+        statusCode: 503,
+      });
+    }
+    if (!actual) {
+      return res.status(401).json({
+        error: 'UNAUTHORIZED',
+        message: 'Autentikasi diperlukan.',
+        statusCode: 401,
+      });
+    }
+    if (!crypto.timingSafeEqual(sha256Digest(actual), sha256Digest(expected))) {
+      return res.status(403).json({
+        error: 'FORBIDDEN',
+        message: 'Akses ditolak.',
+        statusCode: 403,
+      });
+    }
+
+    const extracted = extractSessionToken(req);
+    if (extracted?.token) {
+      try {
+        const session = await AuthService.authenticateSessionToken(extracted.token);
+        if (session?.user?.role === 'admin') {
+          req.user = {
+            uid: session.user.email,
+            userId: session.user.id,
+            email: session.user.email,
+            full_name: session.user.full_name,
+            role: 'admin',
+            authType: 'internal_api_key',
+          };
+          return next();
+        }
+      } catch {
+        // Fallback to internal-admin principal
+      }
+    }
+
+    req.user = {
+      uid: 'internal-admin',
+      role: 'admin',
+      authType: 'internal_api_key',
+    };
+    return next();
+  }
+
+  const extracted = extractSessionToken(req);
+  if (extracted?.token) {
+    try {
+      const session = await AuthService.authenticateSessionToken(extracted.token);
+      if (session) {
+        if (String(session.user.role || '').toLowerCase() !== 'admin') {
+          return res.status(403).json({
+            error: 'FORBIDDEN',
+            message: 'Akses khusus administrator.',
+            statusCode: 403,
+          });
+        }
+        req.user = {
+          uid: session.user.email,
+          userId: session.user.id,
+          email: session.user.email,
+          full_name: session.user.full_name,
+          role: 'admin',
+          authType: 'session',
+        };
+        return next();
+      }
+    } catch {
+      return res.status(401).json({
+        error: 'UNAUTHORIZED',
+        message: 'Proses autentikasi gagal.',
+        statusCode: 401,
+      });
+    }
+
+    if (extracted.source === 'bearer') {
+      try {
+        const decoded = await decodeAndVerifyToken(`Bearer ${extracted.token}`);
+        if (decoded) {
+          const hydrated = await hydrateUserRole(decoded);
+          if (String(hydrated.role || 'user').toLowerCase() !== 'admin') {
+            return res.status(403).json({
+              error: 'FORBIDDEN',
+              message: 'Hak akses tidak cukup.',
+              statusCode: 403,
+            });
+          }
+          req.user = hydrated;
+          return next();
+        }
+      } catch {
+        // Fall through to 401
+      }
+    }
+  }
+
+  return res.status(401).json({
+    error: 'UNAUTHORIZED',
+    message: 'Autentikasi diperlukan.',
+    statusCode: 401,
+  });
+}
+
 module.exports = {
   verifyFirebaseToken,
   authenticateUserOrApiKey,
   optionalAuth,
   requireRole,
+  requireAdmin,
 };

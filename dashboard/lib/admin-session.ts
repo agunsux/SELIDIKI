@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { cookies } from 'next/headers';
 import { getSiteOrigin } from './site-url';
 import { internalApiKey } from './proxy';
+import { getSessionUser, revokeSessionCookie } from './user-session';
 
 const name = '__Host-selidiki-editor';
 const ttl = 4 * 3600;
@@ -13,7 +14,14 @@ const signature = (payload: string, key: string) => createHmac('sha256', key).up
 
 export function validOrigin(req: Request) { return req.headers.get('origin') === getSiteOrigin(); }
 
-export async function hasAdminSession() {
+export type AdminIdentity = {
+  source: 'account' | 'internal_key';
+  email: string;
+  fullName: string;
+  id: number | null;
+};
+
+async function hasLegacyAdminCookie() {
   const key = credential();
   const value = (await cookies()).get(name)?.value;
   if (!key || !value || !/^\d{10}\.[\w-]{22}\.[\w-]{43}$/.test(value)) return false;
@@ -21,6 +29,31 @@ export async function hasAdminSession() {
   const now = Math.floor(Date.now() / 1000);
   return Number(expires) > now && Number(expires) <= now + ttl
     && timingSafeEqual(hash(mac), hash(signature(`${expires}.${nonce}`, key)));
+}
+
+export async function getAdminIdentity(): Promise<AdminIdentity | null> {
+  const user = await getSessionUser();
+  if (user && user.role === 'admin' && user.status === 'active') {
+    return {
+      source: 'account',
+      email: user.email,
+      fullName: user.full_name,
+      id: user.id,
+    };
+  }
+  if (await hasLegacyAdminCookie()) {
+    return {
+      source: 'internal_key',
+      email: 'admin@selidiki.id',
+      fullName: 'Administrator Internal',
+      id: null,
+    };
+  }
+  return null;
+}
+
+export async function hasAdminSession() {
+  return Boolean(await getAdminIdentity());
 }
 
 export async function loginAdmin(candidate: unknown) {
@@ -32,7 +65,10 @@ export async function loginAdmin(candidate: unknown) {
   return true;
 }
 
-export async function logoutAdmin() { (await cookies()).set(name, '', { ...options, maxAge: 0 }); }
+export async function logoutAdmin() {
+  (await cookies()).set(name, '', { ...options, maxAge: 0 });
+  await revokeSessionCookie();
+}
 
 let windowEnd = 0;
 let failures = 0;

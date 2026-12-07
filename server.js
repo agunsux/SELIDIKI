@@ -70,6 +70,7 @@ async function startUnifiedServer() {
   const { ensureSchema } = require('./backend/repositories');
 
   await ensureSchema();
+  await require('./backend/services/authService').ensurePrimaryAdmin();
 
   const nextModulePath = require.resolve('next', {
     paths: [__dirname, path.join(__dirname, 'dashboard')],
