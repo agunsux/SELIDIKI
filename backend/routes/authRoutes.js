@@ -120,6 +120,37 @@ router.get('/auth/me', async (req, res, next) => {
   }
 });
 
+router.post('/auth/change-password', loginLimiter, async (req, res, next) => {
+  try {
+    privateNoStore(res);
+    const extracted = extractSessionToken(req);
+    if (!extracted?.token) {
+      return res.status(401).json({
+        error: 'UNAUTHORIZED',
+        message: 'Autentikasi diperlukan.',
+        statusCode: 401,
+      });
+    }
+    const session = await AuthService.authenticateSessionToken(extracted.token);
+    if (!session) {
+      return res.status(401).json({
+        error: 'UNAUTHORIZED',
+        message: 'Sesi tidak valid atau telah berakhir.',
+        statusCode: 401,
+      });
+    }
+    const result = await AuthService.changePassword(session.user.id, req.body || {}, session.user);
+    const secure = shouldUseSecureCookie(req);
+    res.setHeader('Set-Cookie', buildSessionCookie(result.token, { secure, maxAge: SESSION_TTL_SECONDS }));
+    return res.status(200).json({
+      ok: true,
+      user: result.user,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/admin/users', requireAdmin, async (req, res, next) => {
   try {
     privateNoStore(res);

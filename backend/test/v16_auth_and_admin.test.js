@@ -275,4 +275,78 @@ describe('SELIDIKI v1.6 — User Sign Up, Log In & Admin Panel (admin@selidiki.i
     // Admin can also view existing admin routes (e.g. /admin/reports)
     await request(app).get('/api/v1/admin/reports').set('Cookie', adminCookie).expect(200);
   });
+
+  test('change-password enforces 12-char minimum for admin, revokes old sessions, rotates cookie, and trust-proxy emits Secure cookie', async () => {
+    app.set('trust proxy', 1);
+
+    await request(app).post('/api/v1/auth/change-password').send({
+      currentPassword: adminPassword,
+      newPassword: 'NewAdminPassword#2026',
+    }).expect(401);
+
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-Proto', 'https')
+      .send({ email: 'admin@selidiki.id', password: adminPassword })
+      .expect(200);
+
+    const setCookieHeader = Array.isArray(loginRes.headers['set-cookie'])
+      ? loginRes.headers['set-cookie'][0]
+      : loginRes.headers['set-cookie'];
+    expect(setCookieHeader).toContain('HttpOnly');
+    expect(setCookieHeader).toContain('SameSite=Lax');
+    expect(setCookieHeader).toContain('Secure');
+
+    const oldCookie = setCookieHeader.split(';')[0];
+
+    // Wrong currentPassword -> 401
+    await request(app)
+      .post('/api/v1/auth/change-password')
+      .set('Cookie', oldCookie)
+      .send({ currentPassword: 'WrongCurrentPassword', newPassword: 'NewAdminPassword#2026' })
+      .expect(401);
+
+    // Admin newPassword < 12 chars -> 400
+    await request(app)
+      .post('/api/v1/auth/change-password')
+      .set('Cookie', oldCookie)
+      .send({ currentPassword: adminPassword, newPassword: 'TooShort11!' })
+      .expect(400);
+
+    // Same password -> 400
+    await request(app)
+      .post('/api/v1/auth/change-password')
+      .set('Cookie', oldCookie)
+      .send({ currentPassword: adminPassword, newPassword: adminPassword })
+      .expect(400);
+
+    // Valid change -> 200, rotates cookie, revokes old cookie
+    const newAdminPassword = 'UpdatedAdminPassword#2026';
+    const changeRes = await request(app)
+      .post('/api/v1/auth/change-password')
+      .set('Cookie', oldCookie)
+      .set('X-Forwarded-Proto', 'https')
+      .send({ currentPassword: adminPassword, newPassword: newAdminPassword })
+      .expect(200);
+    expect(changeRes.body.ok).toBe(true);
+    const rotatedCookie = extractCookie(changeRes);
+    expect(rotatedCookie).not.toBe(oldCookie);
+
+    await request(app).get('/api/v1/auth/me').set('Cookie', oldCookie).expect(401);
+    await request(app).get('/api/v1/auth/me').set('Cookie', rotatedCookie).expect(200);
+
+    await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@selidiki.id', password: adminPassword })
+      .expect(401);
+
+    await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@selidiki.id', password: newAdminPassword })
+      .expect(200);
+
+    // ensurePrimaryAdmin with syncPassword revokes active sessions
+    await AuthService.ensurePrimaryAdmin({ password: 'CliResetAdminPassword#2026', syncPassword: true });
+    await request(app).get('/api/v1/auth/me').set('Cookie', rotatedCookie).expect(401);
+  });
 });

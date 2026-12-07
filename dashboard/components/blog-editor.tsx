@@ -37,7 +37,7 @@ export function BlogLogin({ title = 'Masuk Admin Panel (admin@selidiki.id)' }: {
     try {
       const res = await fetch('/api/v1/auth/login', {
         method: 'POST',
-        credentials: 'same-origin',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
@@ -49,6 +49,16 @@ export function BlogLogin({ title = 'Masuk Admin Panel (admin@selidiki.id)' }: {
       }
       if (data.role !== 'admin') {
         setError('Akun ini tidak memiliki hak akses administrator.');
+        setBusy(false);
+        return;
+      }
+      const checkMe = await fetch('/api/v1/auth/me', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!checkMe.ok) {
+        setError('Login berhasil tetapi sesi cookie gagal disimpan di browser. Pastikan cookie diizinkan lalu coba lagi.');
         setBusy(false);
         return;
       }

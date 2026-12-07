@@ -33,7 +33,7 @@ function readStdin() {
     process.stdin.on('data', (chunk) => {
       data += chunk;
     });
-    process.stdin.on('end', () => resolve(data.replace(/\r?\n$/, '')));
+    process.stdin.on('end', () => resolve(data.replace(/[\r\n]+$/, '')));
     process.stdin.on('error', reject);
   });
 }
@@ -74,6 +74,12 @@ async function main() {
       password = await readStdin();
       if (!password) {
         throw new Error('Password dari stdin kosong.');
+      }
+      if (password.length < 8) {
+        throw new Error('Password minimal 8 karakter.');
+      }
+      if (password.length < 12) {
+        console.warn('[manageAdminAccount] Peringatan: untuk keamanan admin disarankan minimal 12 karakter.');
       }
       syncPassword = true;
     } else if (values['sync-env']) {

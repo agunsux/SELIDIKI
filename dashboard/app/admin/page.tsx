@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AccountLogoutButton } from '@/components/account-actions';
+import { AdminPasswordCard } from '@/components/admin-password-card';
 import { AdminUsersPanel } from '@/components/admin-users-panel';
 import { BlogLogin } from '@/components/blog-editor';
 import { Moderation } from '@/components/moderation';
@@ -101,6 +102,8 @@ export default async function AdminPage() {
           <AccountLogoutButton label="Keluar Admin" redirectTo="/login" />
         </div>
       </section>
+
+      {admin.source === 'account' && <AdminPasswordCard />}
 
       <section className="stack" aria-label="Ringkasan sistem">
         <div className="kpi-grid">

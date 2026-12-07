@@ -55,7 +55,7 @@ export function AuthForm({ mode, nextPath }: { mode: 'login' | 'signup'; nextPat
       try {
         const res = await fetch('/api/v1/auth/signup', {
           method: 'POST',
-          credentials: 'same-origin',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ full_name: fullName, email, password }),
         });
@@ -65,8 +65,18 @@ export function AuthForm({ mode, nextPath }: { mode: 'login' | 'signup'; nextPat
           setBusy(false);
           return;
         }
+        const checkMe = await fetch('/api/v1/auth/me', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        if (!checkMe.ok) {
+          setError('Akun dibuat, namun sesi cookie gagal disimpan di browser. Pastikan cookie diizinkan lalu masuk ulang.');
+          setBusy(false);
+          return;
+        }
         window.dispatchEvent(new Event('selidiki-auth-changed'));
-        window.location.href = sanitizeNextPath(nextPath, '/account');
+        window.location.assign(sanitizeNextPath(nextPath, '/account'));
       } catch {
         setError('Koneksi terputus. Coba lagi.');
         setBusy(false);
@@ -78,19 +88,37 @@ export function AuthForm({ mode, nextPath }: { mode: 'login' | 'signup'; nextPat
     try {
       const res = await fetch('/api/v1/auth/login', {
         method: 'POST',
-        credentials: 'same-origin',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
       const data = (await res.json().catch(() => ({}))) as AuthResponse;
       if (!res.ok) {
-        setError(data.message || data.error || 'Email atau kata sandi salah.');
+        if (res.status === 401) {
+          setError(data.message || 'Email atau kata sandi salah.');
+        } else if (res.status === 403) {
+          setError(data.message || 'Akun Anda sedang dinonaktifkan.');
+        } else if (res.status === 429) {
+          setError(data.message || 'Terlalu banyak percobaan masuk. Coba lagi beberapa menit lagi.');
+        } else {
+          setError(data.message || data.error || 'Gagal masuk. Periksa kembali data Anda.');
+        }
+        setBusy(false);
+        return;
+      }
+      const checkMe = await fetch('/api/v1/auth/me', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!checkMe.ok) {
+        setError('Login berhasil tetapi sesi cookie gagal disimpan di browser. Pastikan cookie diizinkan lalu coba lagi.');
         setBusy(false);
         return;
       }
       window.dispatchEvent(new Event('selidiki-auth-changed'));
       const defaultDest = data.role === 'admin' ? '/admin' : '/account';
-      window.location.href = sanitizeNextPath(nextPath, defaultDest);
+      window.location.assign(sanitizeNextPath(nextPath, defaultDest));
     } catch {
       setError('Koneksi terputus. Coba lagi.');
       setBusy(false);

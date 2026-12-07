@@ -120,6 +120,9 @@ async function ensurePrimaryAdmin({ password, syncPassword = false } = {}) {
   if (Object.keys(patch).length > 0) {
     patch.updated_at = now;
     const updated = await authRepo.updateUser(existing.id, patch);
+    if (passwordUpdated) {
+      await authRepo.revokeSessionsByUserId(existing.id, now);
+    }
     return { created: false, passwordUpdated, user: sanitizeUser(updated) };
   }
 
@@ -305,6 +308,59 @@ async function updateUserByAdmin(rawId, payload = {}, actor = {}) {
   return sanitizeUser(updated);
 }
 
+async function changePassword(userId, payload = {}, actor = {}) {
+  const user = await authRepo.findUserById(userId);
+  if (!user) {
+    throw new NotFoundError('Pengguna tidak ditemukan.', 'USER_NOT_FOUND');
+  }
+  if (user.status !== 'active') {
+    throw new ForbiddenError('Akun tidak aktif.', 'ACCOUNT_SUSPENDED');
+  }
+
+  const currentPassword = payload.currentPassword ?? payload.current_password;
+  const newPassword = payload.newPassword ?? payload.new_password;
+
+  if (typeof currentPassword !== 'string' || !currentPassword.length || currentPassword.length > 128) {
+    throw new ValidationError('Kata sandi saat ini wajib diisi.', 'INVALID_CURRENT_PASSWORD');
+  }
+  if (!verifyPassword(currentPassword, user.password_hash)) {
+    throw new UnauthorizedError('Kata sandi saat ini salah.', 'INVALID_CURRENT_PASSWORD');
+  }
+
+  const minLength = user.role === 'admin' ? 12 : 8;
+  if (typeof newPassword !== 'string' || newPassword.length < minLength || newPassword.length > 128) {
+    throw new ValidationError(
+      `Kata sandi baru harus terdiri dari ${minLength} hingga 128 karakter.`,
+      'INVALID_NEW_PASSWORD'
+    );
+  }
+  if (newPassword === currentPassword) {
+    throw new ValidationError('Kata sandi baru tidak boleh sama dengan kata sandi saat ini.', 'PASSWORD_UNCHANGED');
+  }
+
+  const now = new Date().toISOString();
+  const updated = await authRepo.updateUser(user.id, {
+    password_hash: hashPassword(newPassword),
+    updated_at: now,
+  });
+
+  await authRepo.revokeSessionsByUserId(user.id, now);
+
+  try {
+    await moderationAuditRepo.insert({
+      action: 'PASSWORD_CHANGED',
+      actorId: actor?.email || user.email,
+      targetType: 'user',
+      targetId: String(user.id),
+      details: { email: user.email },
+    });
+  } catch {
+    // Audit logging is best-effort
+  }
+
+  return createSessionForUser(updated || user);
+}
+
 module.exports = {
   PRIMARY_ADMIN_EMAIL,
   normalizeEmail,
@@ -318,4 +374,5 @@ module.exports = {
   authenticateSessionToken,
   listUsersForAdmin,
   updateUserByAdmin,
+  changePassword,
 };
