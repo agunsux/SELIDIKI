@@ -2,8 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Bar } from '@/components/risk';
-import { categories, type RadarSummary } from '@/lib/contracts';
-import { readRadarSummary } from '@/lib/proxy';
+import { categories, type PublicStats, type RadarSummary } from '@/lib/contracts';
+import { readPublicStats, readRadarSummary } from '@/lib/proxy';
+import {
+  buildBreadcrumbSchema,
+  buildDatasetSchema,
+  serializeJsonLd,
+} from '@/lib/seo-schema';
+import { getSiteOrigin } from '@/lib/site-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,12 +60,43 @@ async function loadRadar(): Promise<{ data: RadarSummary; live: boolean }> {
 
 export default async function RadarPage() {
   await connection();
-  const { data, live } = await loadRadar();
+  const origin = getSiteOrigin();
+  const canonical = `${origin}/radar`;
+  const [{ data, live }, publicStats] = await Promise.all([
+    loadRadar(),
+    readPublicStats()
+      .then(async (res) => (res.ok ? ((await res.json()) as PublicStats) : null))
+      .catch(() => null),
+  ]);
   const maxCat = Math.max(1, ...data.topCategories.map((c) => c.count));
   const maxSig = Math.max(1, ...data.topSignals.map((s) => s.count));
 
+  const localTotal = publicStats?.by_scope?.indonesia_local.total ?? publicStats?.by_type.illegal_entity ?? 0;
+  const globalTotal = publicStats?.by_scope?.global_threat_intel.total ?? publicStats?.by_type.url_domain ?? 0;
+
+  const schema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      buildDatasetSchema({
+        origin,
+        id: 'radar-modus-dataset',
+        name: 'Radar Modus Penipuan Digital & Indikator Ancaman — SELIDIKI Indonesia',
+        description:
+          'Statistik agregat anonim tren kategori penipuan Indonesia, sinyal pesan berbahaya, data resmi OJK Satgas PASTI, dan indikator threat-intel global.',
+        url: canonical,
+        keywords: ['radar modus penipuan', 'statistik penipuan digital', 'OJK Satgas PASTI', 'phishing Indonesia'],
+        dateModified: publicStats?.last_updated_at || data.generatedAt,
+      }),
+      buildBreadcrumbSchema([
+        [origin, 'Beranda'],
+        [canonical, 'Radar Modus'],
+      ]),
+    ],
+  };
+
   return (
     <div className="stack">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }} />
       <header className="section-head">
         <p className="eyebrow">Radar Modus · Agregat Anonim</p>
         <h1>Tren Indikasi Risiko Publik</h1>
@@ -169,11 +206,30 @@ export default async function RadarPage() {
         </section>
       )}
 
+      <section className="pair" aria-label="Pemisahan Data Lokal Indonesia vs Indikator Global">
+        <article className="paper-card stack">
+          <p className="eyebrow">Data Lokal &amp; Resmi Indonesia</p>
+          <h3>{localTotal.toLocaleString('id-ID')} entitas lokal &amp; regulator</h3>
+          <p className="muted">
+            Mencakup daftar <Link href="/pinjol-ilegal" className="text-link">OJK Satgas PASTI</Link> dan laporan komunitas terindeks HMAC-SHA256.
+          </p>
+        </article>
+        <article className="paper-card stack">
+          <p className="eyebrow">Indikator Ancaman Global</p>
+          <h3>{globalTotal.toLocaleString('id-ID')} URL &amp; domain terbuka</h3>
+          <p className="muted">
+            Berasal dari feed threat-intel global berlisensi publik (URLhaus, OpenPhish, PhishTank, Malware-Filter, Phishing.Database, dan Web3 blocklist).
+          </p>
+        </article>
+      </section>
+
       <section className="note">
         <p>{data.privacyNotice}</p>
         <div className="form-actions" style={{ marginTop: '0.65rem' }}>
           <Link className="btn" href="/check">Cek Nomor / Pesan Sekarang</Link>
+          <Link className="btn secondary" href="/pinjol-ilegal">Direktori Pinjol Ilegal OJK</Link>
           <Link className="btn secondary" href="/modus">Baca Panduan Modus</Link>
+          <Link className="btn secondary" href="/metodologi">Metodologi Skor</Link>
           <Link className="btn secondary" href="/privacy">Kebijakan Privasi UU PDP</Link>
         </div>
       </section>

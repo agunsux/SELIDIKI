@@ -7,6 +7,9 @@ import { Moderation } from '@/components/moderation';
 import { WhatsAppMonitor } from '@/components/whatsapp-monitor';
 import { getAdminIdentity } from '@/lib/admin-session';
 import { blogApi } from '@/lib/blog-api';
+import type { PublicStats } from '@/lib/contracts';
+import { modusCatalog } from '@/lib/modus-catalog';
+import { readOjkDirectory } from '@/lib/ojk-api';
 import { readPublicStats } from '@/lib/proxy';
 
 export const metadata: Metadata = {
@@ -14,13 +17,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';
-
-type PublicStats = {
-  totalTrackedEntities?: number;
-  ojkEntitiesCount?: number;
-  phishTankUrlCount?: number;
-  verifiedMerchantsCount?: number;
-};
 
 type BlogSummary = {
   counts?: {
@@ -57,6 +53,7 @@ export default async function AdminPage() {
 
   let publicStats: PublicStats | null = null;
   let blogSummary: BlogSummary | null = null;
+  const ojkDir = await readOjkDirectory({ limit: 300 });
 
   try {
     const statsRes = await readPublicStats();
@@ -73,6 +70,15 @@ export default async function AdminPage() {
   }
 
   const fmt = new Intl.NumberFormat('id-ID');
+  const localTotal = publicStats?.by_scope?.indonesia_local.total ?? publicStats?.by_type.illegal_entity ?? 0;
+  const globalTotal = publicStats?.by_scope?.global_threat_intel.total ?? publicStats?.by_type.url_domain ?? 0;
+  const ojkPagesCount = ojkDir?.total ?? 0;
+  const modusPagesCount = modusCatalog.length;
+  const blogPublishedCount = blogSummary?.counts?.published ?? 0;
+  const blogScheduledCount = blogSummary?.counts?.scheduled ?? 0;
+  const corePublicCount = 14;
+  const totalSitemapUrls = corePublicCount + ojkPagesCount + modusPagesCount + blogPublishedCount;
+  const indexNowConfigured = Boolean(process.env.INDEXNOW_KEY?.trim());
 
   return (
     <div className="stack">
@@ -99,20 +105,68 @@ export default async function AdminPage() {
       <section className="stack" aria-label="Ringkasan sistem">
         <div className="kpi-grid">
           <article className="kpi-card">
-            <span className="eyebrow">Entitas Terpantau</span>
-            <strong className="kpi-value">{fmt.format(publicStats?.totalTrackedEntities ?? 0)}</strong>
-            <span className="kpi-sub">OJK PASTI: {fmt.format(publicStats?.ojkEntitiesCount ?? 0)}</span>
+            <span className="eyebrow">Total Indikator Aktif</span>
+            <strong className="kpi-value">{fmt.format(publicStats?.total_indicators ?? 0)}</strong>
+            <span className="kpi-sub">Lokal ID: {fmt.format(localTotal)} · Global: {fmt.format(globalTotal)}</span>
           </article>
           <article className="kpi-card">
-            <span className="eyebrow">URL / PhishTank</span>
-            <strong className="kpi-value">{fmt.format(publicStats?.phishTankUrlCount ?? 0)}</strong>
-            <span className="kpi-sub">Usaha terverifikasi: {fmt.format(publicStats?.verifiedMerchantsCount ?? 0)}</span>
+            <span className="eyebrow">OJK Satgas PASTI</span>
+            <strong className="kpi-value">{fmt.format(publicStats?.by_type.illegal_entity ?? 0)}</strong>
+            <span className="kpi-sub">Direktori /pinjol-ilegal: {fmt.format(ojkPagesCount)} entitas</span>
           </article>
           <article className="kpi-card">
             <span className="eyebrow">Artikel Blog</span>
             <strong className="kpi-value">{fmt.format(blogSummary?.counts?.total ?? 0)}</strong>
             <span className="kpi-sub">
-              Terbit: {fmt.format(blogSummary?.counts?.published ?? 0)} · Terjadwal: {fmt.format(blogSummary?.counts?.scheduled ?? 0)}
+              Terbit: {fmt.format(blogPublishedCount)} · Terjadwal: {fmt.format(blogScheduledCount)}
+            </span>
+          </article>
+        </div>
+      </section>
+
+      <section className="paper-card stack" aria-labelledby="seo-geo-audit-title">
+        <div className="form-actions" style={{ justifyContent: 'space-between' }}>
+          <div>
+            <p className="eyebrow">Mesin Pertumbuhan Organik · Audit</p>
+            <h2 id="seo-geo-audit-title">SEO &amp; GEO Readiness (v1.7)</h2>
+          </div>
+          <div className="form-actions">
+            <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="btn secondary">
+              sitemap.xml ↗
+            </a>
+            <a href="/llms.txt" target="_blank" rel="noopener noreferrer" className="btn secondary">
+              llms.txt ↗
+            </a>
+            <a href="/feed.xml" target="_blank" rel="noopener noreferrer" className="btn secondary">
+              feed.xml ↗
+            </a>
+          </div>
+        </div>
+        <div className="kpi-grid">
+          <article className="kpi-card">
+            <span className="eyebrow">Estimasi URL Sitemap</span>
+            <strong className="kpi-value">{fmt.format(totalSitemapUrls)}</strong>
+            <span className="kpi-sub">
+              Core {corePublicCount} + OJK {ojkPagesCount} + Modus {modusPagesCount} + Blog {blogPublishedCount}
+            </span>
+          </article>
+          <article className="kpi-card">
+            <span className="eyebrow">Cakupan Data Jujur</span>
+            <strong className="kpi-value">{fmt.format(localTotal)}</strong>
+            <span className="kpi-sub">
+              Data Lokal ID vs {fmt.format(globalTotal)} Indikator Global
+            </span>
+          </article>
+          <article className="kpi-card">
+            <span className="eyebrow">GEO &amp; RSS Endpoints</span>
+            <strong className="kpi-value">AKTIF</strong>
+            <span className="kpi-sub">/llms.txt · /llms-full.txt · /feed.xml · robots.txt</span>
+          </article>
+          <article className="kpi-card">
+            <span className="eyebrow">IndexNow Ping</span>
+            <strong className="kpi-value">{indexNowConfigured ? 'SIAP' : 'OPSIONAL'}</strong>
+            <span className="kpi-sub">
+              {indexNowConfigured ? 'INDEXNOW_KEY terpasang di server' : 'Set INDEXNOW_KEY untuk ping otomatis'}
             </span>
           </article>
         </div>

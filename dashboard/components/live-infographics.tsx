@@ -2,19 +2,22 @@ import Link from 'next/link';
 import type { PublicStats } from '@/lib/contracts';
 
 const SOURCE_COLORS: Record<string, string> = {
+  ojk_satgas_pasti: '#c77c1a',
+  community: '#9b4429',
+  curated_seed: '#5c7c89',
   urlhaus_abuse_ch: '#12342d',
   phishtank: '#3b7a57',
   openphish: '#74a03a',
-  ojk_satgas_pasti: '#c77c1a',
-  curated_seed: '#5c7c89',
-  community: '#9b4429',
+  threatfox_abuse_ch: '#24594d',
+  phishing_database: '#4e8a42',
+  crypto_scam_domains: '#7a6328',
 };
 
 const SOURCE_TYPE_BADGE: Record<string, string> = {
-  threat_feed: 'Umpan Publik',
-  regulatory_list: 'Daftar OJK',
-  curated_seed: 'Kurasi Publik',
-  community: 'Komunitas',
+  threat_feed: 'Global Threat-Intel',
+  regulatory_list: 'Resmi Indonesia (OJK)',
+  curated_seed: 'Lokal Indonesia',
+  community: 'Komunitas Indonesia',
 };
 
 function formatSyncDate(iso: string | null): string {
@@ -47,6 +50,9 @@ export function LiveInfographics({ stats, live, whatsappUrl }: LiveInfographicsP
     (stats?.by_type.phone ?? 0) +
     (stats?.by_type.bank_account ?? 0) +
     (stats?.total_community_reports ?? 0);
+
+  const localTotal = stats?.by_scope?.indonesia_local.total ?? ojkCount + (stats?.by_type.phone ?? 0) + (stats?.by_type.bank_account ?? 0);
+  const globalTotal = stats?.by_scope?.global_threat_intel.total ?? urlDomainCount;
 
   const sources = stats?.by_source ?? [];
   const totalSourceRecords = sources.reduce((sum, s) => sum + s.count, 0);
@@ -123,6 +129,23 @@ export function LiveInfographics({ stats, live, whatsappUrl }: LiveInfographicsP
             <small> / {sources.length || 6}</small>
           </strong>
           <span className="kpi-sub">Feed publik gratis &amp; daftar otoritas</span>
+        </article>
+      </div>
+
+      <div className="pair" aria-label="Pemisahan data lokal Indonesia dan indikator global">
+        <article className="paper-card stack">
+          <p className="eyebrow">Cakupan 01 · Data Lokal &amp; Resmi Indonesia</p>
+          <h3>{localTotal.toLocaleString('id-ID')} entitas lokal &amp; regulator</h3>
+          <p className="muted">
+            Berasal dari rilis resmi <Link href="/pinjol-ilegal" className="text-link">OJK Satgas PASTI</Link> ({ojkCount.toLocaleString('id-ID')} catatan) serta laporan komunitas yang di-hash dengan <code>HMAC-SHA256</code>.
+          </p>
+        </article>
+        <article className="paper-card stack">
+          <p className="eyebrow">Cakupan 02 · Indikator Ancaman Global</p>
+          <h3>{globalTotal.toLocaleString('id-ID')} URL &amp; domain siber terbuka</h3>
+          <p className="muted">
+            Diambil dari open threat-intel feeds publik (URLhaus, OpenPhish, PhishTank, Malware-Filter, Phishing.Database, dan Web3 blocklist) sebagai peringatan dini tautan berbahaya — bukan data pelaporan lokal Indonesia.
+          </p>
         </article>
       </div>
 

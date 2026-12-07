@@ -36,7 +36,19 @@ export default async function Page({ params }: Props) {
   ] };
   return <><nav className="blog-actions" aria-label="Jejak navigasi"><Link href="/blog">← Semua panduan</Link></nav>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
+    <aside className="note" style={{ marginBottom: '1rem' }} aria-label="Ringkasan cepat artikel">
+      <p><strong>Ringkasan Cepat (TL;DR):</strong> {post.excerpt}</p>
+    </aside>
     <BlogArticle post={post} canonical={canonical} />
+    <section className="paper-card stack" style={{ marginTop: '1.2rem' }} aria-label="Direktori dan panduan terkait">
+      <h2>Direktori &amp; Panduan Terkait</h2>
+      <div className="form-actions">
+        <Link href="/check" className="btn accent">Cek Nomor / Tautan / Pesan</Link>
+        <Link href="/pinjol-ilegal" className="btn secondary">Direktori Pinjol Ilegal OJK</Link>
+        <Link href="/modus" className="btn secondary">Ensiklopedia Modus</Link>
+        <Link href="/metodologi" className="btn secondary">Metodologi Skor</Link>
+      </div>
+    </section>
     <BotStrip whatsappUrl={getBotLinks().whatsappUrl} />
   </>;
 }

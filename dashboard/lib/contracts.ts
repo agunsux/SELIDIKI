@@ -44,6 +44,7 @@ export type PublicStatsSource = {
   source: string;
   label: string;
   source_type: string;
+  scope?: 'indonesia_local' | 'global_threat_intel';
   count: number;
   last_synced_at: string | null;
   status: string;
@@ -66,6 +67,21 @@ export type PublicStats = {
     message_pattern: number;
   };
   by_source: PublicStatsSource[];
+  by_scope?: {
+    indonesia_local: {
+      label: string;
+      total: number;
+      ojk_satgas_pasti: number;
+      community: number;
+      curated_seed: number;
+      sources: PublicStatsSource[];
+    };
+    global_threat_intel: {
+      label: string;
+      total: number;
+      sources: PublicStatsSource[];
+    };
+  };
   top_categories: PublicStatsCategory[];
   last_updated_at: string | null;
 };

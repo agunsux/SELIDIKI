@@ -32,6 +32,7 @@ const WaitlistService = require('../services/waitlistService');
 const RadarService = require('../services/radarService');
 const PublicStatsService = require('../services/publicStatsService');
 const UniversalSearchService = require('../services/universalSearchService');
+const OjkDirectoryService = require('../services/ojkDirectoryService');
 const { ValidationError } = require('../utils/errors');
 
 function timingSafeCompare(candidate, expected) {
@@ -161,6 +162,51 @@ router.get('/stats/public', publicStatsLimiter, async (req, res, next) => {
       .json(stats);
   } catch (err) {
     next(err);
+  }
+});
+
+/**
+ * GET /api/v1/public/ojk-entities
+ * Auth: Public (rate-limited, cached)
+ * Returns curated official OJK Satgas PASTI illegal entity directory for /pinjol-ilegal.
+ */
+router.get('/public/ojk-entities', publicStatsLimiter, (req, res, next) => {
+  try {
+    const result = OjkDirectoryService.listEntities({
+      category: req.query.category,
+      q: req.query.q,
+      limit: req.query.limit,
+      offset: req.query.offset,
+    });
+    res
+      .set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
+      .status(200)
+      .json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/v1/public/ojk-entities/:slug
+ * Auth: Public (rate-limited, cached)
+ */
+router.get('/public/ojk-entities/:slug', publicStatsLimiter, (req, res, next) => {
+  try {
+    const result = OjkDirectoryService.getEntityBySlug(req.params.slug);
+    if (!result) {
+      return res.set('Cache-Control', 'private, no-store').status(404).json({
+        error: 'OJK_ENTITY_NOT_FOUND',
+        message: 'Entitas OJK Satgas PASTI tidak ditemukan.',
+        statusCode: 404,
+      });
+    }
+    return res
+      .set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
+      .status(200)
+      .json(result);
+  } catch (err) {
+    return next(err);
   }
 });
 

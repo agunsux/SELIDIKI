@@ -129,7 +129,8 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
 
   test('ingests URLhaus, OpenPhish, PhishTank (gzipped CSV), and OJK Satgas PASTI idempotently with deduplication and sync_runs logs', async () => {
     const mockFetch = createMockFetch();
-    const firstRun = await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: mockFetch });
+    const v14Sources = ['ojk_satgas_pasti', 'openphish', 'urlhaus_abuse_ch', 'phishtank'];
+    const firstRun = await ThreatFeedSyncService.syncAllFeeds({ sources: v14Sources, fetchImpl: mockFetch });
 
     expect(firstRun.sourcesAttempted).toBe(4);
     expect(firstRun.sourcesSucceeded).toBe(4);
@@ -148,7 +149,7 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
     const countAfterFirst = Number((await testDb('entities').count('* as cnt').first()).cnt);
 
     // Second run must deduplicate cleanly: 0 new rows, all updates
-    const secondRun = await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: mockFetch });
+    const secondRun = await ThreatFeedSyncService.syncAllFeeds({ sources: v14Sources, fetchImpl: mockFetch });
     const countAfterSecond = Number((await testDb('entities').count('* as cnt').first()).cnt);
     expect(secondRun.totalIngested).toBe(0);
     expect(secondRun.totalUpdated).toBe(countAfterFirst);
@@ -161,7 +162,10 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
 
   test('falls back cleanly to URLhaus mirror on 410 Gone and gracefully skips PhishTank on 429 without failing other feeds', async () => {
     const mockFetch = createMockFetch({ phishTankStatus: 429, urlhausCsvGone: true });
-    const outcome = await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: mockFetch });
+    const outcome = await ThreatFeedSyncService.syncAllFeeds({
+      sources: ['ojk_satgas_pasti', 'openphish', 'urlhaus_abuse_ch', 'phishtank'],
+      fetchImpl: mockFetch,
+    });
 
     expect(outcome.sourcesAttempted).toBe(4);
     expect(outcome.sourcesSucceeded).toBe(3);
@@ -176,7 +180,10 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
   });
 
   test('GET /api/v1/stats/public returns 100% real SQLite aggregates with Cache-Control header and zero PII', async () => {
-    await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: createMockFetch() });
+    await ThreatFeedSyncService.syncAllFeeds({
+      sources: ['ojk_satgas_pasti', 'openphish', 'urlhaus_abuse_ch', 'phishtank'],
+      fetchImpl: createMockFetch(),
+    });
     PublicStatsService.clearCache();
 
     const res = await request(app).get('/api/v1/stats/public');
@@ -196,7 +203,10 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
   });
 
   test('POST /api/v1/search/universal resolves URL, bare domain, OJK entity partial/exact name, unmatched neutral entity, phone, bank, and chat', async () => {
-    await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: createMockFetch() });
+    await ThreatFeedSyncService.syncAllFeeds({
+      sources: ['ojk_satgas_pasti', 'openphish', 'urlhaus_abuse_ch', 'phishtank'],
+      fetchImpl: createMockFetch(),
+    });
 
     const search = (query) =>
       request(app)

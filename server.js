@@ -65,6 +65,8 @@ function isBackendPath(pathname) {
   );
 }
 
+const { validateIndexNowKey } = require('./backend/utils/indexNow');
+
 async function startUnifiedServer() {
   const backendApp = require('./backend/server');
   const { ensureSchema } = require('./backend/repositories');
@@ -86,12 +88,23 @@ async function startUnifiedServer() {
   await nextApp.prepare();
   const nextHandler = nextApp.getRequestHandler();
 
+  const indexNowKey = validateIndexNowKey(process.env.INDEXNOW_KEY);
+
   const server = http.createServer((req, res) => {
     let pathname = '/';
     try {
       pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
     } catch {
       pathname = '/';
+    }
+
+    if (indexNowKey && req.method === 'GET' && pathname === `/${indexNowKey}.txt`) {
+      res.writeHead(200, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600',
+      });
+      res.end(indexNowKey);
+      return;
     }
 
     if (isBackendPath(pathname)) {

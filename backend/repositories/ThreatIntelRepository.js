@@ -15,12 +15,15 @@ const sqliteDb = require('./sqliteDb');
 const CHUNK_SIZE = 400;
 
 const SOURCE_CATALOG = Object.freeze([
-  { source: 'urlhaus_abuse_ch', label: 'URLhaus (abuse.ch)', sourceType: 'threat_feed' },
-  { source: 'openphish', label: 'OpenPhish Community', sourceType: 'threat_feed' },
-  { source: 'phishtank', label: 'PhishTank Verified', sourceType: 'threat_feed' },
-  { source: 'ojk_satgas_pasti', label: 'OJK Satgas PASTI', sourceType: 'regulatory_list' },
-  { source: 'curated_seed', label: 'Kurasi Publik', sourceType: 'curated_seed' },
-  { source: 'community', label: 'Laporan Komunitas', sourceType: 'community' },
+  { source: 'ojk_satgas_pasti', label: 'OJK Satgas PASTI', sourceType: 'regulatory_list', scope: 'indonesia_local' },
+  { source: 'community', label: 'Laporan Komunitas', sourceType: 'community', scope: 'indonesia_local' },
+  { source: 'curated_seed', label: 'Kurasi Publik', sourceType: 'curated_seed', scope: 'indonesia_local' },
+  { source: 'urlhaus_abuse_ch', label: 'URLhaus (abuse.ch)', sourceType: 'threat_feed', scope: 'global_threat_intel' },
+  { source: 'openphish', label: 'OpenPhish Community', sourceType: 'threat_feed', scope: 'global_threat_intel' },
+  { source: 'phishtank', label: 'PhishTank Verified', sourceType: 'threat_feed', scope: 'global_threat_intel' },
+  { source: 'threatfox_abuse_ch', label: 'ThreatFox / Malware-Filter', sourceType: 'threat_feed', scope: 'global_threat_intel' },
+  { source: 'phishing_database', label: 'Phishing.Database Active', sourceType: 'threat_feed', scope: 'global_threat_intel' },
+  { source: 'crypto_scam_domains', label: 'Crypto & Web3 Scam Blocklist', sourceType: 'threat_feed', scope: 'global_threat_intel' },
 ]);
 
 const CATEGORY_LABELS = Object.freeze({
@@ -414,6 +417,7 @@ class ThreatIntelRepository {
         source: meta.source,
         label: meta.label,
         source_type: meta.sourceType,
+        scope: meta.scope,
         count,
         last_synced_at: lastSynced,
         status,
@@ -427,12 +431,31 @@ class ThreatIntelRepository {
           source: src,
           label: src,
           source_type: 'threat_feed',
+          scope: 'global_threat_intel',
           count: cnt,
           last_synced_at: sourceUpdatedMap.get(src) || null,
           status: 'ACTIVE',
         });
       }
     }
+
+    const indonesiaLocalSources = bySource.filter((s) => s.scope === 'indonesia_local');
+    const globalThreatSources = bySource.filter((s) => s.scope === 'global_threat_intel');
+    const byScope = {
+      indonesia_local: {
+        label: 'Data Lokal & Resmi Indonesia',
+        total: indonesiaLocalSources.reduce((sum, s) => sum + s.count, 0),
+        ojk_satgas_pasti: sourceCountMap.get('ojk_satgas_pasti') || 0,
+        community: sourceCountMap.get('community') || 0,
+        curated_seed: sourceCountMap.get('curated_seed') || 0,
+        sources: indonesiaLocalSources,
+      },
+      global_threat_intel: {
+        label: 'Indikator Ancaman Global',
+        total: globalThreatSources.reduce((sum, s) => sum + s.count, 0),
+        sources: globalThreatSources,
+      },
+    };
 
     const totalIndicators = entityTotal + byType.message_pattern;
     const denominator = Math.max(1, entityTotal);
@@ -453,6 +476,7 @@ class ThreatIntelRepository {
       total_community_reports: Number(reportsCountRow?.cnt || 0),
       by_type: byType,
       by_source: bySource,
+      by_scope: byScope,
       top_categories: topCategories,
       last_updated_at: latestTimestamp,
     };

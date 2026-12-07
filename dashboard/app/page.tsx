@@ -7,10 +7,17 @@ import { QuickCheck } from '@/components/quick-check';
 import { getBotLinks } from '@/lib/bot-links';
 import type { PublicStats } from '@/lib/contracts';
 import { readPublicStats } from '@/lib/proxy';
+import {
+  buildOrganizationSchema,
+  buildWebApplicationSchema,
+  buildWebsiteSchema,
+  serializeJsonLd,
+} from '@/lib/seo-schema';
+import { getSiteOrigin } from '@/lib/site-url';
 import './landing.css';
 
 export const metadata: Metadata = {
-  title: 'SELIDIKI — Pusat Pencarian & Deteksi Penipuan Digital Indonesia',
+  title: 'SELIDIKI — Pusat Cek Penipuan, Pinjol Ilegal OJK & Link Phishing Indonesia',
   description:
     'Cari link phishing, malware .APK, pinjol & investasi ilegal OJK Satgas PASTI, nomor HP, rekening bank, atau pindai chat mencurigakan dengan data live transparan.',
   alternates: { canonical: '/' },
@@ -34,13 +41,24 @@ export default async function Home() {
     merchant && merchant.length <= 100 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(merchant)
       ? merchant
       : 'contoh';
+  const origin = getSiteOrigin();
   const [{ stats, live }, { telegramUrl, whatsappUrl }] = await Promise.all([
     loadPublicStats(),
     Promise.resolve(getBotLinks()),
   ]);
 
+  const schema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      buildOrganizationSchema(origin),
+      buildWebsiteSchema(origin),
+      buildWebApplicationSchema(origin),
+    ],
+  };
+
   return (
     <div className="landing">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }} />
       <section className="landing-hero landing-hero-hub" aria-labelledby="landing-title">
         <div className="landing-intro">
           <p className="landing-kicker">
@@ -68,9 +86,10 @@ export default async function Home() {
 
           <p className="landing-footnote">
             100% Gratis Public Beta <span aria-hidden>·</span> Tanpa unggah kontak{' '}
-            <span aria-hidden>·</span> <Link href="/check">Alat Cek Lanjutan ↗</Link>{' '}
+            <span aria-hidden>·</span> <Link href="/pinjol-ilegal">Direktori OJK ↗</Link>{' '}
+            <span aria-hidden>·</span> <Link href="/modus">Ensiklopedia Modus ↗</Link>{' '}
+            <span aria-hidden>·</span> <Link href="/metodologi">Metodologi Skor ↗</Link>{' '}
             <span aria-hidden>·</span> <Link href="/radar">Radar Modus ↗</Link>{' '}
-            <span aria-hidden>·</span> <Link href="/pricing">Paket Pro &amp; UMKM ↗</Link>{' '}
             <span aria-hidden>·</span> <Link href="/privacy">Privasi UU PDP ↗</Link>
           </p>
         </div>
@@ -92,6 +111,9 @@ export default async function Home() {
             </p>
             <div className="track-links">
               <Link href="/check">Alat Cek Lanjutan ↗</Link>
+              <Link href="/pinjol-ilegal">Direktori Pinjol Ilegal OJK ↗</Link>
+              <Link href="/modus">Ensiklopedia Modus ↗</Link>
+              <Link href="/metodologi">Metodologi Skor ↗</Link>
               <Link href="/radar">Radar Modus ↗</Link>
               <Link href="/lapor">Buat Laporan ↗</Link>
             </div>

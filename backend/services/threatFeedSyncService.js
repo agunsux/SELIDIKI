@@ -246,6 +246,209 @@ function parsePhishTankCsv(rawText, { maxItems = 15000 } = {}) {
 }
 
 /**
+ * Parse ThreatFox (CSV/JSON) OR Malware-Filter phishing domain list (`threatfox_abuse_ch`).
+ */
+function parseThreatFoxPayload(rawText, { maxItems = 5000 } = {}) {
+  const text = String(rawText || '').trim();
+  if (!text) return { fetched: 0, records: [] };
+
+  const records = [];
+  let fetched = 0;
+  const seen = new Set();
+
+  if (text.startsWith('{') || text.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(text);
+      const entries = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.data)
+          ? parsed.data
+          : Object.values(parsed || {}).flat();
+
+      for (const item of entries) {
+        if (!item || typeof item !== 'object') continue;
+        const ioc = String(item.ioc || item.ioc_value || item.url || item.domain || '').trim();
+        const iocType = String(item.ioc_type || '').toLowerCase();
+        if (!ioc || (iocType && !['url', 'domain', 'ip:port'].includes(iocType))) continue;
+        fetched++;
+        if (records.length >= maxItems) continue;
+        try {
+          const norm = EntityNormalizer.normalizeUrlOrDomain(ioc);
+          if (seen.has(norm.lookupHash)) continue;
+          seen.add(norm.lookupHash);
+          records.push({
+            entityType: 'URL_DOMAIN',
+            lookupHash: norm.lookupHash,
+            maskedDisplay: norm.maskedDisplay,
+            riskScore: 78,
+            primaryCategory: /\.apk\b/i.test(ioc) ? 'phishing_apk' : 'malware_url',
+            sourceType: 'threat_feed',
+            sourceName: 'threatfox_abuse_ch',
+            normalizedDomain: norm.domain,
+            externalRef: String(item.reference || 'https://threatfox.abuse.ch/').slice(0, 255),
+            lastSeenAt: String(item.first_seen_utc || item.first_seen || new Date().toISOString()),
+          });
+        } catch {
+          // Skip malformed IOC
+        }
+      }
+      return { fetched, records };
+    } catch {
+      // Fallback to line parser
+    }
+  }
+
+  const lines = text.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#') || line.startsWith('!')) continue;
+
+    let candidate = null;
+    let category = 'phishing_url';
+    let externalRef = 'https://curbengh.github.io/malware-filter/';
+    let seenAt = null;
+
+    if (line.includes(',') && (line.startsWith('"') || /^\d{4}-\d{2}-\d{2}/.test(line))) {
+      // ThreatFox CSV: first_seen_utc,ioc_id,ioc_value,ioc_type,threat_type,fk_malware,malware_alias,malware_printable,last_seen_utc,confidence_level,reference,tags,anonymous,reporter
+      const cols = parseCsvLine(line);
+      if (cols.length < 4 || cols[0] === 'first_seen_utc') continue;
+      const iocType = (cols[3] || '').trim().toLowerCase();
+      if (iocType && !['url', 'domain'].includes(iocType)) continue;
+      candidate = (cols[2] || '').trim();
+      category = /\.apk\b/i.test(candidate) ? 'phishing_apk' : 'malware_url';
+      externalRef = (cols[10] || '').trim() || 'https://threatfox.abuse.ch/';
+      seenAt = (cols[8] || cols[0] || '').trim() || null;
+    } else {
+      candidate = line.replace(/^\|\|/, '').replace(/\^.*$/, '').trim();
+    }
+
+    if (!candidate || candidate.includes(' ')) continue;
+    fetched++;
+    if (records.length >= maxItems) continue;
+
+    try {
+      const norm = EntityNormalizer.normalizeUrlOrDomain(candidate);
+      if (seen.has(norm.lookupHash)) continue;
+      seen.add(norm.lookupHash);
+      records.push({
+        entityType: 'URL_DOMAIN',
+        lookupHash: norm.lookupHash,
+        maskedDisplay: norm.maskedDisplay,
+        riskScore: category === 'malware_url' ? 78 : 74,
+        primaryCategory: category,
+        sourceType: 'threat_feed',
+        sourceName: 'threatfox_abuse_ch',
+        normalizedDomain: norm.domain,
+        externalRef: externalRef.slice(0, 255),
+        lastSeenAt: seenAt || new Date().toISOString(),
+      });
+    } catch {
+      // Skip invalid domain/URL
+    }
+  }
+
+  return { fetched, records };
+}
+
+/**
+ * Parse Phishing.Database active domains/links plain text feed.
+ */
+function parsePhishingDatabaseText(rawText, { maxItems = 8000 } = {}) {
+  const lines = String(rawText || '').split(/\r?\n/);
+  const records = [];
+  const seen = new Set();
+  let fetched = 0;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#') || line.startsWith('!')) continue;
+    fetched++;
+    if (records.length >= maxItems) continue;
+
+    try {
+      const norm = EntityNormalizer.normalizeUrlOrDomain(line);
+      if (seen.has(norm.lookupHash)) continue;
+      seen.add(norm.lookupHash);
+      records.push({
+        entityType: 'URL_DOMAIN',
+        lookupHash: norm.lookupHash,
+        maskedDisplay: norm.maskedDisplay,
+        riskScore: 74,
+        primaryCategory: /\.apk\b/i.test(line) ? 'phishing_apk' : 'phishing_url',
+        sourceType: 'threat_feed',
+        sourceName: 'phishing_database',
+        normalizedDomain: norm.domain,
+        externalRef: 'https://github.com/Phishing-Database/Phishing.Database',
+        lastSeenAt: new Date().toISOString(),
+      });
+    } catch {
+      // Skip malformed entry
+    }
+  }
+
+  return { fetched, records };
+}
+
+/**
+ * Parse Web3 / Crypto Scam Domain Blocklists (MetaMask eth-phishing-detect JSON, ScamSniffer array JSON, or text).
+ */
+function parseCryptoScamDomains(rawText, { maxItems = 8000 } = {}) {
+  const text = String(rawText || '').trim();
+  if (!text) return { fetched: 0, records: [] };
+
+  let candidates = [];
+  if (text.startsWith('{') || text.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) {
+        candidates = parsed;
+      } else if (parsed && Array.isArray(parsed.blacklist)) {
+        candidates = parsed.blacklist;
+      } else if (parsed && Array.isArray(parsed.domains)) {
+        candidates = parsed.domains;
+      }
+    } catch {
+      return { fetched: 0, records: [] };
+    }
+  } else {
+    candidates = text.split(/\r?\n/);
+  }
+
+  const records = [];
+  const seen = new Set();
+  let fetched = 0;
+
+  for (const rawEntry of candidates) {
+    const line = String(rawEntry || '').trim();
+    if (!line || line.startsWith('#')) continue;
+    fetched++;
+    if (records.length >= maxItems) continue;
+
+    try {
+      const norm = EntityNormalizer.normalizeUrlOrDomain(line);
+      if (seen.has(norm.lookupHash)) continue;
+      seen.add(norm.lookupHash);
+      records.push({
+        entityType: 'URL_DOMAIN',
+        lookupHash: norm.lookupHash,
+        maskedDisplay: norm.maskedDisplay,
+        riskScore: 74,
+        primaryCategory: 'phishing_url',
+        sourceType: 'threat_feed',
+        sourceName: 'crypto_scam_domains',
+        normalizedDomain: norm.domain,
+        externalRef: 'https://github.com/MetaMask/eth-phishing-detect',
+        lastSeenAt: new Date().toISOString(),
+      });
+    } catch {
+      // Ignore malformed domain
+    }
+  }
+
+  return { fetched, records };
+}
+
+/**
  * Parse OJK Satgas PASTI items from JSON, CSV, or line-delimited text (e.g. extracted PDF).
  */
 function parseOjkSatgasItems(items, { defaultCategory = 'pinjol_ilegal', defaultRelease = 'OJK Satgas PASTI' } = {}) {
@@ -636,6 +839,287 @@ class ThreatFeedSyncService {
     return summary;
   }
 
+  static async syncThreatFox({ fetchImpl = global.fetch, maxItems } = {}) {
+    const startedAt = new Date().toISOString();
+    const startMs = Date.now();
+    const limit = maxItems || parsePositiveInt(process.env.THREATFOX_MAX_ITEMS, 5000);
+    const authKey = (process.env.THREATFOX_AUTH_KEY || '').trim();
+
+    const candidateUrls = [];
+    if (process.env.THREATFOX_FEED_URL?.trim()) {
+      candidateUrls.push(process.env.THREATFOX_FEED_URL.trim());
+    }
+    if (authKey) {
+      candidateUrls.push('https://threatfox.abuse.ch/export/csv/urls/recent/');
+    }
+    candidateUrls.push(
+      'https://curbengh.github.io/malware-filter/phishing-filter-domains.txt',
+      'https://malware-filter.gitlab.io/malware-filter/phishing-filter-domains.txt'
+    );
+
+    let lastErr = null;
+    let activeUrl = null;
+    let payloadText = null;
+
+    for (const url of candidateUrls) {
+      try {
+        const headers = authKey && url.includes('abuse.ch') ? { 'Auth-Key': authKey } : {};
+        const text = await fetchFeedPayload(url, { fetchImpl, headers });
+        const parsed = parseThreatFoxPayload(text, { maxItems: limit });
+        if (parsed.records.length > 0) {
+          payloadText = text;
+          activeUrl = url;
+          break;
+        }
+        lastErr = new Error(`Empty ThreatFox/mirror payload from ${url}`);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (!payloadText) {
+      const finishedAt = new Date().toISOString();
+      const summary = {
+        source: 'threatfox_abuse_ch',
+        label: 'ThreatFox / Malware-Filter',
+        status: 'SKIPPED',
+        feedUrl: candidateUrls[0],
+        recordsFetched: 0,
+        recordsIngested: 0,
+        recordsUpdated: 0,
+        recordsSkipped: 0,
+        durationMs: Date.now() - startMs,
+        errorMessage: lastErr?.message || 'ThreatFox feed unavailable',
+      };
+      await threatIntelRepo.recordSyncRun({
+        sourceName: summary.source,
+        sourceLabel: summary.label,
+        feedUrl: summary.feedUrl,
+        status: summary.status,
+        durationMs: summary.durationMs,
+        errorMessage: summary.errorMessage,
+        startedAt,
+        finishedAt,
+      });
+      return summary;
+    }
+
+    const { fetched, records } = parseThreatFoxPayload(payloadText, { maxItems: limit });
+    const { ingested, updated, skipped } = await threatIntelRepo.upsertThreatEntitiesBatch(records);
+    await threatIntelRepo.pruneSourceExcess('threatfox_abuse_ch', limit);
+
+    const finishedAt = new Date().toISOString();
+    const summary = {
+      source: 'threatfox_abuse_ch',
+      label: 'ThreatFox / Malware-Filter',
+      status: 'SUCCESS',
+      feedUrl: activeUrl,
+      recordsFetched: fetched,
+      recordsIngested: ingested,
+      recordsUpdated: updated,
+      recordsSkipped: skipped,
+      durationMs: Date.now() - startMs,
+      errorMessage: null,
+    };
+
+    await threatIntelRepo.recordSyncRun({
+      sourceName: summary.source,
+      sourceLabel: summary.label,
+      feedUrl: summary.feedUrl,
+      status: summary.status,
+      recordsFetched: summary.recordsFetched,
+      recordsIngested: summary.recordsIngested,
+      recordsUpdated: summary.recordsUpdated,
+      recordsSkipped: summary.recordsSkipped,
+      durationMs: summary.durationMs,
+      startedAt,
+      finishedAt,
+    });
+    return summary;
+  }
+
+  static async syncPhishingDatabase({ fetchImpl = global.fetch, maxItems } = {}) {
+    const startedAt = new Date().toISOString();
+    const startMs = Date.now();
+    const limit = maxItems || parsePositiveInt(process.env.PHISHING_DB_MAX_ITEMS, 8000);
+
+    const candidateUrls = [
+      ...(process.env.PHISHING_DB_FEED_URL?.trim() ? [process.env.PHISHING_DB_FEED_URL.trim()] : []),
+      'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt',
+      'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-NEW-today.txt',
+    ];
+
+    let lastErr = null;
+    let activeUrl = null;
+    let parsedResult = null;
+
+    for (const url of candidateUrls) {
+      try {
+        const text = await fetchFeedPayload(url, { fetchImpl, timeoutMs: 35_000 });
+        const parsed = parsePhishingDatabaseText(text, { maxItems: limit });
+        if (parsed.records.length > 0) {
+          parsedResult = parsed;
+          activeUrl = url;
+          break;
+        }
+        lastErr = new Error(`Empty Phishing.Database payload from ${url}`);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (!parsedResult) {
+      const finishedAt = new Date().toISOString();
+      const summary = {
+        source: 'phishing_database',
+        label: 'Phishing.Database Active',
+        status: 'SKIPPED',
+        feedUrl: candidateUrls[0],
+        recordsFetched: 0,
+        recordsIngested: 0,
+        recordsUpdated: 0,
+        recordsSkipped: 0,
+        durationMs: Date.now() - startMs,
+        errorMessage: lastErr?.message || 'Phishing.Database feed unavailable',
+      };
+      await threatIntelRepo.recordSyncRun({
+        sourceName: summary.source,
+        sourceLabel: summary.label,
+        feedUrl: summary.feedUrl,
+        status: summary.status,
+        durationMs: summary.durationMs,
+        errorMessage: summary.errorMessage,
+        startedAt,
+        finishedAt,
+      });
+      return summary;
+    }
+
+    const { fetched, records } = parsedResult;
+    const { ingested, updated, skipped } = await threatIntelRepo.upsertThreatEntitiesBatch(records);
+    await threatIntelRepo.pruneSourceExcess('phishing_database', limit);
+
+    const finishedAt = new Date().toISOString();
+    const summary = {
+      source: 'phishing_database',
+      label: 'Phishing.Database Active',
+      status: 'SUCCESS',
+      feedUrl: activeUrl,
+      recordsFetched: fetched,
+      recordsIngested: ingested,
+      recordsUpdated: updated,
+      recordsSkipped: skipped,
+      durationMs: Date.now() - startMs,
+      errorMessage: null,
+    };
+
+    await threatIntelRepo.recordSyncRun({
+      sourceName: summary.source,
+      sourceLabel: summary.label,
+      feedUrl: summary.feedUrl,
+      status: summary.status,
+      recordsFetched: summary.recordsFetched,
+      recordsIngested: summary.recordsIngested,
+      recordsUpdated: summary.recordsUpdated,
+      recordsSkipped: summary.recordsSkipped,
+      durationMs: summary.durationMs,
+      startedAt,
+      finishedAt,
+    });
+    return summary;
+  }
+
+  static async syncCryptoScamDomains({ fetchImpl = global.fetch, maxItems } = {}) {
+    const startedAt = new Date().toISOString();
+    const startMs = Date.now();
+    const limit = maxItems || parsePositiveInt(process.env.CRYPTO_SCAM_MAX_ITEMS, 8000);
+
+    const candidateUrls = [
+      ...(process.env.CRYPTO_SCAM_FEED_URL?.trim() ? [process.env.CRYPTO_SCAM_FEED_URL.trim()] : []),
+      'https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json',
+      'https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/domains.json',
+    ];
+
+    let lastErr = null;
+    let activeUrl = null;
+    let parsedResult = null;
+
+    for (const url of candidateUrls) {
+      try {
+        const text = await fetchFeedPayload(url, { fetchImpl, timeoutMs: 35_000 });
+        const parsed = parseCryptoScamDomains(text, { maxItems: limit });
+        if (parsed.records.length > 0) {
+          parsedResult = parsed;
+          activeUrl = url;
+          break;
+        }
+        lastErr = new Error(`Empty crypto scam blocklist payload from ${url}`);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (!parsedResult) {
+      const finishedAt = new Date().toISOString();
+      const summary = {
+        source: 'crypto_scam_domains',
+        label: 'Crypto & Web3 Scam Blocklist',
+        status: 'SKIPPED',
+        feedUrl: candidateUrls[0],
+        recordsFetched: 0,
+        recordsIngested: 0,
+        recordsUpdated: 0,
+        recordsSkipped: 0,
+        durationMs: Date.now() - startMs,
+        errorMessage: lastErr?.message || 'Crypto scam blocklist unavailable',
+      };
+      await threatIntelRepo.recordSyncRun({
+        sourceName: summary.source,
+        sourceLabel: summary.label,
+        feedUrl: summary.feedUrl,
+        status: summary.status,
+        durationMs: summary.durationMs,
+        errorMessage: summary.errorMessage,
+        startedAt,
+        finishedAt,
+      });
+      return summary;
+    }
+
+    const { fetched, records } = parsedResult;
+    const { ingested, updated, skipped } = await threatIntelRepo.upsertThreatEntitiesBatch(records);
+    await threatIntelRepo.pruneSourceExcess('crypto_scam_domains', limit);
+
+    const finishedAt = new Date().toISOString();
+    const summary = {
+      source: 'crypto_scam_domains',
+      label: 'Crypto & Web3 Scam Blocklist',
+      status: 'SUCCESS',
+      feedUrl: activeUrl,
+      recordsFetched: fetched,
+      recordsIngested: ingested,
+      recordsUpdated: updated,
+      recordsSkipped: skipped,
+      durationMs: Date.now() - startMs,
+      errorMessage: null,
+    };
+
+    await threatIntelRepo.recordSyncRun({
+      sourceName: summary.source,
+      sourceLabel: summary.label,
+      feedUrl: summary.feedUrl,
+      status: summary.status,
+      recordsFetched: summary.recordsFetched,
+      recordsIngested: summary.recordsIngested,
+      recordsUpdated: summary.recordsUpdated,
+      recordsSkipped: summary.recordsSkipped,
+      durationMs: summary.durationMs,
+      startedAt,
+      finishedAt,
+    });
+    return summary;
+  }
+
   static async syncOjkSatgasPasti({ filePath = null, defaultCategory = 'pinjol_ilegal' } = {}) {
     const startedAt = new Date().toISOString();
     const startMs = Date.now();
@@ -707,7 +1191,15 @@ class ThreatFeedSyncService {
    * Graceful per-source fault isolation: failure or rate-limit on one feed never aborts others.
    */
   static async syncAllFeeds({
-    sources = ['ojk_satgas_pasti', 'openphish', 'urlhaus_abuse_ch', 'phishtank'],
+    sources = [
+      'ojk_satgas_pasti',
+      'openphish',
+      'urlhaus_abuse_ch',
+      'phishtank',
+      'threatfox_abuse_ch',
+      'phishing_database',
+      'crypto_scam_domains',
+    ],
     fetchImpl = global.fetch,
     ojkFilePath = null,
     limits = {},
@@ -724,6 +1216,12 @@ class ThreatFeedSyncService {
         results.push(await ThreatFeedSyncService.syncUrlhaus({ fetchImpl, maxItems: limits.urlhaus }));
       } else if (src === 'phishtank') {
         results.push(await ThreatFeedSyncService.syncPhishTank({ fetchImpl, maxItems: limits.phishtank }));
+      } else if (src === 'threatfox_abuse_ch') {
+        results.push(await ThreatFeedSyncService.syncThreatFox({ fetchImpl, maxItems: limits.threatfox }));
+      } else if (src === 'phishing_database') {
+        results.push(await ThreatFeedSyncService.syncPhishingDatabase({ fetchImpl, maxItems: limits.phishingDb }));
+      } else if (src === 'crypto_scam_domains') {
+        results.push(await ThreatFeedSyncService.syncCryptoScamDomains({ fetchImpl, maxItems: limits.cryptoScam }));
       }
     }
 
@@ -747,6 +1245,9 @@ ThreatFeedSyncService.parseCsvLine = parseCsvLine;
 ThreatFeedSyncService.parseUrlhausText = parseUrlhausText;
 ThreatFeedSyncService.parseOpenPhishText = parseOpenPhishText;
 ThreatFeedSyncService.parsePhishTankCsv = parsePhishTankCsv;
+ThreatFeedSyncService.parseThreatFoxPayload = parseThreatFoxPayload;
+ThreatFeedSyncService.parsePhishingDatabaseText = parsePhishingDatabaseText;
+ThreatFeedSyncService.parseCryptoScamDomains = parseCryptoScamDomains;
 ThreatFeedSyncService.parseOjkSatgasItems = parseOjkSatgasItems;
 ThreatFeedSyncService.loadOjkItemsFromFile = loadOjkItemsFromFile;
 

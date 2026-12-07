@@ -19,7 +19,7 @@ const signalNames: Record<string,string> = {
   NON_ESCROW_DP_PRESSURE_COD_REFUSAL:'Desakan uang muka / penolakan COD', URGENCY_IMPERSONATION:'Tekanan waktu atau penyamaran',
 };
 
-export function CheckDesk() {
+export function CheckDesk({ initialQuery = '' }: { initialQuery?: string } = {}) {
   const [mode, setMode] = useState<'check'|'chat'>('check');
   const [input, setInput] = useState<EntityInput>(emptyEntity);
   const [checked, setChecked] = useState<{ result: CheckResult; input: EntityInput }>();
@@ -36,17 +36,28 @@ export function CheckDesk() {
   }
   useEffect(() => {
     const draft = takeQuickCheck();
-    if (!draft) return;
-    if ('text' in draft) {
-      setMode('chat');
-      setChat(draft.text);
-      if (draft.autoScan) void runScan(draft.text);
-    } else {
-      setMode('check');
-      setInput(draft.entity);
-      if (draft.autoCheck) void check(draft.entity);
+    if (draft) {
+      if ('text' in draft) {
+        setMode('chat');
+        setChat(draft.text);
+        if (draft.autoScan) void runScan(draft.text);
+      } else {
+        setMode('check');
+        setInput(draft.entity);
+        if (draft.autoCheck) void check(draft.entity);
+      }
+      return;
     }
-  }, []);
+    const q = initialQuery.trim();
+    if (!q) return;
+    if (/^(?:\+?62|0)\d[\d\s-]{6,16}$/.test(q)) {
+      setMode('check');
+      setInput({ type: 'PHONE', value: q, bankCode: 'BCA' });
+    } else {
+      setMode('chat');
+      setChat(q);
+    }
+  }, [initialQuery]);
   async function check(entity: EntityInput) {
     setBusy(true); setChecked(undefined); setError(''); setCopyStatus('');
     try { setChecked({ result: await api<CheckResult>('entity/check', 'POST', entity), input: entity }); }

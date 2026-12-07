@@ -15,7 +15,7 @@ on:
           - 'false'
           - 'true'
       sources:
-        description: 'Comma-separated feed sources (blank = all: ojk_satgas_pasti,openphish,urlhaus_abuse_ch,phishtank)'
+        description: 'Comma-separated feed sources (blank = all: ojk_satgas_pasti,openphish,urlhaus_abuse_ch,phishtank,threatfox_abuse_ch,phishing_database,crypto_scam_domains)'
         required: false
         default: ''
         type: string

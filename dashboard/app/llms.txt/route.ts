@@ -1,0 +1,56 @@
+import { modusCatalog } from '@/lib/modus-catalog';
+import { readOjkDirectory } from '@/lib/ojk-api';
+import { readPublicStats } from '@/lib/proxy';
+import { getSiteOrigin } from '@/lib/site-url';
+import type { PublicStats } from '@/lib/contracts';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  const origin = getSiteOrigin();
+  let stats: PublicStats | null = null;
+  try {
+    const res = await readPublicStats();
+    if (res.ok) stats = (await res.json()) as PublicStats;
+  } catch {
+    // Graceful fallback if stats unavailable
+  }
+
+  const ojk = await readOjkDirectory({ limit: 100 });
+  const localTotal = stats?.by_scope?.indonesia_local.total ?? stats?.by_type.illegal_entity ?? ojk?.total ?? 0;
+  const globalTotal = stats?.by_scope?.global_threat_intel.total ?? stats?.by_type.url_domain ?? 0;
+  const ojkCount = stats?.by_scope?.indonesia_local.ojk_satgas_pasti ?? ojk?.total ?? 0;
+  const communityCount = stats?.by_scope?.indonesia_local.community ?? 0;
+
+  const lines = [
+    '# SELIDIKI — Pusat Cek Penipuan, Pinjol Ilegal OJK & Link Phishing Indonesia',
+    '',
+    '> SELIDIKI adalah platform deteksi dini penipuan digital dan verifikasi entitas keuangan di Indonesia. Publik dapat memeriksa nomor HP, rekening bank, tautan phishing/malware .APK, entitas ilegal OJK Satgas PASTI, serta pesan chat mencurigakan secara gratis sesuai kepatuhan UU PDP No. 27/2022.',
+    '',
+    '## Ringkasan Cakupan Data (Live & Terpisah)',
+    `- Data Lokal & Resmi Indonesia: ${localTotal.toLocaleString('en-US')} entitas (${ojkCount.toLocaleString('en-US')} rilis resmi OJK Satgas PASTI + ${communityCount.toLocaleString('en-US')} laporan komunitas terindeks HMAC-SHA256).`,
+    `- Indikator Ancaman Global: ${globalTotal.toLocaleString('en-US')} URL/domain ancaman siber dari open threat-intel feeds publik (URLhaus abuse.ch, OpenPhish, PhishTank, ThreatFox/Malware-Filter, Phishing.Database, dan Crypto/Web3 Scam Blocklist).`,
+    '- Prinsip Kepatuhan: Nomor HP dan rekening di-hash dengan keyed HMAC-SHA256, tidak ada unggah kontak pengguna, dan tidak pernah mengklaim indikator siber global sebagai data lokal Indonesia.',
+    '',
+    '## Rujukan Utama',
+    `- [Alat Pemeriksaan Universal](${origin}/check): Cek nomor telepon, rekening bank, tautan, file .APK, entitas OJK, atau teks chat.`,
+    `- [Direktori Pinjol & Investasi Ilegal OJK Satgas PASTI](${origin}/pinjol-ilegal): Daftar resmi entitas tidak berizin (${ojk?.total ?? 80} entitas terkurasi).`,
+    `- [Ensiklopedia Modus Penipuan Indonesia](${origin}/modus): Panduan ${modusCatalog.length} pola modus teratas beserta tanda bahaya & langkah darurat.`,
+    `- [Radar Modus Agregat Anonim](${origin}/radar): Statistik agregat tren kategori dan sinyal aturan lokal tanpa PII.`,
+    `- [Metodologi Skor & Transparansi Data](${origin}/metodologi): Rincian Risk Accumulation, Velocity Scoring, Community Confidence, hak sanggah, dan UU PDP.`,
+    `- [Blog & Panduan Edukasi](${origin}/blog): Artikel panduan praktis anti-penipuan digital.`,
+    `- [Formulir Laporan Komunitas](${origin}/lapor): Laporkan indikasi nomor atau rekening mencurigakan.`,
+    `- [Formulir Sanggahan & Koreksi](${origin}/sanggah): Mekanisme koreksi data berbasis bukti.`,
+    `- [Kebijakan Privasi UU PDP](${origin}/privacy): Standar privasi dan penghapusan data.`,
+    `- [RSS Feed Edukasi](${origin}/feed.xml): Feed XML artikel terbit.`,
+    `- [Referensi Lengkap LLM](${origin}/llms-full.txt): Dokumentasi lengkap beserta daftar modus, sumber data, dan tautan direktori.`,
+  ];
+
+  return new Response(lines.join('\n') + '\n', {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+    },
+  });
+}
