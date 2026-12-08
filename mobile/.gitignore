@@ -1,0 +1,8 @@
+.env
+.env.*
+*.jks
+*.keystore
+*.apk
+*.aab
+/build/
+/.dart_tool/

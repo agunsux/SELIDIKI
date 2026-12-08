@@ -1,0 +1,1 @@
+# Flutter and its plugins supply their consumer rules. No broad keep rules.
