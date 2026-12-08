@@ -62,6 +62,7 @@ export async function GET() {
     '',
     `## 4. Direktori Pinjol & Investasi Ilegal OJK Satgas PASTI (${ojkItems.length} Entitas)`,
     `Indeks utama: ${origin}/pinjol-ilegal`,
+    `Direktori Pindar berizin (snapshot terpisah): ${origin}/pinjol-legal. Ketidakhadiran bukan putusan ilegal.`,
     ...ojkItems.slice(0, 80).map(
       (item) => `- ${item.name} [${item.category_label} — ${item.status}]: ${origin}/pinjol-ilegal/${item.slug}`
     ),

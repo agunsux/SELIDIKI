@@ -19,6 +19,8 @@ const { threatIntelRepo } = require('../repositories');
 const EntityNormalizer = require('../utils/entityNormalizer');
 const EntityCheckService = require('./entityCheckService');
 const ScamAnalyzerService = require('./scamAnalyzerService');
+const verifiedService = require('./verifiedEntityService');
+const liveVerifier = require('./liveUrlVerifierService');
 const { scoreToRiskLabel, buildDisplayMessage, getDisputeUrl } = require('../utils/riskLabels');
 const { ValidationError, UnprocessableEntityError } = require('../utils/errors');
 
@@ -39,12 +41,14 @@ const SOURCE_LABELS = Object.freeze({
   openphish: 'OpenPhish Community',
   phishtank: 'PhishTank Verified',
   ojk_satgas_pasti: 'OJK Satgas PASTI',
+  bappebti_illegal: 'Bappebti / Kemendag',
+  hagezi_tif: 'HaGeZi TIF Mini',
   curated_seed: 'Kurasi Publik',
   community: 'Laporan Komunitas',
 });
 
 const SOURCE_TYPE_LABELS = Object.freeze({
-  regulatory_list: 'Daftar Otoritas Resmi (OJK Satgas PASTI)',
+  regulatory_list: 'Daftar Otoritas Resmi Indonesia',
   threat_feed: 'Umpan Intelijen Ancaman Publik (Otomatis)',
   curated_seed: 'Kurasi Publik (Antrean Moderasi)',
   community: 'Laporan Komunitas Terverifikasi',
@@ -63,6 +67,7 @@ function formatMatchItem(entity) {
     source: entity.sourceName || 'community',
     sourceLabel: SOURCE_LABELS[entity.sourceName] || entity.sourceName || 'SELIDIKI',
     sourceType: entity.sourceType || 'community',
+    scope: entity.sourceType === 'threat_feed' ? 'global_threat_intel' : 'indonesia_local',
     sourceTypeLabel: SOURCE_TYPE_LABELS[entity.sourceType] || 'Data Publik',
     externalRef: entity.externalRef || null,
     lastSeenAt: entity.lastSeenAt || null,
@@ -80,7 +85,11 @@ function buildSourceAttributedMessage(detectedType, matches, fallbackScore, disp
   }
 
   const primary = matches[0];
+  if (primary.source === 'bappebti_illegal') {
+    return 'Indikator ini tercantum dalam rilis pemblokiran Bappebti/Kemendag pada periode yang dirujuk. Ini bukan putusan pengadilan; periksa rilis dan status terbaru sebelum bertransaksi.';
+  }
   if (primary.source === 'ojk_satgas_pasti' || primary.sourceType === 'regulatory_list') {
+    if (detectedType === 'URL_DOMAIN') return `Alamat yang diperiksa cocok dengan indikator dalam lampiran OJK Satgas PASTI (${primary.categoryLabel}). Temuan ini tidak menetapkan legalitas platform secara keseluruhan.`;
     return `Terindikasi cocok dengan entitas tanpa izin pada daftar OJK Satgas PASTI (${primary.categoryLabel}). Informasi ini bersumber dari rilis pengawasan publik OJK, bukan putusan pengadilan — konfirmasi legalitas resmi melalui Kontak OJK 157 atau ojk.go.id.`;
   }
   if (primary.source === 'urlhaus_abuse_ch') {
@@ -120,7 +129,16 @@ function looksLikeShortEntityName(trimmed) {
 }
 
 class UniversalSearchService {
-  static async search({ query, actorId = null, queryId = null, localOnly = false } = {}) {
+  static async search(options = {}) {
+    const result = await this.searchInternal(options);
+    if (result.status) return result;
+    const regulatoryMatch = result.matches?.some((match) => match.sourceType === 'regulatory_list' && match.matchQuality === 'EXACT');
+    const status = regulatoryMatch ? 'confirmed_illegal' : result.risk.score >= 70 || result.matches?.some((match) => match.sourceType === 'threat_feed')
+      ? 'high_risk' : 'unreported';
+    return { ...result, status };
+  }
+
+  static async searchInternal({ query, actorId = null, queryId = null, localOnly = false, liveOptIn = false } = {}) {
     const raw = typeof query === 'string' ? query.trim() : '';
     if (!raw) {
       throw new ValidationError('Field "query" wajib diisi dan tidak boleh kosong', 'MISSING_QUERY');
@@ -134,6 +152,15 @@ class UniversalSearchService {
 
     const resolvedQueryId = queryId || uuidv4();
     const nowIso = new Date().toISOString();
+    const legalResult = (record, type, display) => ({
+      queryId: resolvedQueryId, detectedType: type, queryDisplay: display, matched: true, entity: null,
+      status: 'verified_legal', verified_entity: record, matches: [], signals: [], extractedEntities: [],
+      risk: { score: 0, label: scoreToRiskLabel(0), displayMessage: verifiedService.notice,
+        breakdown: { base: 0, content: 0, reports: 0, velocity: 0 } },
+      sourceAttribution: [{ source: 'regulatory_whitelist', label: record.regulator,
+        sourceType: 'regulatory_whitelist', externalRef: record.source_reference }],
+      dataFreshness: record.verified_as_of, actions: { canReport: true, disputeUrl: getDisputeUrl() },
+    });
 
     // 1. Direct Bank / E-Wallet Check
     if (!raw.includes('\n') && raw.length <= 64) {
@@ -218,7 +245,8 @@ class UniversalSearchService {
     }
 
     // 3. Direct URL / Domain / IPv4 Check (supports full URLs up to 2048 chars without spaces)
-    if (!/\s/.test(raw) && raw.length <= 2048 && (DIRECT_URL_REGEX.test(raw) || (DIRECT_DOMAIN_OR_IP_REGEX.test(raw) && raw.includes('.')))) {
+    const linkCandidate = raw.replace(/\[\.\]|\(\.\)/g, '.');
+    if (!/\s/.test(raw) && raw.length <= 2048 && (DIRECT_URL_REGEX.test(raw) || (DIRECT_DOMAIN_OR_IP_REGEX.test(linkCandidate) && linkCandidate.includes('.')))) {
       try {
         const normUrl = EntityNormalizer.normalizeUrlOrDomain(raw);
         const dbMatches = await threatIntelRepo.findByUrlOrDomain({
@@ -226,6 +254,13 @@ class UniversalSearchService {
           domain: normUrl.domain,
           limit: 5,
         });
+        const { official, impersonates } = await verifiedService.inspectHost(normUrl.domain);
+        const parsedInput = new URL(/^https?:\/\//i.test(linkCandidate.replace(/^hxxp/i, 'http'))
+          ? linkCandidate.replace(/^hxxp/i, 'http') : `https://${linkCandidate}`);
+        const untrustedSyntax = parsedInput.username || parsedInput.password || parsedInput.port;
+        if (official && !dbMatches.length && !untrustedSyntax) return legalResult(official, 'URL_DOMAIN', normUrl.maskedDisplay);
+        const externalMatches = (!localOnly && liveOptIn && !official && !impersonates && !dbMatches.length)
+          ? await liveVerifier.verify(linkCandidate) : [];
 
         const localScan = await ScamAnalyzerService.analyzeText({
           text: raw,
@@ -235,10 +270,12 @@ class UniversalSearchService {
 
         const formattedMatches = dbMatches.map(formatMatchItem);
         const threatScore = formattedMatches.reduce((max, m) => Math.max(max, m.riskScore), 0);
-        const contentScore = localScan.risk?.breakdown?.content || 0;
+        const warning = impersonates ? `Domain ini MENYERUPAI ${impersonates.name}, namun BUKAN domain resmi (${impersonates.official_domains.join(', ')}). Ini sinyal impersonation, bukan penetapan regulator.` : null;
+        const externalWarning = externalMatches.length ? `Reputasi origin ditandai oleh ${externalMatches.join(', ')}. Jangan masukkan data rahasia.` : null;
+        const contentScore = Math.max(localScan.risk?.breakdown?.content || 0, warning ? 80 : 0, externalWarning ? 75 : 0);
         const totalScore = Math.max(0, Math.min(100, Math.max(threatScore, contentScore)));
         const label = scoreToRiskLabel(totalScore);
-        const displayMessage = buildSourceAttributedMessage('URL_DOMAIN', formattedMatches, totalScore);
+        const displayMessage = warning || externalWarning || buildSourceAttributedMessage('URL_DOMAIN', formattedMatches, totalScore);
 
         const sourceAttribution = formattedMatches.length > 0
           ? Array.from(
@@ -254,7 +291,8 @@ class UniversalSearchService {
         return {
           queryId: resolvedQueryId,
           detectedType: 'URL_DOMAIN',
-          matched: formattedMatches.length > 0,
+          matched: formattedMatches.length > 0 || Boolean(warning || externalWarning),
+          ...(impersonates ? { impersonation: { entity: impersonates, warning } } : {}),
           queryDisplay: normUrl.maskedDisplay,
           entity: {
             type: 'URL_DOMAIN',
@@ -276,7 +314,8 @@ class UniversalSearchService {
             },
           },
           matches: formattedMatches,
-          signals: localScan.signals || [],
+          signals: [...(localScan.signals || []), ...(warning ? [{ code: 'BRAND_IMPERSONATION', weight: 80, explanation: warning }] : []),
+            ...(externalWarning ? [{ code: 'EXTERNAL_URL_REPUTATION', weight: 75, explanation: externalWarning }] : [])],
           extractedEntities: localScan.extractedEntities || [],
           sourceAttribution,
           dataFreshness: nowIso,
@@ -297,6 +336,10 @@ class UniversalSearchService {
         const ojkMatches = await threatIntelRepo.searchIllegalEntitiesByName(normName.normalizedName, {
           limit: 10,
         });
+        const legal = await verifiedService.findName(raw);
+        if (legal && !ojkMatches.some((item) => item.matchQuality === 'EXACT' && item.sourceType === 'regulatory_list')) {
+          return legalResult(legal, 'ILLEGAL_ENTITY', legal.name);
+        }
 
         if (ojkMatches.length > 0) {
           const formattedMatches = ojkMatches.map(formatMatchItem);

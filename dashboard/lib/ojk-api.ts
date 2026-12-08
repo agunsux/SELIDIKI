@@ -78,6 +78,29 @@ export async function readOjkDirectory(params?: {
   }
 }
 
+type PindarEntry = {
+  id: string;
+  name: string;
+  legal_entity_name: string;
+  entity_type: string;
+  license_number: string;
+  official_domains: string[];
+  verified_as_of: string;
+  source_reference: string;
+};
+
+export async function readPindarDirectory(q: string): Promise<{ items: PindarEntry[]; total: number } | null> {
+  try {
+    const params = new URLSearchParams({ category: 'pindar_ojk', q, limit: '250' });
+    const response = await fetch(new URL(`/api/v1/public/verified-entities?${params}`, apiOrigin()), {
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(3500),
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data.scope === 'regulatory_whitelist' && Array.isArray(data.items) ? data : null;
+  } catch { return null; }
+}
+
 export async function readOjkEntity(slug: string): Promise<OjkEntityDetailResponse | null> {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 120) {
     return null;

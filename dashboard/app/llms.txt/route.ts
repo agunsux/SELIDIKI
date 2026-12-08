@@ -41,6 +41,7 @@ export async function GET() {
     `- [Blog & Panduan Edukasi](${origin}/blog): Artikel panduan praktis anti-penipuan digital.`,
     `- [Formulir Laporan Komunitas](${origin}/lapor): Laporkan indikasi nomor atau rekening mencurigakan.`,
     `- [Formulir Sanggahan & Koreksi](${origin}/sanggah): Mekanisme koreksi data berbasis bukti.`,
+    `- [Direktori Pindar Berizin OJK](${origin}/pinjol-legal): Snapshot bertanggal; tidak menjamin status terkini atau keamanan tautan.`,
     `- [Kebijakan Privasi UU PDP](${origin}/privacy): Standar privasi dan penghapusan data.`,
     `- [RSS Feed Edukasi](${origin}/feed.xml): Feed XML artikel terbit.`,
     `- [Referensi Lengkap LLM](${origin}/llms-full.txt): Dokumentasi lengkap beserta daftar modus, sumber data, dan tautan direktori.`,

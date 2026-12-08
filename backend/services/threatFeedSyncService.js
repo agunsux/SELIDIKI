@@ -18,10 +18,14 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { threatIntelRepo } = require('../repositories');
 const EntityNormalizer = require('../utils/entityNormalizer');
+const { evidenceUrl, extractAttachment, parseAttachmentUrls } = require('../utils/regulatoryAttachment');
+const verifiedService = require('./verifiedEntityService');
 
 const USER_AGENT = 'SELIDIKI-ThreatIntel/1.4 (+https://selidiki.id; anti-scam-public-beta)';
 const DEFAULT_TIMEOUT_MS = 25_000;
 const DEFAULT_OJK_SEED_PATH = path.resolve(__dirname, '../seeds/ojk_satgas_pasti.json');
+const HAGEZI_URL = 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt';
+const HAGEZI_CAP = 12_000;
 
 function parsePositiveInt(raw, fallback) {
   const n = Number.parseInt(String(raw ?? ''), 10);
@@ -451,15 +455,15 @@ function parseCryptoScamDomains(rawText, { maxItems = 8000 } = {}) {
 /**
  * Parse OJK Satgas PASTI items from JSON, CSV, or line-delimited text (e.g. extracted PDF).
  */
-function parseOjkSatgasItems(items, { defaultCategory = 'pinjol_ilegal', defaultRelease = 'OJK Satgas PASTI' } = {}) {
-  const allowedCategories = new Set(['pinjol_ilegal', 'investasi_ilegal', 'gadai_ilegal']);
+function parseOjkSatgasItems(items, { defaultCategory = 'pinjol_ilegal', defaultRelease = 'OJK Satgas PASTI', sourceName = 'ojk_satgas_pasti' } = {}) {
+  const allowedCategories = new Set(['pinjol_ilegal', 'investasi_ilegal', 'gadai_ilegal', 'pbk_ilegal']);
   const records = [];
   let fetched = 0;
 
   for (const item of items) {
     if (!item) continue;
     const rawName = typeof item === 'string' ? item : item.name || item.entity || item.entitas;
-    if (!rawName || String(rawName).trim().length < 2) continue;
+    if (!rawName && !item.urls?.length) continue;
     fetched++;
 
     const rawCat = String(typeof item === 'object' ? item.category || defaultCategory : defaultCategory)
@@ -467,17 +471,17 @@ function parseOjkSatgasItems(items, { defaultCategory = 'pinjol_ilegal', default
       .toLowerCase();
     const category = allowedCategories.has(rawCat) ? rawCat : defaultCategory;
     const sourceRef =
-      typeof item === 'object' && item.sourceRef
-        ? String(item.sourceRef).trim()
+      typeof item === 'object' && (item.source_reference || item.sourceRef)
+        ? String(item.source_reference || item.sourceRef).trim()
         : `${defaultRelease} (${category})`;
     const releasePeriod =
       typeof item === 'object' && item.releasePeriod ? String(item.releasePeriod).trim() : null;
-    const fullRef = releasePeriod && !sourceRef.includes(releasePeriod)
+    const fullRef = releasePeriod && !sourceRef.startsWith('https://') && !sourceRef.includes(releasePeriod)
       ? `${sourceRef} [${releasePeriod}]`
       : sourceRef;
 
     const allNames = [
-      String(rawName).trim(),
+      ...(rawName ? [String(rawName).trim()] : []),
       ...(typeof item === 'object' && Array.isArray(item.aliases) ? item.aliases : []),
     ];
 
@@ -491,9 +495,9 @@ function parseOjkSatgasItems(items, { defaultCategory = 'pinjol_ilegal', default
           riskScore: 80,
           primaryCategory: category,
           sourceType: 'regulatory_list',
-          sourceName: 'ojk_satgas_pasti',
+          sourceName,
           normalizedName: norm.normalizedName,
-          externalRef: fullRef.slice(0, 255),
+          externalRef: fullRef,
           lastSeenAt: new Date().toISOString(),
         });
       } catch {
@@ -513,7 +517,8 @@ function parseOjkSatgasItems(items, { defaultCategory = 'pinjol_ilegal', default
 
     for (const u of rawUrls) {
       try {
-        const normUrl = EntityNormalizer.normalizeUrlOrDomain(String(u));
+        const normUrl = evidenceUrl(String(u));
+        if (!normUrl) continue;
         records.push({
           entityType: 'URL_DOMAIN',
           lookupHash: normUrl.lookupHash,
@@ -521,10 +526,10 @@ function parseOjkSatgasItems(items, { defaultCategory = 'pinjol_ilegal', default
           riskScore: 80,
           primaryCategory: category,
           sourceType: 'regulatory_list',
-          sourceName: 'ojk_satgas_pasti',
+          sourceName,
           normalizedName: null,
-          normalizedDomain: normUrl.domain,
-          externalRef: fullRef.slice(0, 255),
+          normalizedDomain: normUrl.path ? null : normUrl.domain,
+          externalRef: fullRef,
           lastSeenAt: new Date().toISOString(),
         });
       } catch {
@@ -533,17 +538,20 @@ function parseOjkSatgasItems(items, { defaultCategory = 'pinjol_ilegal', default
     }
   }
 
-  return { fetched, records };
+  return { fetched, records: [...new Map(records.map((record) => [record.lookupHash, record])).values()] };
 }
 
-function loadOjkItemsFromFile(filePath, { defaultCategory = 'pinjol_ilegal' } = {}) {
-  const raw = fs.readFileSync(filePath, 'utf8');
+function loadOjkItemsFromFile(filePath, { defaultCategory = 'pinjol_ilegal', attachmentUrls = false, sourceReference } = {}) {
+  const raw = extractAttachment(filePath);
   const ext = path.extname(filePath).toLowerCase();
+  if (attachmentUrls || ext === '.pdf') {
+    return parseAttachmentUrls(raw, { category: defaultCategory, source_reference: sourceReference });
+  }
 
   if (ext === '.json') {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed;
-    if (Array.isArray(parsed.items)) return parsed.items;
+    if (Array.isArray(parsed.items)) return [...parsed.items, ...(parsed.url_indicators || [])];
     return [];
   }
 
@@ -573,7 +581,49 @@ function loadOjkItemsFromFile(filePath, { defaultCategory = 'pinjol_ilegal' } = 
     .map((name) => ({ name, category: defaultCategory }));
 }
 
+function parseHageziDomains(raw, { maxItems = HAGEZI_CAP } = {}) {
+  const limit = Math.min(maxItems, HAGEZI_CAP);
+  const records = new Map();
+  let fetched = 0;
+  const now = new Date().toISOString();
+  for (const line of raw.split(/\r?\n/)) {
+    const domain = line.trim().toLowerCase();
+    if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*$/.test(domain) || domain.length > 253) continue;
+    fetched++;
+    if (records.size >= limit || records.has(domain)) continue;
+    const norm = EntityNormalizer.normalizeUrlOrDomain(domain);
+    records.set(domain, { entityType: 'URL_DOMAIN', lookupHash: norm.lookupHash, maskedDisplay: domain,
+      normalizedDomain: domain, sourceName: 'hagezi_tif', sourceType: 'threat_feed', riskScore: 70,
+      primaryCategory: 'threat_domain', externalRef: HAGEZI_URL, lastSeenAt: now });
+  }
+  return { fetched, records: [...records.values()] };
+}
+
 class ThreatFeedSyncService {
+  static async syncV18Source(source, fetchImpl, maxItems) {
+    const startedAt = new Date().toISOString();
+    const start = Date.now();
+    const labels = { bappebti_illegal: 'Bappebti / Kemendag', hagezi_tif: 'HaGeZi TIF Mini' };
+    const feedUrl = source === 'hagezi_tif' ? HAGEZI_URL : require('../seeds/bappebti_illegal.json').source_reference;
+    const summary = { source, sourceLabel: labels[source], feedUrl, status: 'SUCCESS', recordsFetched: 0,
+      recordsIngested: 0, recordsUpdated: 0, recordsSkipped: 0, startedAt };
+    try {
+      const parsed = source === 'hagezi_tif'
+        ? parseHageziDomains(await fetchFeedPayload(feedUrl, { fetchImpl }), { maxItems })
+        : parseOjkSatgasItems(require('../seeds/bappebti_illegal.json').items, { sourceName: source, defaultCategory: 'pbk_ilegal' });
+      if (!parsed.records.length) throw new Error('Tidak ada indikator valid');
+      const result = await threatIntelRepo.upsertThreatEntitiesBatch(parsed.records);
+      if (source === 'hagezi_tif') await threatIntelRepo.pruneSourceExcess(source, HAGEZI_CAP);
+      Object.assign(summary, { recordsFetched: parsed.fetched, recordsIngested: result.ingested,
+        recordsUpdated: result.updated, recordsSkipped: result.skipped + Math.max(0, parsed.fetched - parsed.records.length) });
+    } catch (error) {
+      summary.status = 'SKIPPED';
+      summary.errorMessage = error.message;
+    }
+    summary.durationMs = Date.now() - start;
+    await threatIntelRepo.recordSyncRun({ ...summary, sourceName: source });
+    return summary;
+  }
   static async syncUrlhaus({ fetchImpl = global.fetch, maxItems } = {}) {
     const startedAt = new Date().toISOString();
     const startMs = Date.now();
@@ -1193,6 +1243,8 @@ class ThreatFeedSyncService {
   static async syncAllFeeds({
     sources = [
       'ojk_satgas_pasti',
+      'bappebti_illegal',
+      'hagezi_tif',
       'openphish',
       'urlhaus_abuse_ch',
       'phishtank',
@@ -1203,13 +1255,17 @@ class ThreatFeedSyncService {
     fetchImpl = global.fetch,
     ojkFilePath = null,
     limits = {},
+    seedWhitelist = sources.includes('ojk_satgas_pasti'),
   } = {}) {
     const startedAt = new Date().toISOString();
     const results = [];
+    if (seedWhitelist) await verifiedService.seed();
 
     for (const src of sources) {
       if (src === 'ojk_satgas_pasti') {
         results.push(await ThreatFeedSyncService.syncOjkSatgasPasti({ filePath: ojkFilePath }));
+      } else if (src === 'bappebti_illegal' || src === 'hagezi_tif') {
+        results.push(await ThreatFeedSyncService.syncV18Source(src, fetchImpl, limits.hagezi));
       } else if (src === 'openphish') {
         results.push(await ThreatFeedSyncService.syncOpenPhish({ fetchImpl, maxItems: limits.openphish }));
       } else if (src === 'urlhaus_abuse_ch') {
@@ -1249,6 +1305,7 @@ ThreatFeedSyncService.parseThreatFoxPayload = parseThreatFoxPayload;
 ThreatFeedSyncService.parsePhishingDatabaseText = parsePhishingDatabaseText;
 ThreatFeedSyncService.parseCryptoScamDomains = parseCryptoScamDomains;
 ThreatFeedSyncService.parseOjkSatgasItems = parseOjkSatgasItems;
+ThreatFeedSyncService.parseHageziDomains = parseHageziDomains;
 ThreatFeedSyncService.loadOjkItemsFromFile = loadOjkItemsFromFile;
 
 module.exports = ThreatFeedSyncService;

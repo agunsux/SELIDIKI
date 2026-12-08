@@ -9,6 +9,7 @@ const { ensureHardeningSchema } = require('./sqliteMigrations');
 async function main() {
   try {
     await ensureHardeningSchema(knex);
+    await require('../services/verifiedEntityService').seed();
     console.log('Database initialized successfully');
   } catch (err) {
     console.error('Error during DB init:', err);

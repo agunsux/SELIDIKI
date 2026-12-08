@@ -1,0 +1,1081 @@
+{
+  "category": "bank_id",
+  "verified_as_of": "2026-09-24",
+  "source_reference": "https://www.bi.go.id/id/fungsi-utama/sistem-pembayaran/ritel/infrastruktur/Documents/List-Peserta-BI-FAST.pdf",
+  "items": [
+    {
+      "name": "BPD BALI",
+      "legal_entity_name": "PT. BPD BALI",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "ABALIDBS",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK RAYA INDONESIA, TBK",
+      "legal_entity_name": "PT BANK RAYA INDONESIA, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "AGTBIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "ALLO BANK INDONESIA, TBK",
+      "legal_entity_name": "PT ALLO BANK INDONESIA, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "ALOBIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK ANZ INDONESIA",
+      "legal_entity_name": "PT BANK ANZ INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "ANZBIDJX",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK PANIN DUBAI SYARIAH",
+      "legal_entity_name": "PT. BANK PANIN DUBAI SYARIAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "ARFAIDJ1",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK ARTHA GRAHA INTERNASIONAL",
+      "legal_entity_name": "BANK ARTHA GRAHA INTERNASIONAL",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "ARTGIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK QNB INDONESIA TBK",
+      "legal_entity_name": "PT. BANK QNB INDONESIA TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "AWANIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK BUMI ARTA",
+      "legal_entity_name": "PT BANK BUMI ARTA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BBAIIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK PERMATA,TBK",
+      "legal_entity_name": "PT. BANK PERMATA,TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BBBAIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK UOB INDONESIA",
+      "legal_entity_name": "PT. BANK UOB INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BBIJIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK DIGITAL BCA",
+      "legal_entity_name": "PT. BANK DIGITAL BCA",
+      "bank_code": "501",
+      "bank_abbreviation": "blu",
+      "bank_bic": "BBLUIDJA",
+      "entity_type": "Bank Digital",
+      "aliases": [
+        "BCA Digital"
+      ],
+      "official_domains": [
+        "blubybcadigital.id"
+      ]
+    },
+    {
+      "name": "BANK KB INDONESIA, TBK",
+      "legal_entity_name": "PT BANK KB INDONESIA, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BBUKIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK CAPITAL INDONESIA TBK",
+      "legal_entity_name": "PT. BANK CAPITAL INDONESIA TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BCIAIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK DANAMON INDONESIA Tbk.",
+      "legal_entity_name": "PT. BANK DANAMON INDONESIA Tbk.",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BDINIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK DKI",
+      "legal_entity_name": "PT. BANK DKI",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BDKIIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK INDEX SELINDO",
+      "legal_entity_name": "PT. BANK INDEX SELINDO",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BIDXIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK OF CHINA (HONG KONG)",
+      "legal_entity_name": "PT. BANK OF CHINA (HONG KONG)",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BKCHIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "Bank of India Indonesia Tbk",
+      "legal_entity_name": "PT Bank of India Indonesia Tbk",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BKIDIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MANDIRI (PERSERO) TBK",
+      "legal_entity_name": "PT. BANK MANDIRI (PERSERO) TBK",
+      "bank_code": "008",
+      "bank_abbreviation": "Mandiri",
+      "bank_bic": "BMRIIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [
+        "Livin by Mandiri"
+      ],
+      "official_domains": [
+        "bankmandiri.co.id"
+      ]
+    },
+    {
+      "name": "BANK MULTIARTA SENTOSA TBK",
+      "legal_entity_name": "PT. BANK MULTIARTA SENTOSA TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BMSEIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK CIMB NIAGA TBK",
+      "legal_entity_name": "PT. BANK CIMB NIAGA TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BNIAIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK NEGARA INDONESIA",
+      "legal_entity_name": "PT. BANK NEGARA INDONESIA",
+      "bank_code": "009",
+      "bank_abbreviation": "BNI",
+      "bank_bic": "BNINIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [
+        "wondr by BNI"
+      ],
+      "official_domains": [
+        "bni.co.id"
+      ]
+    },
+    {
+      "name": "BANK BNP PARIBAS INDONESIA",
+      "legal_entity_name": "PT BANK BNP PARIBAS INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BNPAIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK OF AMERICA, N.A",
+      "legal_entity_name": "BANK OF AMERICA, N.A",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BOFAID2X",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "MUFG Bank, LTD.",
+      "legal_entity_name": "MUFG Bank, LTD.",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BOTKIDJX",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK RESONA PERDANIA",
+      "legal_entity_name": "PT. BANK RESONA PERDANIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BPIAIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK RAKYAT INDONESIA",
+      "legal_entity_name": "PT. BANK RAKYAT INDONESIA",
+      "bank_code": "002",
+      "bank_abbreviation": "BRI",
+      "bank_bic": "BRINIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [
+        "BRImo"
+      ],
+      "official_domains": [
+        "bri.co.id"
+      ]
+    },
+    {
+      "name": "BANK WOORI SAUDARA INDONESIA",
+      "legal_entity_name": "PT. BANK WOORI SAUDARA INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BSDRIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK SYARIAH INDONESIA",
+      "legal_entity_name": "PT. BANK SYARIAH INDONESIA",
+      "bank_code": "451",
+      "bank_abbreviation": "BSI",
+      "bank_bic": "BSMDIDJA",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": [
+        "bankbsi.co.id"
+      ]
+    },
+    {
+      "name": "BPD SUMSEL BABEL",
+      "legal_entity_name": "PT. BPD SUMSEL BABEL",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BSSPIDSP",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK BCA SYARIAH",
+      "legal_entity_name": "PT. BANK BCA SYARIAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BSYAIDJA",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK TABUNGAN NEGARA",
+      "legal_entity_name": "PT. BANK TABUNGAN NEGARA",
+      "bank_code": "200",
+      "bank_abbreviation": "BTN",
+      "bank_bic": "BTANIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": [
+        "btn.co.id"
+      ]
+    },
+    {
+      "name": "BANK MNC INTERNASIONAL TBK",
+      "legal_entity_name": "PT. BANK MNC INTERNASIONAL TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BUMIIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "KROM BANK INDONESIA, TBK",
+      "legal_entity_name": "PT KROM BANK INDONESIA, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BUSTIDJ1",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MEGA SYARIAH",
+      "legal_entity_name": "PT. BANK MEGA SYARIAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "BUTGIDJ1",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK CENTRAL ASIA Tbk.",
+      "legal_entity_name": "PT. BANK CENTRAL ASIA Tbk.",
+      "bank_code": "014",
+      "bank_abbreviation": "BCA",
+      "bank_bic": "CENAIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": [
+        "bca.co.id"
+      ]
+    },
+    {
+      "name": "KC JPMORGAN CHASE BANK, N.A",
+      "legal_entity_name": "KC JPMORGAN CHASE BANK, N.A",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "CHASIDJX",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK JTRUST INDONESIA, TBK",
+      "legal_entity_name": "PT BANK JTRUST INDONESIA, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "CICTIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "CITIBANK, NA",
+      "legal_entity_name": "CITIBANK, NA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "CITIIDJX",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK CTBC INDONESIA",
+      "legal_entity_name": "PT. BANK CTBC INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "CTCBIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK DBS INDONESIA",
+      "legal_entity_name": "PT. BANK DBS INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "DBSBIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "DEUTSCHE BANK AG",
+      "legal_entity_name": "DEUTSCHE BANK AG",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "DEUTIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "SUPER BANK INDONESIA",
+      "legal_entity_name": "PT SUPER BANK INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "FAMAIDJ1",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK GANESHA TBK",
+      "legal_entity_name": "PT. BANK GANESHA TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "GNESIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK HIBANK INDONESIA",
+      "legal_entity_name": "PT BANK HIBANK INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "HBNIIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK KEB HANA INDONESIA",
+      "legal_entity_name": "PT. BANK KEB HANA INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "HNBNIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK HSBC INDONESIA",
+      "legal_entity_name": "PT. BANK HSBC INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "HSBCIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK INA PERDANA TBK.",
+      "legal_entity_name": "PT. BANK INA PERDANA TBK.",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "IAPTIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MAYBANK INDONESIA TBK",
+      "legal_entity_name": "PT. BANK MAYBANK INDONESIA TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "IBBKIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK IBK INDONESIA, TBK",
+      "legal_entity_name": "PT. BANK IBK INDONESIA, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "IBKOIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK ICBC INDONESIA",
+      "legal_entity_name": "PT. BANK ICBC INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "ICBKIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK JAGO, TBK",
+      "legal_entity_name": "PT BANK JAGO, TBK",
+      "bank_code": "542",
+      "bank_abbreviation": "Jago",
+      "bank_bic": "JAGBIDJA",
+      "entity_type": "Bank Digital",
+      "aliases": [
+        "Bank Jago"
+      ],
+      "official_domains": [
+        "jago.com"
+      ]
+    },
+    {
+      "name": "BANK SAQU INDONESIA",
+      "legal_entity_name": "PT. BANK SAQU INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "JSABIDJ1",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK AMAR INDONESIA",
+      "legal_entity_name": "PT BANK AMAR INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "LOMAIDJ1",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MASPION INDONESIA, TBK",
+      "legal_entity_name": "PT. BANK MASPION INDONESIA, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "MASDIDJ1",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MAYAPADA INTL TBK",
+      "legal_entity_name": "PT. BANK MAYAPADA INTL TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "MAYAIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK CHINA CONSTRUCTION, TBK",
+      "legal_entity_name": "PT. BANK CHINA CONSTRUCTION, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "MCORIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MESTIKA DHARMA, TBK",
+      "legal_entity_name": "PT. BANK MESTIKA DHARMA, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "MEDHIDS1",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK SHINHAN INDONESIA",
+      "legal_entity_name": "PT BANK SHINHAN INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "MEEKIDJ1",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MEGA Tbk.",
+      "legal_entity_name": "PT. BANK MEGA Tbk.",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "MEGAIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MIZUHO INDONESIA",
+      "legal_entity_name": "PT. BANK MIZUHO INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "MHCCIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MUAMALAT Tbk.",
+      "legal_entity_name": "PT. BANK MUAMALAT Tbk.",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "MUABIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK NANO SYARIAH",
+      "legal_entity_name": "PT BANK NANO SYARIAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "NANOIDJ1",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK ALADIN SYARIAH TBK",
+      "legal_entity_name": "PT. BANK ALADIN SYARIAH TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "NETBIDJA",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK OCBC NISP, Tbk.",
+      "legal_entity_name": "PT. BANK OCBC NISP, Tbk.",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "NISPIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK NATIONALNOBU TBK.",
+      "legal_entity_name": "PT BANK NATIONALNOBU TBK.",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "NOBUIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD BANTEN, TBK",
+      "legal_entity_name": "PT. BPD BANTEN, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDBBIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD BENGKULU",
+      "legal_entity_name": "PT. BPD BENGKULU",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDBKIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD PAPUA",
+      "legal_entity_name": "PT. BPD PAPUA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDIJIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD JABAR &  BANTEN, TBK",
+      "legal_entity_name": "PT. BPD JABAR &  BANTEN, TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDJBIDJA",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD JAWA TENGAH",
+      "legal_entity_name": "PT. BPD JAWA TENGAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDJGIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD JAMBI",
+      "legal_entity_name": "PT. BPD JAMBI",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDJMIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD JAWA TIMUR TBK",
+      "legal_entity_name": "PT BPD JAWA TIMUR TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDJTIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD KALIMANTAN BARAT",
+      "legal_entity_name": "PT. BPD KALIMANTAN BARAT",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDKBIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD KALIMANTAN TENGAH",
+      "legal_entity_name": "PT. BPD KALIMANTAN TENGAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDKGIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD KALIMANTAN SELATAN",
+      "legal_entity_name": "PT. BPD KALIMANTAN SELATAN",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDKSIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD KALTIM DAN KALTARA",
+      "legal_entity_name": "PT. BPD KALTIM DAN KALTARA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDKTIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD LAMPUNG",
+      "legal_entity_name": "PT BPD LAMPUNG",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDLPIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD MALUKU DAN MALUKU UTARA",
+      "legal_entity_name": "PT. BPD MALUKU DAN MALUKU UTARA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDMLIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK NTB SYARIAH",
+      "legal_entity_name": "PT. BANK NTB SYARIAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDNBIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD NTT",
+      "legal_entity_name": "PT. BPD NTT",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDNTIDJA",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD RIAU KEPRI SYARIAH",
+      "legal_entity_name": "PT. BPD RIAU KEPRI SYARIAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDRIIDJA",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK NAGARI",
+      "legal_entity_name": "PT. BANK NAGARI",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDSBIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD SUMATERA UTARA",
+      "legal_entity_name": "PT. BPD SUMATERA UTARA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDSUIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD SULAWESI TENGAH",
+      "legal_entity_name": "PT BPD SULAWESI TENGAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDWGIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD SULAWESI TENGGARA",
+      "legal_entity_name": "PT. BPD SULAWESI TENGGARA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDWRIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK SULSELBAR",
+      "legal_entity_name": "PT. BANK SULSELBAR",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDWSIDJA",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BPD SULUT GORONTALO",
+      "legal_entity_name": "PT. BPD SULUT GORONTALO",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDWUIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK BPD DIY",
+      "legal_entity_name": "PT. BANK BPD DIY",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PDYKIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "PAN INDONESIA BANK TBK.",
+      "legal_entity_name": "PT. PAN INDONESIA BANK TBK.",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PINBIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK BTPN SYARIAH TBK",
+      "legal_entity_name": "PT. BANK BTPN SYARIAH TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "PUBAIDJ1",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK SAHABAT SAMPOERNA",
+      "legal_entity_name": "PT. BANK SAHABAT SAMPOERNA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SAHMIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK SBI INDONESIA",
+      "legal_entity_name": "PT BANK SBI INDONESIA",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SBIDIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK SINARMAS",
+      "legal_entity_name": "PT. BANK SINARMAS",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SBJKIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "STANDARD CHARTERED BANK",
+      "legal_entity_name": "STANDARD CHARTERED BANK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SCBLIDJX",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK KB BUKOPIN SYARIAH",
+      "legal_entity_name": "PT BANK KB BUKOPIN SYARIAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SDOBIDJ1",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK MANDIRI TASPEN",
+      "legal_entity_name": "PT. BANK MANDIRI TASPEN",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SIHBIDJ1",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK SEABANK INDONESIA",
+      "legal_entity_name": "PT. BANK SEABANK INDONESIA",
+      "bank_code": "535",
+      "bank_abbreviation": "SeaBank",
+      "bank_bic": "SSPIIDJA",
+      "entity_type": "Bank Digital",
+      "aliases": [],
+      "official_domains": [
+        "seabank.co.id"
+      ]
+    },
+    {
+      "name": "BANK SMBC INDONESIA TBK",
+      "legal_entity_name": "PT. BANK SMBC INDONESIA TBK",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SUNIIDJA",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK SYARIAH NASIONAL",
+      "legal_entity_name": "PT BANK SYARIAH NASIONAL",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SWAGIDJ1",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK ACEH SYARIAH",
+      "legal_entity_name": "PT. BANK ACEH SYARIAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SYACIDJ1",
+      "entity_type": "BPD",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK JABAR BANTEN SYARIAH",
+      "legal_entity_name": "PT. BANK JABAR BANTEN SYARIAH",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "SYJBIDJ1",
+      "entity_type": "Syariah",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK VICTORIA INTERNATIONAL",
+      "legal_entity_name": "PT. BANK VICTORIA INTERNATIONAL",
+      "bank_code": null,
+      "bank_abbreviation": null,
+      "bank_bic": "VICTIDJ1",
+      "entity_type": "Bank Umum",
+      "aliases": [],
+      "official_domains": []
+    },
+    {
+      "name": "BANK NEO COMMERCE",
+      "legal_entity_name": "PT. BANK NEO COMMERCE",
+      "bank_code": "490",
+      "bank_abbreviation": "Neo",
+      "bank_bic": "YUDBIDJ1",
+      "entity_type": "Bank Digital",
+      "aliases": [
+        "BNC",
+        "Bank Neo Commerce",
+        "neobank"
+      ],
+      "official_domains": [
+        "bankneocommerce.co.id"
+      ]
+    }
+  ]
+}

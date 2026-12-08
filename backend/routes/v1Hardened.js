@@ -33,6 +33,8 @@ const RadarService = require('../services/radarService');
 const PublicStatsService = require('../services/publicStatsService');
 const UniversalSearchService = require('../services/universalSearchService');
 const OjkDirectoryService = require('../services/ojkDirectoryService');
+const VerifiedEntityService = require('../services/verifiedEntityService');
+const MobileBootstrapService = require('../services/mobileBootstrapService');
 const { ValidationError } = require('../utils/errors');
 
 function timingSafeCompare(candidate, expected) {
@@ -170,6 +172,19 @@ router.get('/stats/public', publicStatsLimiter, async (req, res, next) => {
  * Auth: Public (rate-limited, cached)
  * Returns curated official OJK Satgas PASTI illegal entity directory for /pinjol-ilegal.
  */
+function cachedPublic(seconds, handler) {
+  return async (req, res, next) => {
+    try {
+      const payload = await handler(req.query);
+      return res.set('Cache-Control', `public, max-age=${seconds}, s-maxage=${seconds}`).json(payload);
+    } catch (error) { return next(error); }
+  };
+}
+
+router.get('/public/verified-entities', publicStatsLimiter, cachedPublic(300, (query) => VerifiedEntityService.list(query)));
+router.get('/public/banks', publicStatsLimiter, cachedPublic(3600, (query) => VerifiedEntityService.list({ ...query, category: 'bank_id' })));
+router.get('/mobile/bootstrap-meta', publicStatsLimiter, cachedPublic(300, () => MobileBootstrapService.read()));
+
 router.get('/public/ojk-entities', publicStatsLimiter, (req, res, next) => {
   try {
     const result = OjkDirectoryService.listEntities({
@@ -231,6 +246,7 @@ router.post(
         query,
         actorId,
         queryId,
+        liveOptIn: body.live_url_verification === true,
       });
 
       return res.set('Cache-Control', 'no-store').status(200).json(result);

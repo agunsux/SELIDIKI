@@ -398,6 +398,7 @@ async function ensureHardeningSchema(knex) {
 
   await require('./blogSchema').ensureBlogSchema(knex);
   await require('./authSchema').ensureAuthSchema(knex);
+  await require('./regulatorySchema')(knex);
   migratedInstances.add(knex);
 }
 

@@ -13,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}`, changeFrequency: 'daily', priority: 1.0 },
     { url: `${origin}/check`, changeFrequency: 'daily', priority: 0.95 },
     { url: `${origin}/pinjol-ilegal`, changeFrequency: 'daily', priority: 0.95 },
+    { url: `${origin}/pinjol-legal`, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${origin}/modus`, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${origin}/radar`, changeFrequency: 'daily', priority: 0.85 },
     { url: `${origin}/metodologi`, changeFrequency: 'monthly', priority: 0.8 },
@@ -22,7 +23,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}/pricing`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${origin}/developers`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${origin}/privacy`, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${origin}/privasi`, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${origin}/syarat`, changeFrequency: 'monthly', priority: 0.5 },
   ];
 

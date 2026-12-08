@@ -15,7 +15,7 @@ on:
           - 'false'
           - 'true'
       sources:
-        description: 'Comma-separated feed sources (blank = all: ojk_satgas_pasti,openphish,urlhaus_abuse_ch,phishtank,threatfox_abuse_ch,phishing_database,crypto_scam_domains)'
+        description: 'Comma-separated feed sources (blank = all; includes ojk_satgas_pasti,bappebti_illegal,hagezi_tif)'
         required: false
         default: ''
         type: string
@@ -46,6 +46,12 @@ jobs:
             const fs = require('node:fs');
             const curated = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
             const ojk = JSON.parse(fs.readFileSync('backend/seeds/ojk_satgas_pasti.json', 'utf8'));
+            for (const name of ['ojk_legal_pindar', 'ojk_legal_crypto', 'indonesia_banks', 'bappebti_illegal']) {
+              const snapshot = JSON.parse(fs.readFileSync('backend/seeds/' + name + '.json', 'utf8'));
+              if (!snapshot.items?.length || !snapshot.source_reference?.startsWith('https://')) throw new Error('Invalid snapshot: ' + name);
+              console.log(name + ': ' + snapshot.items.length);
+            }
+            if (!ojk.url_indicators?.length) throw new Error('OJK URL indicators missing');
             if (!Array.isArray(curated.items) || curated.items.length === 0) {
               throw new Error('public_curated_sync.json must contain at least 1 item');
             }
@@ -107,6 +113,9 @@ jobs:
                 totalIngested: feedSummary.totalIngested,
                 totalUpdated: feedSummary.totalUpdated,
               });
+              if (!feedSummary.sourcesAttempted || feedSummary.sourcesSucceeded !== feedSummary.sourcesAttempted) {
+                throw new Error('One or more requested feed syncs failed');
+              }
 
               // 2. Push curated pending seed batch
               const payload = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));

@@ -52,6 +52,8 @@ module.exports = {
   waitlistRepo,
   radarRepo,
   threatIntelRepo,
+  verifiedEntityRepo: require('./VerifiedEntityRepository'),
+  liveUrlVerifierRepo: require('./LiveUrlVerifierRepository'),
   blogRepo,
   authRepo,
 

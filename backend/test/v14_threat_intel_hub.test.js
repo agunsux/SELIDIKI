@@ -190,7 +190,7 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('public, s-maxage=60, stale-while-revalidate=300');
     expect(res.body.total_indicators).toBeGreaterThanOrEqual(55);
-    expect(res.body.by_type.url_domain).toBe(6);
+    expect(res.body.by_type.url_domain).toBe(Number((await testDb('entities').where({ entity_type: 'URL_DOMAIN' }).count('* as count').first()).count));
     expect(res.body.by_type.illegal_entity).toBeGreaterThanOrEqual(50);
     expect(Array.isArray(res.body.by_source)).toBe(true);
     expect(res.body.by_source.find((s) => s.source === 'ojk_satgas_pasti').count).toBeGreaterThanOrEqual(50);

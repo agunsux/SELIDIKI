@@ -1,9 +1,5 @@
-import type { Metadata } from 'next';
-import PrivacyPage from '../privacy/page';
+import { permanentRedirect } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: 'Kebijakan Privasi (UU PDP)',
-  alternates: { canonical: '/privacy' },
-};
-
-export default PrivacyPage;
+export default function PrivasiPage() {
+  permanentRedirect('/privacy');
+}

@@ -1,0 +1,853 @@
+{
+  "category": "pindar_ojk",
+  "verified_as_of": "2026-08-14",
+  "source_reference": "https://ojk.go.id/id/kanal/iknb/data-dan-statistik/direktori/fintech/Documents/Direktori%20LPBBTI%20Agustus%202026.pdf",
+  "items": [
+    {
+      "name": "Danamas",
+      "legal_entity_name": "PT Pasar Dana Pinjaman",
+      "license_number": "KEP-49/D.05/2017",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "p2p.danamas.co.id"
+      ]
+    },
+    {
+      "name": "Amartha",
+      "legal_entity_name": "PT Amartha Mikro Fintek",
+      "license_number": "KEP-46/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "amartha.com"
+      ]
+    },
+    {
+      "name": "Dompet Kilat",
+      "legal_entity_name": "PT Indo Fin Tek",
+      "license_number": "KEP-47/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "dompetkilat.co.id"
+      ]
+    },
+    {
+      "name": "Boost",
+      "legal_entity_name": "PT Creative Mobile Adventure",
+      "license_number": "KEP-48/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "myboost.co.id"
+      ]
+    },
+    {
+      "name": "Tokomodal",
+      "legal_entity_name": "PT Toko Modal Mitra Usaha",
+      "license_number": "KEP-49/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "tokomodal.co.id"
+      ]
+    },
+    {
+      "name": "Modalku",
+      "legal_entity_name": "PT Mitrausaha Indonesia Grup",
+      "license_number": "KEP-81/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "modalku.co.id"
+      ]
+    },
+    {
+      "name": "KTA Kilat",
+      "legal_entity_name": "PT Pendanaan Teknologi Nusa",
+      "license_number": "KEP-82/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "pendanaan.com"
+      ]
+    },
+    {
+      "name": "Kredit Pintar",
+      "legal_entity_name": "PT Kredit Pintar Indonesia",
+      "license_number": "KEP-83/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "kreditpintar.com"
+      ]
+    },
+    {
+      "name": "Finmas",
+      "legal_entity_name": "PT Oriente Mas Sejahtera",
+      "license_number": "KEP-85/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "finmas.co.id"
+      ]
+    },
+    {
+      "name": "KlikA2C",
+      "legal_entity_name": "PT Aman Cermat Cepat",
+      "license_number": "KEP-87/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "klika2c.co.id"
+      ]
+    },
+    {
+      "name": "Akseleran",
+      "legal_entity_name": "PT Akseleran Keuangan Inklusif Indonesia",
+      "license_number": "KEP-122/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "akseleran.co.id"
+      ]
+    },
+    {
+      "name": "Ammana",
+      "legal_entity_name": "PT Ammana Fintek Syariah",
+      "license_number": "KEP-123/D.05/2019",
+      "entity_type": "Syariah",
+      "official_domains": [
+        "ammana.id"
+      ]
+    },
+    {
+      "name": "PinjamanGo",
+      "legal_entity_name": "PT Dana Pinjaman Inklusif",
+      "license_number": "KEP-124/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "pinjamango.co.id"
+      ]
+    },
+    {
+      "name": "KoinP2P",
+      "legal_entity_name": "PT Lunaria Annua Teknologi",
+      "license_number": "KEP-125/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "koinp2p.com"
+      ]
+    },
+    {
+      "name": "Pohondana",
+      "legal_entity_name": "PT Pohon Dana Indonesia",
+      "license_number": "KEP-126/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "pohondana.id"
+      ]
+    },
+    {
+      "name": "Mekar",
+      "legal_entity_name": "PT Mekar InvestamaTeknologi",
+      "license_number": "KEP-127/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "mekar.id"
+      ]
+    },
+    {
+      "name": "AdaKami",
+      "legal_entity_name": "PT Pembiayaan Digital Indonesia",
+      "license_number": "KEP-128/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "adakami.id"
+      ]
+    },
+    {
+      "name": "Esta Kapital",
+      "legal_entity_name": "PT Esta Kapital Fintek",
+      "license_number": "KEP-129/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "estakapital.co.id"
+      ]
+    },
+    {
+      "name": "KreditPro",
+      "legal_entity_name": "PT Tri Digi Fin",
+      "license_number": "KEP-130/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "kreditpro.id"
+      ]
+    },
+    {
+      "name": "FINTAG",
+      "legal_entity_name": "PT Fintegra Homido Indonesia",
+      "license_number": "KEP-131/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "fintag.id"
+      ]
+    },
+    {
+      "name": "RupiahCepat",
+      "legal_entity_name": "PT Kredit Utama Fintech Indonesia",
+      "license_number": "KEP-132/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "rupiahcepat.co.id"
+      ]
+    },
+    {
+      "name": "Crowdo",
+      "legal_entity_name": "PT Mediator Komunitas Indonesia",
+      "license_number": "KEP-133/D.05/2019",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "crowdo.co.id"
+      ]
+    },
+    {
+      "name": "Indodana",
+      "legal_entity_name": "PT Artha Dana Teknologi",
+      "license_number": "KEP-15/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "indodanafintech.id"
+      ]
+    },
+    {
+      "name": "JULO",
+      "legal_entity_name": "PT JULO Teknologi Finansial",
+      "license_number": "KEP-16/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "julo.co.id"
+      ]
+    },
+    {
+      "name": "Pinjamin",
+      "legal_entity_name": "PT Progo Puncak Group",
+      "license_number": "KEP-17/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "pinjamwinwin.com"
+      ]
+    },
+    {
+      "name": "DanaKredi",
+      "legal_entity_name": "PT Pindar Berbagi Bersama",
+      "license_number": "KEP-18/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "danakredi.com"
+      ]
+    },
+    {
+      "name": "OVO Finansial",
+      "legal_entity_name": "PT Indonusa Bara Sejahtera",
+      "license_number": "KEP-19/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "ovofinansial.com"
+      ]
+    },
+    {
+      "name": "PinjamModal",
+      "legal_entity_name": "PT Finansial Integrasi Teknologi",
+      "license_number": "KEP-20/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "pinjammodal.id"
+      ]
+    },
+    {
+      "name": "Alami",
+      "legal_entity_name": "PT Alami Fintek Sharia",
+      "license_number": "KEP-21/D.05/2020",
+      "entity_type": "Syariah",
+      "official_domains": [
+        "alamisharia.co.id"
+      ]
+    },
+    {
+      "name": "AwanTunai",
+      "legal_entity_name": "PT Simplefi Teknologi Indonesia",
+      "license_number": "KEP-22/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "awantunai.co.id"
+      ]
+    },
+    {
+      "name": "BantuFazz",
+      "legal_entity_name": "PT Dana Kini Indonesia",
+      "license_number": "KEP-46/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "bantufazz.id"
+      ]
+    },
+    {
+      "name": "Singa",
+      "legal_entity_name": "PT Abadi Sejahtera Finansindo",
+      "license_number": "KEP-47/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "singa.id"
+      ]
+    },
+    {
+      "name": "Danamerdeka",
+      "legal_entity_name": "PT Intekno Raya",
+      "license_number": "KEP-48/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "danamerdeka.co.id"
+      ]
+    },
+    {
+      "name": "Easycash",
+      "legal_entity_name": "PT Indonesia Fintopia Technology",
+      "license_number": "KEP-49/D.05/2020",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "easycash.id"
+      ]
+    },
+    {
+      "name": "Pinjamyuk",
+      "legal_entity_name": "PT Kuaikuai Tech Indonesia",
+      "license_number": "KEP-2/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "pinjamyuk.co.id"
+      ]
+    },
+    {
+      "name": "Finplus",
+      "legal_entity_name": "PT Rezeki Bersama Teknologi",
+      "license_number": "KEP-3/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "finplus.co.id"
+      ]
+    },
+    {
+      "name": "Uangme",
+      "legal_entity_name": "PT Uangme Fintek Indonesia",
+      "license_number": "KEP-4/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "uangme.id"
+      ]
+    },
+    {
+      "name": "PinjamDuit",
+      "legal_entity_name": "PT Stanford Teknologi Indonesia",
+      "license_number": "KEP-5/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "pinjamduit.co.id"
+      ]
+    },
+    {
+      "name": "DANA SYARIAH",
+      "legal_entity_name": "PT Dana Syariah Indonesia",
+      "license_number": "KEP-10/D.05/2021",
+      "entity_type": "Syariah",
+      "official_domains": [
+        "danasyariah.id"
+      ]
+    },
+    {
+      "name": "BATUMBU",
+      "legal_entity_name": "PT Berdayakan Usaha Indonesia",
+      "license_number": "KEP-11/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "batumbu.id"
+      ]
+    },
+    {
+      "name": "Cashcepat",
+      "legal_entity_name": "PT Artha Permata Makmur",
+      "license_number": "KEP-12/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "cashcepat.id"
+      ]
+    },
+    {
+      "name": "klikUMKM",
+      "legal_entity_name": "PT Pinjaman Kemakmuran Rakyat",
+      "license_number": "KEP-13/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "klikumkm.co.id"
+      ]
+    },
+    {
+      "name": "Pinjam Gampang",
+      "legal_entity_name": "PT Kredit Plus Teknologi",
+      "license_number": "KEP-16/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "kreditplusteknologi.id"
+      ]
+    },
+    {
+      "name": "cicil",
+      "legal_entity_name": "PT Cicil Solusi Mitra Teknologi",
+      "license_number": "KEP-20/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "cicil.co.id"
+      ]
+    },
+    {
+      "name": "RpDana",
+      "legal_entity_name": "PT Lumbung Dana Indonesia",
+      "license_number": "KEP-21/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "rpdana.co.id"
+      ]
+    },
+    {
+      "name": "KrediOne",
+      "legal_entity_name": "PT Inovasi Terdepan Nusantara",
+      "license_number": "KEP-22/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "360kredi.id"
+      ]
+    },
+    {
+      "name": "Kredinesia",
+      "legal_entity_name": "PT Kreditku Teknologi Indonesia",
+      "license_number": "KEP-25/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "kredinesia.id"
+      ]
+    },
+    {
+      "name": "Pintek",
+      "legal_entity_name": "PT Pinduit Teknologi Indonesia",
+      "license_number": "KEP-26/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "pintek.id"
+      ]
+    },
+    {
+      "name": "ModalRakyat",
+      "legal_entity_name": "PT Modal Rakyat Indonesia",
+      "license_number": "KEP-27/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "modalrakyat.id"
+      ]
+    },
+    {
+      "name": "SOLUSIKU",
+      "legal_entity_name": "PT Anugerah Digital Indonesia",
+      "license_number": "KEP-28/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "solusi-ku.id"
+      ]
+    },
+    {
+      "name": "Cairin",
+      "legal_entity_name": "PT Idana Solusi Sejahtera",
+      "license_number": "KEP-29/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "cairin.id"
+      ]
+    },
+    {
+      "name": "Danaku",
+      "legal_entity_name": "PT Trust Teknologi Finansial",
+      "license_number": "KEP-30/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "danaku.id"
+      ]
+    },
+    {
+      "name": "KLIK KAMI",
+      "legal_entity_name": "PT Harapan Fintech Indonesia",
+      "license_number": "KEP-31/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "klikkami.co.id"
+      ]
+    },
+    {
+      "name": "Duha SYARIAH",
+      "legal_entity_name": "PT Duha Madani Syariah",
+      "license_number": "KEP-32/D.05/2021",
+      "entity_type": "Syariah",
+      "official_domains": [
+        "duhasyariah.com"
+      ]
+    },
+    {
+      "name": "Invoila",
+      "legal_entity_name": "PT Sol Mitra Fintec",
+      "license_number": "KEP-39/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "invoila.co.id"
+      ]
+    },
+    {
+      "name": "Sanders One Stop",
+      "legal_entity_name": "PT Satustop Finansial Solusi",
+      "license_number": "KEP-40/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "sanders.co.id"
+      ]
+    },
+    {
+      "name": "DanaBagus",
+      "legal_entity_name": "PT Dana Bagus Indonesia",
+      "license_number": "KEP-41/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "danabagus.id"
+      ]
+    },
+    {
+      "name": "UKU",
+      "legal_entity_name": "PT Teknologi Merlin Sejahtera",
+      "license_number": "KEP-46/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "ukuindo.com"
+      ]
+    },
+    {
+      "name": "KREDITO",
+      "legal_entity_name": "PT Fintek Digital Indonesia",
+      "license_number": "KEP-47/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "kredito.id"
+      ]
+    },
+    {
+      "name": "AdaPundi",
+      "legal_entity_name": "PT Info Tekno Siaga",
+      "license_number": "KEP-48/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "adapundi.com"
+      ]
+    },
+    {
+      "name": "Lentera Dana Nusantara",
+      "legal_entity_name": "PT Lentera Dana Nusantara",
+      "license_number": "KEP-49/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "lenteradana.co.id"
+      ]
+    },
+    {
+      "name": "Modal Nasional",
+      "legal_entity_name": "PT Solusi Teknologi Finansial",
+      "license_number": "KEP-50/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "modalnasional.co.id"
+      ]
+    },
+    {
+      "name": "Komunal",
+      "legal_entity_name": "PT Komunal Finansial Indonesia",
+      "license_number": "KEP-51/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "komunal.co.id"
+      ]
+    },
+    {
+      "name": "Restock.ID",
+      "legal_entity_name": "PT Cerita Teknologi Indonesia",
+      "license_number": "KEP-52/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "restock.id"
+      ]
+    },
+    {
+      "name": "Avantee",
+      "legal_entity_name": "PT Grha Dana Bersama",
+      "license_number": "KEP-66/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "avantee.co.id"
+      ]
+    },
+    {
+      "name": "Gradana",
+      "legal_entity_name": "PT Gradana Teknoruci Indonesia",
+      "license_number": "KEP-67/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "gradana.co.id"
+      ]
+    },
+    {
+      "name": "Danacita",
+      "legal_entity_name": "PT Inclusive Finance Group",
+      "license_number": "KEP-68/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "danacita.co.id"
+      ]
+    },
+    {
+      "name": "Pijar",
+      "legal_entity_name": "PT IKI Karunia Indonesia",
+      "license_number": "KEP-69/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "pijar.com"
+      ]
+    },
+    {
+      "name": "Ivoji",
+      "legal_entity_name": "PT Finansia Aira Teknologi",
+      "license_number": "KEP-73/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "ivoji.id"
+      ]
+    },
+    {
+      "name": "Indofund.id",
+      "legal_entity_name": "PT Bursa Akselerasi Indonesia",
+      "license_number": "KEP-74/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "indofund.id"
+      ]
+    },
+    {
+      "name": "iGrow",
+      "legal_entity_name": "PT LinkAja Modalin Nusantara",
+      "license_number": "KEP-75/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "igrow.asia"
+      ]
+    },
+    {
+      "name": "Danai.id",
+      "legal_entity_name": "PT Adiwisista Finansial Teknologi",
+      "license_number": "KEP-76/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "danai.id"
+      ]
+    },
+    {
+      "name": "DUMI",
+      "legal_entity_name": "PT Fidac Inovasi Teknologi",
+      "license_number": "KEP-78/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "minjem.com"
+      ]
+    },
+    {
+      "name": "LAHAN SIKAM",
+      "legal_entity_name": "PT Lampung Berkah Finansial Teknologi",
+      "license_number": "KEP-79/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "lahansikam.co.id"
+      ]
+    },
+    {
+      "name": "qazwa.id",
+      "legal_entity_name": "PT Qazwa Mitra Hasanah",
+      "license_number": "KEP-80/D.05/2021",
+      "entity_type": "Syariah",
+      "official_domains": [
+        "qazwa.id"
+      ]
+    },
+    {
+      "name": "KrediFazz",
+      "legal_entity_name": "PT KrediFazz Digital Indonesia",
+      "license_number": "KEP-81/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "kredifazz.id"
+      ]
+    },
+    {
+      "name": "KreditOK",
+      "legal_entity_name": "PT Doeku Peduli Indonesia",
+      "license_number": "KEP-82/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "kreditok.id"
+      ]
+    },
+    {
+      "name": "Aktivaku",
+      "legal_entity_name": "PT Aktivaku Investama Teknologi",
+      "license_number": "KEP-83/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "aktivaku.com"
+      ]
+    },
+    {
+      "name": "Danain",
+      "legal_entity_name": "PT Mulia Inovasi Digital",
+      "license_number": "KEP-84/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "danain.co.id"
+      ]
+    },
+    {
+      "name": "Indosaku",
+      "legal_entity_name": "PT Indosaku Digital Teknologi",
+      "license_number": "KEP-86/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "indosaku.id"
+      ]
+    },
+    {
+      "name": "EDUFUND",
+      "legal_entity_name": "PT Fintech Bina Bangsa",
+      "license_number": "KEP-88/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "edufund.co.id"
+      ]
+    },
+    {
+      "name": "GandengTangan",
+      "legal_entity_name": "PT Kreasi Anak Indonesia",
+      "license_number": "KEP-89/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "gandengtangan.co.id"
+      ]
+    },
+    {
+      "name": "PAPITUPI SYARIAH",
+      "legal_entity_name": "PT Piranti Alphabet Perkasa",
+      "license_number": "KEP-90/D.05/2021",
+      "entity_type": "Syariah",
+      "official_domains": [
+        "papitupisyariah.com"
+      ]
+    },
+    {
+      "name": "BantuSaku",
+      "legal_entity_name": "PT Smartec Teknologi Indonesia",
+      "license_number": "KEP-91/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "bantusaku.id"
+      ]
+    },
+    {
+      "name": "danabijak",
+      "legal_entity_name": "PT Digital Micro Indonesia",
+      "license_number": "KEP-92/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "danabijak.com"
+      ]
+    },
+    {
+      "name": "AdaModal",
+      "legal_entity_name": "PT Solid Fintek Indonesia",
+      "license_number": "KEP-94/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "adamodal.co.id"
+      ]
+    },
+    {
+      "name": "SamaKita",
+      "legal_entity_name": "PT Sejahtera Sama Kita",
+      "license_number": "KEP-95/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "samakita.co.id"
+      ]
+    },
+    {
+      "name": "KawanCicil",
+      "legal_entity_name": "PT Kawan Cicil Teknologi Utama",
+      "license_number": "KEP-101/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "kawancicil.co.id"
+      ]
+    },
+    {
+      "name": "KlikCair",
+      "legal_entity_name": "PT Klikcair Magga Jaya",
+      "license_number": "KEP-103/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "klikcair.com"
+      ]
+    },
+    {
+      "name": "ETHIS",
+      "legal_entity_name": "PT Ethis Fintek Indonesia",
+      "license_number": "KEP-104/D.05/2021",
+      "entity_type": "Syariah",
+      "official_domains": [
+        "ethis.co.id"
+      ]
+    },
+    {
+      "name": "SAMIR",
+      "legal_entity_name": "PT Sahabat Mikro Fintek",
+      "license_number": "KEP-105/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "samir.co.id"
+      ]
+    },
+    {
+      "name": "UATAS",
+      "legal_entity_name": "PT Plus Ultra Abadi",
+      "license_number": "KEP-106/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "uatas.id"
+      ]
+    },
+    {
+      "name": "Asetku",
+      "legal_entity_name": "PT Pintar Inovasi Digital",
+      "license_number": "KEP-123/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "asetku.co.id"
+      ]
+    },
+    {
+      "name": "Findaya",
+      "legal_entity_name": "PT Mapan Global Reksa",
+      "license_number": "KEP-124/D.05/2021",
+      "entity_type": "Konvensional",
+      "official_domains": [
+        "findaya.co.id"
+      ]
+    }
+  ]
+}

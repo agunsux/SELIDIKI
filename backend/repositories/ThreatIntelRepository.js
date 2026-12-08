@@ -16,6 +16,8 @@ const CHUNK_SIZE = 400;
 
 const SOURCE_CATALOG = Object.freeze([
   { source: 'ojk_satgas_pasti', label: 'OJK Satgas PASTI', sourceType: 'regulatory_list', scope: 'indonesia_local' },
+  { source: 'bappebti_illegal', label: 'Bappebti / Kemendag', sourceType: 'regulatory_list', scope: 'indonesia_local' },
+  { source: 'hagezi_tif', label: 'HaGeZi TIF Mini', sourceType: 'threat_feed', scope: 'global_threat_intel' },
   { source: 'community', label: 'Laporan Komunitas', sourceType: 'community', scope: 'indonesia_local' },
   { source: 'curated_seed', label: 'Kurasi Publik', sourceType: 'curated_seed', scope: 'indonesia_local' },
   { source: 'urlhaus_abuse_ch', label: 'URLhaus (abuse.ch)', sourceType: 'threat_feed', scope: 'global_threat_intel' },
@@ -119,7 +121,7 @@ class ThreatIntelRepository {
             source_name: rec.sourceName || 'unknown',
             normalized_name: rec.normalizedName ? String(rec.normalizedName).slice(0, 255) : null,
             normalized_domain: rec.normalizedDomain ? String(rec.normalizedDomain).slice(0, 255) : null,
-            external_ref: rec.externalRef ? String(rec.externalRef).slice(0, 255) : null,
+            external_ref: rec.externalRef ? String(rec.externalRef).slice(0, 2048) : null,
             last_seen_at: seenAt,
             first_reported_at: seenAt,
             last_reported_at: seenAt,
@@ -147,7 +149,8 @@ class ThreatIntelRepository {
               last_seen_at: trx.raw('excluded.last_seen_at'),
               last_reported_at: trx.raw('excluded.last_reported_at'),
               updated_at: trx.raw('excluded.updated_at'),
-            });
+            })
+            .whereRaw("(entities.source_type != 'regulatory_list' OR excluded.source_type = 'regulatory_list') AND (excluded.source_name != 'hagezi_tif' OR entities.source_name = 'hagezi_tif')");
         }
       });
     }
@@ -446,6 +449,7 @@ class ThreatIntelRepository {
         label: 'Data Lokal & Resmi Indonesia',
         total: indonesiaLocalSources.reduce((sum, s) => sum + s.count, 0),
         ojk_satgas_pasti: sourceCountMap.get('ojk_satgas_pasti') || 0,
+        bappebti_illegal: sourceCountMap.get('bappebti_illegal') || 0,
         community: sourceCountMap.get('community') || 0,
         curated_seed: sourceCountMap.get('curated_seed') || 0,
         sources: indonesiaLocalSources,
@@ -453,6 +457,7 @@ class ThreatIntelRepository {
       global_threat_intel: {
         label: 'Indikator Ancaman Global',
         total: globalThreatSources.reduce((sum, s) => sum + s.count, 0),
+        hagezi_tif: sourceCountMap.get('hagezi_tif') || 0,
         sources: globalThreatSources,
       },
     };

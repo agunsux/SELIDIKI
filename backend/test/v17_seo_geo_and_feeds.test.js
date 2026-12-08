@@ -116,16 +116,19 @@ describe('SELIDIKI v1.7 — Compliant Threat-Intel Feeds, OJK Directory, Stats S
           }),
         };
       }
+      if (target.includes('tif.mini-onlydomains')) {
+        return { ok: true, status: 200, text: async () => 'tif.v17-test.invalid\ntif.v17-test.invalid\n' };
+      }
       return { ok: false, status: 404, text: async () => 'Not found' };
     });
   }
 
-  test('syncs all 7 compliant sources idempotently with deduplication and separates indonesia_local vs global_threat_intel in /stats/public', async () => {
+  test('syncs all 9 compliant sources idempotently with deduplication and separates Indonesia vs global stats', async () => {
     const mockFetch = createMockFeedFetch();
     const outcome = await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: mockFetch });
 
-    expect(outcome.sourcesAttempted).toBe(7);
-    expect(outcome.sourcesSucceeded).toBe(7);
+    expect(outcome.sourcesAttempted).toBe(9);
+    expect(outcome.sourcesSucceeded).toBe(9);
     expect(liveFetchSpy).not.toHaveBeenCalled();
 
     // Verify new feeds stored cleanly
@@ -155,7 +158,7 @@ describe('SELIDIKI v1.7 — Compliant Threat-Intel Feeds, OJK Directory, Stats S
     expect(statsRes.body.by_scope.indonesia_local.label).toBe('Data Lokal & Resmi Indonesia');
     expect(statsRes.body.by_scope.indonesia_local.ojk_satgas_pasti).toBeGreaterThanOrEqual(80);
     expect(statsRes.body.by_scope.global_threat_intel.label).toBe('Indikator Ancaman Global');
-    expect(statsRes.body.by_scope.global_threat_intel.total).toBe(10);
+    expect(statsRes.body.by_scope.global_threat_intel.total).toBe(11);
     expect(statsRes.body.by_source.find((s) => s.source === 'ojk_satgas_pasti').scope).toBe('indonesia_local');
     expect(statsRes.body.by_source.find((s) => s.source === 'crypto_scam_domains').scope).toBe('global_threat_intel');
   });
@@ -164,8 +167,8 @@ describe('SELIDIKI v1.7 — Compliant Threat-Intel Feeds, OJK Directory, Stats S
     const mockFetch = createMockFeedFetch({ failPhishingDb: true });
     const outcome = await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: mockFetch });
 
-    expect(outcome.sourcesAttempted).toBe(7);
-    expect(outcome.sourcesSucceeded).toBe(6);
+    expect(outcome.sourcesAttempted).toBe(9);
+    expect(outcome.sourcesSucceeded).toBe(8);
 
     const bySrc = Object.fromEntries(outcome.results.map((r) => [r.source, r]));
     expect(bySrc.phishing_database.status).toBe('SKIPPED');

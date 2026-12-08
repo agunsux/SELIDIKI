@@ -6,6 +6,7 @@
  * Zero hardcoded counts, zero PII, strict DI (services -> repositories -> sqliteDb).
  */
 const { threatIntelRepo } = require('../repositories');
+const verifiedService = require('./verifiedEntityService');
 
 const DEFAULT_CACHE_TTL_MS = 60_000;
 
@@ -24,7 +25,9 @@ class PublicStatsService {
       return cachedPayload;
     }
 
-    const stats = await threatIntelRepo.getPublicStats();
+    const [stats, metadata] = await Promise.all([threatIntelRepo.getPublicStats(), verifiedService.metadata()]);
+    stats.verified_whitelist = metadata.counts;
+    stats.whitelist_metadata = metadata;
     cachedPayload = stats;
     cacheExpiresAt = now + ttlMs;
     return stats;

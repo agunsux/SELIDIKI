@@ -1,6 +1,12 @@
 module.exports = [
   { ignores: ['coverage/**', 'data/**/db.sqlite*'] },
   {
+    files: ['services/verifiedEntityService.js', 'services/liveUrlVerifierService.js', 'services/mobileBootstrapService.js'],
+    rules: {
+      'no-restricted-modules': ['error', { paths: ['knex', 'sqlite3', 'pg', 'firebase-admin', '../utils/db'], patterns: ['../db/**', '../providers/**', '../routes/**', '../repositories/**'] }],
+    },
+  },
+  {
     files: ['**/*.js', '**/*.cjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs' },
     rules: {

@@ -103,6 +103,7 @@ export default async function PinjolIlegalDirectoryPage() {
       <section className="hero">
         <p className="eyebrow">Data Lokal &amp; Resmi Indonesia · OJK Satgas PASTI</p>
         <h1>Direktori Pinjol &amp; Investasi Ilegal OJK.</h1>
+        <Link href="/pinjol-legal" className="text-link">Cari Pindar berizin di direktori terpisah</Link>
         <p>
           Periksa nama aplikasi pinjaman online, skema investasi, atau layanan gadai yang telah diumumkan
           <strong> tidak berizin dan dihentikan</strong> oleh Satgas Pemberantasan Aktivitas Keuangan Ilegal
