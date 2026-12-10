@@ -21,12 +21,20 @@ class DirectoryEntry {
   String get name => text(json['name']);
   String get company => text(json['legal_entity_name']);
   String get bankCode => text(json['bank_code']);
-  String get lookupBankCode =>
-      bankCode.isEmpty ? '' : text(json['bank_abbreviation']).toUpperCase();
+  String get lookupBankCode => json['can_lookup'] == true
+      ? text(json['lookup_code'])
+      : json['can_lookup'] == false || bankCode.isEmpty
+      ? ''
+      : text(json['bank_abbreviation']).toUpperCase();
   List<String> get domains => strings(json['official_domains']);
   String get index => [
     name,
     company,
+    bankCode,
+    lookupBankCode,
+    text(json['code']),
+    text(json['bank_bic']),
+    text(json['short_name']),
     text(json['bank_abbreviation']),
     ...strings(json['aliases']),
   ].join(' ').toLowerCase();

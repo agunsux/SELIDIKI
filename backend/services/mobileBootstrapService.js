@@ -1,12 +1,14 @@
 'use strict';
 
 const statsService = require('./publicStatsService');
+const directory = require('./verifiedEntityService');
 
 module.exports = {
   async read() {
-    const stats = await statsService.getPublicStats();
+    const [stats, banks] = await Promise.all([statsService.getPublicStats(), directory.list({ category: 'bank_id' })]);
     return {
-      api_version: 'v1', release: '1.8', dataset_version: stats.whitelist_metadata.version,
+      api_version: 'v1', release: '1.9.1', dataset_version: stats.whitelist_metadata.version,
+      banks: banks.items,
       indicators_updated_at: stats.last_updated_at,
       counts: {
         indonesia_local: stats.by_scope.indonesia_local.total,

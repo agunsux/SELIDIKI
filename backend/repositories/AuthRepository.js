@@ -1,6 +1,7 @@
 'use strict';
 
 const sqliteDb = require('./sqliteDb');
+const { randomUUID } = require('node:crypto');
 
 const SAFE_USER_COLUMNS = [
   'id',
@@ -162,7 +163,33 @@ async function revokeSessionsByUserId(userId, now) {
     .update({ revoked_at: now });
 }
 
+async function deleteAccount({ user, sessionId, reporterHash }) {
+  const db = await sqliteDb.ensureReady();
+  await db.raw('PRAGMA secure_delete = ON');
+  return db.transaction(async (trx) => {
+    const now = new Date().toISOString();
+    if (sessionId && !await trx('user_sessions').where({ id: sessionId, user_id: user.id })
+      .whereNull('revoked_at').where('expires_at', '>', now).first()) return false;
+    const deleted = await trx('users').where({ id: user.id, role: 'user', password_hash: user.password_hash }).del();
+    if (deleted !== 1) return false;
+    await trx('user_sessions').where({ user_id: user.id }).del();
+    const reports = trx('fraud_reports').where({ reporter_id: reporterHash });
+    const anonymized = await reports.update({
+      reporter_id: trx.raw('lower(hex(randomblob(32)))'),
+      description: null, evidence: null, evidence_url: null, province: null, moderation_note: null,
+    });
+    await trx('moderation_audit_logs').where({ target_type: 'user', target_id: String(user.id) })
+      .orWhere({ actor_id: user.email }).del();
+    await trx('moderation_audit_logs').insert({
+      id: randomUUID(), action: 'ACCOUNT_DELETED', target_type: 'account_deletion',
+      target_id: 'anonymous', details: JSON.stringify({ reports_anonymized: anonymized }), created_at: now,
+    });
+    return true;
+  });
+}
+
 module.exports = {
+  deleteAccount,
   findUserByEmail,
   findUserById,
   createUser,

@@ -136,6 +136,15 @@ export async function dispatch(req: Request, segments: string[]) {
     const sessionToken = await getSessionCookieValue();
     if (sessionToken) cookieHeader = `${SESSION_COOKIE_NAME}=${encodeURIComponent(sessionToken)}`;
   }
+  if (method === 'POST' && first === 'reports' && segments.length === 1 && !bearer) {
+    const origin = req.headers.get('origin');
+    const host = req.headers.get('host');
+    if (req.headers.get('sec-fetch-site') === 'cross-site' || (origin && origin !== new URL(req.url).origin && origin !== `https://${host}`)) {
+      return proxyError(403, 'AKSES_DITOLAK');
+    }
+    const sessionToken = await getSessionCookieValue();
+    if (sessionToken) cookieHeader = `${SESSION_COOKIE_NAME}=${encodeURIComponent(sessionToken)}`;
+  }
   const query = new URLSearchParams();
   if (readQueue) {
     const given = new URL(req.url).searchParams;

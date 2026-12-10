@@ -144,6 +144,29 @@ async function verifyFirebaseToken(req, res, next) {
   }
 }
 
+async function requireReporter(req, res, next) {
+  const extracted = extractSessionToken(req);
+  if (extracted && (extracted.source === 'cookie' || /^[A-Za-z0-9_-]{43}$/.test(extracted.token))) {
+    try {
+      const session = await AuthService.authenticateSessionToken(extracted.token);
+      if (session) {
+        const origin = req.get('origin');
+        if (extracted.source === 'cookie' && (req.get('sec-fetch-site') === 'cross-site' || (origin &&
+            origin !== `https://${req.get('host')}` && (process.env.NODE_ENV === 'production' || origin !== `http://${req.get('host')}`)))) {
+          return res.apiError('Asal permintaan tidak diizinkan', 'Autentikasi gagal', 403);
+        }
+        req.user = { uid: AuthService.emailReporterId(session.user.id), role: session.user.role };
+        req.reporterSession = { userId: session.user.id, sessionId: session.sessionId };
+        return next();
+      }
+      if (extracted.source === 'bearer' || !req.headers.authorization) {
+        return res.apiError('Sesi tidak valid atau telah berakhir', 'Autentikasi gagal', 401);
+      }
+    } catch (err) { return next(err); }
+  }
+  return verifyFirebaseToken(req, res, next);
+}
+
 /**
  * Dual authentication middleware: accepts User JWT OR Pilot/B2B API Key (X-API-Key).
  * Env PILOT_API_KEYS stay backward-compatible; DB-backed keys enforce monthly quotas & emit X-Quota-* headers.
@@ -356,6 +379,7 @@ async function requireAdmin(req, res, next) {
 
 module.exports = {
   verifyFirebaseToken,
+  requireReporter,
   authenticateUserOrApiKey,
   optionalAuth,
   requireRole,

@@ -11,6 +11,7 @@
 
 const crypto = require('crypto');
 const { ValidationError } = require('./errors');
+const { resolveBankAlias } = require('./bankDirectory');
 
 const DEV_FALLBACK_HMAC_SECRET = 'selidiki-dev-test-hmac-secret-do-not-use-in-prod';
 
@@ -198,7 +199,9 @@ function normalizeBankCode(rawCode) {
     throw new ValidationError('Kode bank atau e-wallet wajib diisi', 'INVALID_BANK_CODE');
   }
   const stripped = rawCode.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-  const resolved = BANK_CODE_ALIASES[stripped] || stripped;
+  const directoryCode = resolveBankAlias(stripped);
+  if (directoryCode === null) throw new ValidationError('Nama bank ambigu; gunakan kode atau BIC.', 'INVALID_BANK_CODE');
+  const resolved = Object.hasOwn(BANK_CODE_ALIASES, stripped) ? BANK_CODE_ALIASES[stripped] : directoryCode || stripped;
 
   if (!/^[A-Z][A-Z0-9]{1,19}$/.test(resolved)) {
     throw new ValidationError(

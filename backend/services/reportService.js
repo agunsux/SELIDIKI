@@ -90,6 +90,7 @@ class ReportService {
     evidenceMetadata = null,
     province = null,
     reporterId,
+    reporterSession,
     createdAt = null,
     hashOnly = false,
   }) {
@@ -146,6 +147,7 @@ class ReportService {
       trackingId,
       entityId: entity.id,
       reporterId: reporterHash,
+      reporterSession,
       targetHash: normalized.lookupHash,
       targetType: normalized.type,
       bankCode: normalized.bankCode,

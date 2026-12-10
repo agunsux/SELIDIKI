@@ -48,7 +48,7 @@ export default function PrivacyPage() {
         <h2>6. Hak Subjek Data (Akses, Koreksi, Sanggahan &amp; Penghapusan)</h2>
         <p>
           Sesuai hak subjek data dalam UU PDP, Anda berhak mengajukan akses informasi, klarifikasi, koreksi catatan, atau penghapusan data yang keliru melalui halaman{' '}
-          <Link className="text-link" href="/sanggah">Ajukan Sanggahan / Koreksi</Link>. Jangan pernah mengirimkan kode OTP, PIN, CVV, atau kata sandi pada formulir mana pun.
+          <Link className="text-link" href="/sanggah">Ajukan Sanggahan / Koreksi</Link>. Untuk menghapus akun, buka <Link className="text-link" href="/hapus-akun">Hapus Akun SELIDIKI</Link>. Jangan pernah menyertakan kode OTP, PIN, CVV, atau kata sandi dalam laporan atau sanggahan.
         </p>
       </div>
     </article>

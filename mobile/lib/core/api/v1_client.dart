@@ -27,7 +27,7 @@ class ApiFailure implements Exception {
 
   factory ApiFailure.http(int? status) => ApiFailure(switch (status) {
     400 || 422 => 'Periksa kembali isian Anda. Ada data yang belum sesuai.',
-    401 => 'Token sesi tidak berlaku atau jenis akun ini belum didukung untuk tindakan tersebut.',
+    401 => 'Sesi tidak berlaku. Silakan masuk kembali.',
     403 => 'Anda tidak memiliki izin untuk tindakan ini.',
     409 =>
       'Data sudah tercatat. Jika mendaftar, coba masuk dengan email tersebut.',
@@ -165,11 +165,38 @@ class V1Client {
   Future<Json> logout() =>
       _request('/api/v1/auth/logout', 200, (j) => j, body: {});
 
+  Future<void> deleteAccount(String password) async {
+    try {
+      await _request(
+        '/api/v1/auth/account',
+        200,
+        (j) {
+          if (j['ok'] != true) throw const FormatException('account deletion');
+        },
+        body: {'password': password},
+        method: 'DELETE',
+      );
+    } on ApiFailure catch (e) {
+      if (e.status == 401)
+        throw const ApiFailure(
+          'Kata sandi salah atau sesi telah berakhir.',
+          status: 401,
+        );
+      if (e.status == 403)
+        throw const ApiFailure(
+          'Akun administrator tidak dapat dihapus melalui layanan ini.',
+          status: 403,
+        );
+      rethrow;
+    }
+  }
+
   Future<T> _request<T>(
     String path,
     int expected,
     T Function(Json) decode, {
     Json? body,
+    String? method,
     bool sendSession = true,
     bool authGet = false,
     void Function(Headers)? onHeaders,
@@ -185,7 +212,7 @@ class V1Client {
             data: body,
             cancelToken: cancel,
             options: Options(
-              method: body == null ? 'GET' : 'POST',
+              method: method ?? (body == null ? 'GET' : 'POST'),
               followRedirects: false,
               responseType: ResponseType.plain,
               headers: {

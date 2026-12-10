@@ -13,6 +13,7 @@ import 'core/api/v1_client.dart';
 import 'core/storage/mobile_store.dart';
 import 'features/check_result_card.dart';
 import 'features/account_report.dart';
+import 'features/delete_account.dart';
 import 'models/mobile_models.dart';
 import 'models/v1_models.dart';
 
@@ -183,10 +184,10 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
     if (value.isEmpty ||
         value.length > 10000 ||
         (bankMode &&
-            (code.isEmpty || !RegExp(r'^\d{5,25}$').hasMatch(value)))) {
+            (code.isEmpty || !RegExp(r'^\d{6,20}$').hasMatch(value)))) {
       setState(
         () => error = bankMode
-            ? 'Pilih bank dengan kode transfer dan isi nomor rekening.'
+            ? 'Pilih bank dan masukkan nomor rekening (6–20 digit).'
             : 'Isi kueri hingga 10.000 karakter.',
       );
       return;
@@ -260,6 +261,21 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  Future<void> clearDeletedAccount() async {
+    ref.read(userJwtProvider.notifier).state = null;
+    setState(() {
+      user = null;
+      request++;
+      busy = false;
+      result = null;
+      error = '';
+      bank = null;
+      query.clear();
+      number.clear();
+    });
+    await Future.wait([vault.delete(key: sessionKey), store!.clearHistory()]);
   }
 
   @override
@@ -614,6 +630,26 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
         title: const Text('Kebijakan privasi'),
         onTap: () => openOfficial(context, '/privacy'),
       ),
+      if (user == null)
+        ListTile(
+          title: const Text('Hapus akun lewat web'),
+          onTap: () => openOfficial(context, '/hapus-akun'),
+        )
+      else
+        ListTile(
+          title: const Text('Hapus Akun Permanen'),
+          leading: const Icon(Icons.person_remove_outlined),
+          subtitle: user?['role'] == 'admin'
+              ? const Text('Akun administrator dilindungi.')
+              : null,
+          onTap: store == null || user?['role'] == 'admin'
+              ? null
+              : () => confirmAccountDeletion(
+                  context,
+                  api: api,
+                  clearLocalData: clearDeletedAccount,
+                ),
+        ),
       ListTile(
         title: const Text('Ajukan sanggahan'),
         onTap: () => openOfficial(context, '/sanggah'),
@@ -628,7 +664,8 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
 String formatStamp(DateTime t) => t.toLocal().toString().substring(0, 16);
 
 class BankSearch extends SearchDelegate<DirectoryEntry?> {
-  BankSearch(this.banks) : super(searchFieldLabel: 'Nama atau singkatan bank');
+  BankSearch(this.banks)
+    : super(searchFieldLabel: 'Nama, singkatan atau kode bank');
   final List<DirectoryEntry> banks;
   @override
   List<Widget> buildActions(BuildContext context) => [
@@ -653,7 +690,9 @@ class BankSearch extends SearchDelegate<DirectoryEntry?> {
                 subtitle: Text(
                   e.lookupBankCode.isEmpty
                       ? 'Lookup rekening belum tersedia'
-                      : 'Kode transfer ${e.bankCode}',
+                      : e.bankCode.isNotEmpty
+                      ? 'Kode transfer ${e.bankCode}'
+                      : 'BIC ${e.json['bank_bic'] ?? e.lookupBankCode}',
                 ),
                 onTap: e.lookupBankCode.isEmpty
                     ? null

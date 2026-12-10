@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { computeScopedHash } = require('../utils/entityNormalizer');
 const { authRepo, moderationAuditRepo } = require('../repositories');
 const {
   PRIMARY_ADMIN_EMAIL,
@@ -361,7 +362,28 @@ async function changePassword(userId, payload = {}, actor = {}) {
   return createSessionForUser(updated || user);
 }
 
+const emailReporterId = (id) => `email-account:${id}`;
+
+async function deleteAccount({ token, email, password, confirmed }, { publicRequest = false } = {}) {
+  const session = publicRequest ? null : await authenticateSessionToken(token);
+  if (!publicRequest && !session) throw new UnauthorizedError('Sesi tidak valid atau telah berakhir.');
+  const user = publicRequest ? await authRepo.findUserByEmail(normalizeEmail(email)) : await authRepo.findUserById(session.user.id);
+  const forbidAdmin = () => { throw new ForbiddenError('Akun administrator tidak dapat dihapus melalui layanan ini.', 'ADMIN_DELETE_FORBIDDEN'); };
+  const protectedAccount = user?.role === 'admin' || user?.email === PRIMARY_ADMIN_EMAIL;
+  if (!publicRequest && protectedAccount) forbidAdmin();
+  if (publicRequest && confirmed !== true) throw new ValidationError('Konfirmasi penghapusan akun diperlukan.', 'CONFIRMATION_REQUIRED');
+  const invalid = () => { throw new UnauthorizedError('Email atau kata sandi salah, atau sesi telah berakhir.', 'INVALID_CREDENTIALS'); };
+  if (typeof password !== 'string' || !password.length || password.length > 128 ||
+      !verifyPassword(password, user?.password_hash || DUMMY_PASSWORD_HASH) || !user) invalid();
+  if (protectedAccount) forbidAdmin();
+  const deleted = await authRepo.deleteAccount({ user, sessionId: session?.sessionId,
+    reporterHash: computeScopedHash('reporter', emailReporterId(user.id)) });
+  if (!deleted) invalid();
+}
+
 module.exports = {
+  deleteAccount,
+  emailReporterId,
   PRIMARY_ADMIN_EMAIL,
   normalizeEmail,
   validateFullName,

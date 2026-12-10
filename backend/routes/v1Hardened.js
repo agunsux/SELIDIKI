@@ -12,7 +12,7 @@ const rateLimit = require('express-rate-limit');
 const router = express.Router();
 
 const {
-  verifyFirebaseToken,
+  requireReporter,
   authenticateUserOrApiKey,
   optionalAuth,
   requireAdmin,
@@ -464,7 +464,7 @@ router.post('/scam/analyze', scamAnalyzeLimiter, authenticateUserOrApiKey, publi
  * Auth: User JWT
  * Submits fraud report -> creates PENDING record with reporter deduplication (409 on duplicate).
  */
-router.post('/reports', reportsLimiter, verifyFirebaseToken, publicDailyQuotaGuard, async (req, res, next) => {
+router.post('/reports', reportsLimiter, requireReporter, publicDailyQuotaGuard, async (req, res, next) => {
   try {
     const body = req.body || {};
     const reporterId = req.user?.uid || req.user?.phoneHash || req.user?.sub;
@@ -478,6 +478,7 @@ router.post('/reports', reportsLimiter, verifyFirebaseToken, publicDailyQuotaGua
       evidenceMetadata: body.evidenceMetadata || body.evidence || null,
       province: body.province || null,
       reporterId,
+      reporterSession: req.reporterSession,
     });
 
     return res.status(201).json(result);

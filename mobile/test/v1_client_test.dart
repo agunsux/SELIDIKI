@@ -42,7 +42,7 @@ void main() {
     expect(i, fixtures.length);
   });
 
-  for (final entry in {400: 'isian', 401: 'Token', 403: 'izin', 409: 'sudah tercatat', 429: 'permintaan'}.entries) {
+  for (final entry in {400: 'isian', 401: 'Sesi', 403: 'izin', 409: 'sudah tercatat', 429: 'permintaan'}.entries) {
     test('${entry.key} maps to a safe Indonesian message without a JWT', () async {
       dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
         expect(options.headers['Authorization'], isNull);

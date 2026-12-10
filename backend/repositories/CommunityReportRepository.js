@@ -5,7 +5,7 @@
  * and approved report stats for CommunityConfidenceService.
  */
 const sqliteDb = require('./sqliteDb');
-const { ConflictError, NotFoundError, ValidationError } = require('../utils/errors');
+const { ConflictError, NotFoundError, UnauthorizedError, ValidationError } = require('../utils/errors');
 
 class CommunityReportRepository {
   async insertSeedReports(records, entityRepo) {
@@ -60,6 +60,7 @@ class CommunityReportRepository {
     trackingId,
     entityId,
     reporterId,
+    reporterSession,
     targetHash,
     targetType,
     bankCode = null,
@@ -74,6 +75,10 @@ class CommunityReportRepository {
     const now = createdAt || new Date().toISOString();
 
     const execute = async (trx) => {
+      if (reporterSession && !await trx('user_sessions').where({ id: reporterSession.sessionId, user_id: reporterSession.userId })
+        .whereNull('revoked_at').where('expires_at', '>', new Date().toISOString()).first()) {
+        throw new UnauthorizedError('Sesi tidak valid atau telah berakhir.');
+      }
       const existing = await this.findActiveByEntityAndReporter(entityId, reporterId, trx);
       if (existing) {
         throw new ConflictError(

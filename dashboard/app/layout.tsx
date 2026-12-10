@@ -46,6 +46,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
     </div></header>
     <main id="isi" className="shell main-shell">{children}</main>
     <footer className="shell footer"><span>SELIDIKI / CEK SEBELUM PERCAYA</span><nav aria-label="Navigasi kaki halaman"><Link href="/">Beranda</Link><Link href="/check">Cek</Link><Link href="/pinjol-ilegal">Pinjol Ilegal OJK</Link><Link href="/radar">Radar Modus</Link><Link href="/modus">Modus</Link><Link href="/metodologi">Metodologi</Link><Link href="/blog">Blog / Edukasi</Link><Link href="/pricing">Harga Beta</Link><Link href="/sanggah">Sanggah</Link><Link href="/developers">Portal API</Link><Link href="/privacy">Kebijakan Privasi</Link><Link href="/syarat">Syarat &amp; Ketentuan</Link><Link href="/admin" prefetch={false}>Panel Moderasi</Link></nav></footer>
+    <div className="shell"><Link className="text-link" href="/hapus-akun">Hapus Akun SELIDIKI</Link></div>
     <Pwa />
   </body></html>;
 }

@@ -7,6 +7,7 @@ const { phoneRepo, bankAccountRepo } = require('../repositories');
 const { hashPhone, hashAccount } = require('../utils/crypto');
 const { scoreToRiskLabel } = require('../utils/riskLabels');
 const { ValidationError } = require('../utils/errors');
+const { normalizeBankAccount } = require('../utils/entityNormalizer');
 
 function maskPhone(phone) {
   if (phone.length <= 4) return phone;
@@ -59,12 +60,7 @@ class LegacyCheckService {
       throw new ValidationError('Parameter "bank" dan "account" wajib diisi', 'INVALID_ACCOUNT');
     }
 
-    const cleanAccount = String(account).replace(/[^0-9]/g, '');
-    if (cleanAccount.length < 8 || cleanAccount.length > 20) {
-      throw new ValidationError('Nomor rekening tidak valid', 'INVALID_ACCOUNT');
-    }
-
-    const upperBank = String(bank).toUpperCase();
+    const { bankCode: upperBank, accountNumber: cleanAccount } = normalizeBankAccount(account, bank);
     const accountHash = hashAccount(cleanAccount, upperBank);
     const profile = (await bankAccountRepo.findByHashAndBank(accountHash, upperBank)) || {
       riskScore: 0,

@@ -73,6 +73,7 @@ export default async function AccountPage() {
             Laporkan Modus
           </Link>
           <AccountLogoutButton />
+          {user.role !== 'admin' && <Link href="/hapus-akun" className="btn secondary">Hapus Akun</Link>}
         </div>
       </section>
     </div>

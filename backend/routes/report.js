@@ -8,7 +8,7 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const { verifyFirebaseToken } = require('../middleware/auth');
+const { verifyFirebaseToken, requireReporter } = require('../middleware/auth');
 const ReportService = require('../services/reportService');
 const StorageService = require('../services/storageService');
 
@@ -18,7 +18,7 @@ const upload = multer({ storage: multer.memoryStorage() });
  * POST /api/v1/report
  * Routes strictly through hardened PENDING moderation workflow (zero direct score mutation).
  */
-router.post('/', verifyFirebaseToken, async (req, res) => {
+router.post('/', requireReporter, async (req, res) => {
   try {
     const {
       target_type,
@@ -66,6 +66,7 @@ router.post('/', verifyFirebaseToken, async (req, res) => {
       evidenceRef: evidence_url || null,
       province: province || null,
       reporterId,
+      reporterSession: req.reporterSession,
     });
 
     return res.apiSuccess(

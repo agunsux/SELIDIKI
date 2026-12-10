@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}/pricing`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${origin}/developers`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${origin}/privacy`, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${origin}/hapus-akun`, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${origin}/syarat`, changeFrequency: 'monthly', priority: 0.5 },
   ];
 

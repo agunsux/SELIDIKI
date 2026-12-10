@@ -215,7 +215,7 @@ class _ReportPageState extends State<ReportPage> {
       });
       if (mounted)
         setState(() {
-          message = 'Laporan diterima untuk moderasi.';
+          message = 'Laporan diterima untuk moderasi. Skor komunitas dapat berubah setelah laporan disetujui.';
           consent = false;
           value.clear();
           code.clear();
@@ -226,7 +226,7 @@ class _ReportPageState extends State<ReportPage> {
       if (mounted)
         setState(
           () => message = e.status == 401
-              ? 'Laporan belum dikirim. Server produksi belum menerima sesi akun email untuk pelaporan.'
+              ? 'Laporan belum dikirim. Keluar lalu masuk kembali untuk memperbarui sesi.'
               : e.message,
         );
     } finally {

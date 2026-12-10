@@ -26,7 +26,7 @@ export function Intake({ report }: { report: boolean }) {
         if (!data.has('consent')) return setError('Persetujuan pemrosesan data diperlukan.');
         if (evidenceRef && !/^https?:\/\//i.test(evidenceRef)) return setError('Gunakan tautan bukti dengan awalan https:// atau http://.');
         await api('reports','POST',{ ...input, category: read('category'), province: read('province'), description:read('description'), evidenceRef, evidenceMetadata: read('evidenceNote') ? { note: read('evidenceNote') } : undefined }, read('token'));
-        setSuccess('Laporan diterima dan masuk antrean moderasi');
+        setSuccess('Laporan diterima dan masuk antrean moderasi. Skor dapat berubah setelah laporan disetujui.');
       } else {
         await api('disputes','POST',{ ...input, claimantContact:read('claimantContact'), reason:read('reason'), evidenceRef });
         setSuccess('Sanggahan diterima dan masuk antrean tinjauan.');
@@ -44,8 +44,8 @@ export function Intake({ report }: { report: boolean }) {
       <label className="field">Kronologi<textarea name="description" rows={5} maxLength={2000} required placeholder="Jelaskan apa yang terjadi tanpa mencantumkan informasi rahasia." /></label>
       <label className="field">Tautan bukti (opsional)<input name="evidenceRef" type="url" maxLength={500} /></label>
       <label className="field">Catatan bukti (opsional)<input name="evidenceNote" maxLength={250} /></label>
-      <label className="field">Token akun pelapor<input name="token" required type="password" autoComplete="off" maxLength={8192} aria-describedby="report-auth" /></label>
-      <p id="report-auth" className="muted">Gunakan token akun yang diterbitkan oleh pengelola layanan. Token hanya dikirim saat laporan diajukan; tidak disimpan oleh aplikasi ini.</p>
+      <p id="report-auth" className="muted"><Link href="/login?next=/lapor">Masuk ke akun SELIDIKI</Link> untuk mengirim laporan.</p>
+      <details><summary>Opsi pelapor lama</summary><label className="field">Token akun lama (opsional)<input name="token" type="password" autoComplete="off" maxLength={8192} aria-describedby="report-auth" /></label></details>
       <label className="choice"><input type="checkbox" name="consent" required /><span>Saya menyetujui pemrosesan data untuk verifikasi dan moderasi laporan sesuai <Link className="text-link" href="/privasi">Kebijakan Privasi (UU PDP)</Link>.</span></label>
     </> : <>
       <label className="field">Kontak pemohon<input name="claimantContact" required minLength={4} maxLength={250} autoComplete="off" placeholder="Alamat surel atau nomor yang dapat dihubungi" /></label>

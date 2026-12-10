@@ -4,6 +4,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const AuthService = require('../services/authService');
 const { requireAdmin } = require('../middleware/auth');
+const { ForbiddenError, ValidationError } = require('../utils/errors');
 const {
   SESSION_TTL_SECONDS,
   extractSessionToken,
@@ -43,6 +44,33 @@ const loginLimiter = createAuthLimiter(
 );
 
 const privateNoStore = (res) => res.set('Cache-Control', 'private, no-store');
+
+const deletionLimiter = createAuthLimiter('AUTH_DELETE_RATE_LIMIT_MAX', 5,
+  'Terlalu banyak percobaan penghapusan. Coba lagi dalam 15 menit.');
+
+function deletionHandler(publicRequest) {
+  return async (req, res, next) => {
+    privateNoStore(res);
+    try {
+      const origin = req.get('origin');
+      if (req.get('sec-fetch-site') === 'cross-site' || (origin &&
+        ![`https://${req.get('host')}`, ...(process.env.NODE_ENV === 'production' ? [] : [`http://${req.get('host')}`])].includes(origin))) {
+        throw new ForbiddenError('Asal permintaan tidak diizinkan.');
+      }
+      if (!req.is('application/json')) throw new ValidationError('Gunakan format JSON.', 'INVALID_CONTENT_TYPE');
+      const { email, password, confirmed } = req.body || {};
+      await AuthService.deleteAccount({ token: extractSessionToken(req)?.token, email, password, confirmed }, { publicRequest });
+      res.setHeader('Set-Cookie', buildClearSessionCookie({ secure: shouldUseSecureCookie(req) }));
+      return res.json({ ok: true });
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
+router.delete('/auth/account', deletionLimiter, deletionHandler(false));
+router.post('/auth/delete-account', deletionLimiter, deletionHandler(false));
+router.post('/public/account-deletion-request', deletionLimiter, deletionHandler(true));
 
 router.post('/auth/signup', signupLimiter, async (req, res, next) => {
   try {

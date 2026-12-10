@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/mobile_models.dart';
@@ -47,6 +48,8 @@ class MobileStore {
     final stamp = now ?? DateTime.now();
     final cachedAt = old?.syncedAt;
     if (!force &&
+        old != null &&
+        old.entries('bank_id').every((row) => row.json['can_lookup'] == true) &&
         cachedAt != null &&
         !cachedAt.isAfter(stamp) &&
         stamp.difference(cachedAt) < const Duration(hours: 18))
@@ -147,6 +150,8 @@ class MobileStore {
   }
 
   Future<void> clearHistory() async {
-    await _prefs.remove(_history);
+    if (!await _prefs.remove(_history)) {
+      throw PlatformException(code: 'history_clear_failed');
+    }
   }
 }

@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto');
 const { domainToUnicode } = require('node:url');
 const { verifiedEntityRepo } = require('../repositories');
 const { ValidationError } = require('../utils/errors');
+const { bankLookupFields, bankAliases } = require('../utils/bankDirectory');
 
 const categories = ['pindar_ojk', 'crypto_ojk', 'bank_id'];
 const notice = 'Tercantum pada snapshot resmi regulator. Status dapat berubah; periksa kembali melalui regulator dan cocokkan domain sebelum memberikan data atau bertransaksi.';
@@ -17,7 +18,8 @@ const hostname = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z
 let cached;
 
 function publicRecord({ official_domains_json, aliases_json, normalized_name, created_at, updated_at, ...row }) {
-  return { ...row, official_domains: JSON.parse(official_domains_json), aliases: JSON.parse(aliases_json) };
+  return { ...row, ...bankLookupFields(row.bank_bic), official_domains: JSON.parse(official_domains_json),
+    aliases: [...new Set([...JSON.parse(aliases_json), ...bankAliases(row.bank_bic)])] };
 }
 
 function matchesHost(host, root) {
@@ -76,7 +78,7 @@ module.exports = {
     const skip = Math.max(Number.parseInt(offset, 10) || 0, 0);
     const query = normalize(String(q).slice(0, 120));
     const rows = (await catalog()).filter((row) => (!category || row.category === category) &&
-      (!query || normalize([row.name, row.legal_entity_name, row.license_number, row.bank_code, row.bank_abbreviation, row.bank_bic,
+      (!query || normalize([row.name, row.legal_entity_name, row.license_number, row.bank_code, row.bank_abbreviation, row.bank_bic, row.lookup_code, row.short_name,
         ...row.aliases, ...row.official_domains].join(' ')).includes(query)));
     return { scope: 'regulatory_whitelist', notice, total: rows.length, limit: take, offset: skip, items: rows.slice(skip, skip + take) };
   },
