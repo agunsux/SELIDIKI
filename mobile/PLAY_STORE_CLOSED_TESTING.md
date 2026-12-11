@@ -23,20 +23,12 @@
 **Account Deletion URL (Play Console → App content → Data safety):** `https://selidiki.id/hapus-akun`. Alternatif dalam aplikasi: **Pusat Privasi → Hapus Akun Permanen**. Uji keduanya terhadap produksi dan konfirmasi praktik retensi sebelum mengirim formulir.
 
 ## Signing dan unggah
-1. Jika belum ada upload key terdaftar, buat satu kali; `keytool` meminta kata sandi secara interaktif. Untuk PKCS12, gunakan kata sandi penyimpanan yang sama sebagai `keyPassword`. Jika sudah terdaftar, jangan buat kunci pengganti.
+1. Jalankan dari Windows PowerShell 5.1, tanpa hak administrator. Skrip mendeteksi Flutter, JDK, dan Android SDK lokal; siapkan dependensi Flutter/Gradle dan Android SDK (termasuk Build-Tools) terlebih dahulu.
    ```powershell
-   Set-Location 'C:\Users\RYZEN\.antigravity-ide\SELIDIKI\mobile'
-   New-Item -ItemType Directory -Force "$HOME\.android" | Out-Null
-   $key = "$HOME/.android/selidiki-upload.jks"
-   if (-not (Test-Path $key)) { keytool -genkeypair -storetype PKCS12 -keystore $key -alias selidiki-upload -keyalg RSA -keysize 2048 -validity 10000; if ($LASTEXITCODE) { throw 'keytool gagal' } }
-   if (-not (Test-Path 'android/key.properties')) { Copy-Item 'android/key.properties.example' 'android/key.properties' }
-   notepad 'android/key.properties' # Isi storeFile (pakai /), storePassword, keyAlias, keyPassword; simpan dan tutup.
-   if ((Get-Content 'android/key.properties' -Raw) -notmatch '(?m)^storePassword\s*=\s*\S') { throw 'Isi key.properties terlebih dahulu' }
-   flutter build appbundle --release --dart-define=API_BASE_URL=https://selidiki.id
-   if ($LASTEXITCODE) { throw 'Build gagal' }
-   keytool -printcert -jarfile 'build/app/outputs/bundle/release/app-release.aab'
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\RYZEN\.antigravity-ide\SELIDIKI\mobile\scripts\sign-release-local.ps1'
    ```
-2. Cocokkan sertifikat AAB dengan upload key di Play Console, periksa kompatibilitas 16 KB, dan lakukan tes perangkat nyata. Cadangkan keystore secara aman; jangan commit `android/key.properties` atau keystore.
+   Skrip memakai `C:\Users\RYZEN\selidiki-keys\selidiki-upload.jks` dan alias `selidiki-upload`. Jika upload key sudah terdaftar, pulihkan kunci tersebut dan pastikan `android/key.properties` mengarah padanya; **jangan buat kunci pengganti**. Skrip meminta password secara tersembunyi dan hanya menimpa `key.properties` setelah persetujuan untuk membuat kunci baru. File ini tetap berisi password untuk Gradle; jangan bagikan, cetak, atau commit file tersebut. Jika toolchain pindah, gunakan parameter `-FlutterPath`, `-KeytoolPath`, atau `-AndroidSdkPath`.
+2. Skrip menghasilkan AAB dan APK, menolak sertifikat debug, mencocokkan fingerprint keduanya dengan keystore, dan menampilkan ukuran file. Cocokkan SHA-1/SHA-256 dengan sertifikat **upload key** di Play Console (bukan app signing key), periksa kompatibilitas 16 KB, dan lakukan tes perangkat nyata. Cadangkan `.jks` ke penyimpanan pribadi terenkripsi dan simpan password secara terpisah. Jangan commit keystore.
 3. Lengkapi App content/Data Safety, listing dan Play App Signing. Unggah ke **Testing → Closed testing**, tambahkan tester, publikasikan track dan bagikan link opt-in. Untuk akun personal yang dibuat setelah **13 November 2023**, akses produksi mensyaratkan minimal **12 tester terus opt-in selama 14 hari berturut-turut**; bukan syarat universal untuk membuat track.
 
 Rujukan Play Console Help: target API (`11926878`), penghapusan akun (`13327111`), pengujian akun personal baru (`14151465`).
