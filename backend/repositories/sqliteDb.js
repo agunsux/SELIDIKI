@@ -18,18 +18,23 @@ function setDb(customKnex) {
   activeKnex = customKnex || defaultKnex;
 }
 
-async function ensurePragmas(knex) {
+async function ensurePragmas(knex, readOnly) {
   if (configuredInstances.has(knex)) return;
-  await knex.raw('PRAGMA journal_mode = WAL;');
+  const [row] = await knex.raw('PRAGMA journal_mode');
+  if (row?.journal_mode !== 'wal' && knex.client.config.connection.filename !== ':memory:') {
+    if (readOnly) throw new Error('Startup SQLite requires an existing WAL database');
+    await knex.raw('PRAGMA journal_mode = WAL;');
+  }
   await knex.raw('PRAGMA foreign_keys = ON;');
   await knex.raw('PRAGMA busy_timeout = 5000;');
   configuredInstances.add(knex);
 }
 
-async function ensureReady() {
-  await ensurePragmas(activeKnex);
-  await ensureHardeningSchema(activeKnex);
-  return activeKnex;
+async function ensureReady({ readOnly = false } = {}) {
+  const db = activeKnex;
+  await ensurePragmas(db, readOnly);
+  await ensureHardeningSchema(db, { readOnly });
+  return db;
 }
 
 module.exports = {

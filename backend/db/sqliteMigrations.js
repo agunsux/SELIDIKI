@@ -5,25 +5,36 @@
  */
 const fs = require('fs');
 const path = require('path');
+const ensureSqliteObject = require('./ensureSqliteObject');
 
 const migratedInstances = new WeakSet();
 
-async function ensureHardeningSchema(knex) {
+async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
   if (migratedInstances.has(knex)) {
     return;
   }
 
   const filename = knex?.client?.config?.connection?.filename;
-  if (filename && filename !== ':memory:') {
+  if (!readOnly && filename && filename !== ':memory:') {
     const dir = path.dirname(filename);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
   }
 
+  const ensureObject = sql => ensureSqliteObject(knex, sql, { readOnly });
+  const createTable = (name, define) => {
+    if (readOnly) throw new Error(`Startup SQLite schema incomplete: missing table ${name}`);
+    return knex.schema.createTable(name, define);
+  };
+  const alterTable = (name, define) => {
+    if (readOnly) throw new Error(`Startup SQLite schema incomplete: missing column in ${name}`);
+    return knex.schema.alterTable(name, define);
+  };
+
   // 1. Preserve existing legacy tables (phone_nodes, risk_scores)
   if (!(await knex.schema.hasTable('phone_nodes'))) {
-    await knex.schema.createTable('phone_nodes', (table) => {
+    await createTable('phone_nodes', (table) => {
       table.increments('id').primary();
       table.string('phone_hash').unique().notNullable();
       table.string('country_code');
@@ -35,7 +46,7 @@ async function ensureHardeningSchema(knex) {
   }
 
   if (!(await knex.schema.hasTable('risk_scores'))) {
-    await knex.schema.createTable('risk_scores', (table) => {
+    await createTable('risk_scores', (table) => {
       table.increments('id').primary();
       table.string('entity_id').notNullable();
       table.string('entity_type').notNullable();
@@ -50,7 +61,7 @@ async function ensureHardeningSchema(knex) {
 
   // 2. Canonical Entities table (extended additively for v1.4 Threat-Intel Hub)
   if (!(await knex.schema.hasTable('entities'))) {
-    await knex.schema.createTable('entities', (table) => {
+    await createTable('entities', (table) => {
       table.string('id', 64).primary();
       table.string('entity_type', 32).notNullable();
       table.string('lookup_hash', 128).unique().notNullable();
@@ -85,22 +96,22 @@ async function ensureHardeningSchema(knex) {
     ];
     for (const [colName, addCol] of entityAdditiveColumns) {
       if (!(await knex.schema.hasColumn('entities', colName))) {
-        await knex.schema.alterTable('entities', (table) => {
+        await alterTable('entities', (table) => {
           addCol(table);
         });
       }
     }
   }
 
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_normalized_domain ON entities (normalized_domain)');
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_normalized_name ON entities (normalized_name)');
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_source_name ON entities (source_name)');
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_primary_category ON entities (primary_category)');
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_entities_type_source ON entities (entity_type, source_name)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_entities_normalized_domain ON entities (normalized_domain)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_entities_normalized_name ON entities (normalized_name)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_entities_source_name ON entities (source_name)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_entities_primary_category ON entities (primary_category)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_entities_type_source ON entities (entity_type, source_name)');
 
   // 3. Fraud Reports table (additive columns if table already exists)
   if (!(await knex.schema.hasTable('fraud_reports'))) {
-    await knex.schema.createTable('fraud_reports', (table) => {
+    await createTable('fraud_reports', (table) => {
       table.increments('id').primary();
       table.string('tracking_id', 64).unique();
       table.string('entity_id', 64);
@@ -124,9 +135,6 @@ async function ensureHardeningSchema(knex) {
       table.index(['entity_id', 'status', 'created_at']);
       table.index(['entity_id', 'reporter_id', 'status']);
     });
-    await knex.raw(
-      "CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_active_dedup ON fraud_reports (entity_id, reporter_id) WHERE status IN ('PENDING', 'APPROVED')"
-    );
   } else {
     const additiveColumns = [
       ['tracking_id', (t) => t.string('tracking_id', 64)],
@@ -146,29 +154,21 @@ async function ensureHardeningSchema(knex) {
     for (const [colName, addCol] of additiveColumns) {
       const exists = await knex.schema.hasColumn('fraud_reports', colName);
       if (!exists) {
-        await knex.schema.alterTable('fraud_reports', (table) => {
+        await alterTable('fraud_reports', (table) => {
           addCol(table);
         });
       }
     }
 
-    await knex.raw(
-      'CREATE INDEX IF NOT EXISTS idx_fraud_reports_entity_status_created ON fraud_reports (entity_id, status, created_at)'
-    );
-    await knex.raw(
-      'CREATE INDEX IF NOT EXISTS idx_fraud_reports_dedup ON fraud_reports (entity_id, reporter_id, status)'
-    );
-    await knex.raw(
-      'CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_tracking_id ON fraud_reports (tracking_id)'
-    );
-    await knex.raw(
-      "CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_active_dedup ON fraud_reports (entity_id, reporter_id) WHERE status IN ('PENDING', 'APPROVED')"
-    );
   }
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_fraud_reports_entity_status_created ON fraud_reports (entity_id, status, created_at)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_fraud_reports_dedup ON fraud_reports (entity_id, reporter_id, status)');
+  await ensureObject('CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_tracking_id ON fraud_reports (tracking_id)');
+  await ensureObject("CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_active_dedup ON fraud_reports (entity_id, reporter_id) WHERE status IN ('PENDING', 'APPROVED')");
 
   // 4. Risk Score History (auditable cumulative ledger)
   if (!(await knex.schema.hasTable('risk_score_history'))) {
-    await knex.schema.createTable('risk_score_history', (table) => {
+    await createTable('risk_score_history', (table) => {
       table.string('id', 64).primary();
       table.string('entity_id', 64).notNullable();
       table.integer('previous_score').notNullable();
@@ -184,7 +184,7 @@ async function ensureHardeningSchema(knex) {
 
   // 5. Disputes table
   if (!(await knex.schema.hasTable('disputes'))) {
-    await knex.schema.createTable('disputes', (table) => {
+    await createTable('disputes', (table) => {
       table.string('id', 64).primary();
       table.string('entity_id', 64).notNullable();
       table.string('claimant_contact_hash', 128).notNullable();
@@ -200,7 +200,7 @@ async function ensureHardeningSchema(knex) {
 
   // 6. Verified Merchants (Trust-Badge profiles)
   if (!(await knex.schema.hasTable('merchants'))) {
-    await knex.schema.createTable('merchants', (table) => {
+    await createTable('merchants', (table) => {
       table.string('id', 64).primary();
       table.string('slug', 128).unique().notNullable();
       table.string('name', 255).notNullable();
@@ -222,26 +222,26 @@ async function ensureHardeningSchema(knex) {
   } else {
     for (const [column, length] of [['city', 128], ['verification_level', 64]]) {
       if (!(await knex.schema.hasColumn('merchants', column))) {
-        await knex.schema.alterTable('merchants', table => table.string(column, length));
+        await alterTable('merchants', table => table.string(column, length));
       }
     }
   }
 
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_fraud_reports_queue ON fraud_reports (status, created_at, id)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_fraud_reports_queue ON fraud_reports (status, created_at, id)');
   for (const column of ['plan_tier', 'store_links_json', 'bank_name', 'account_holder_name', 'verification_code', 'expires_at', 'review_note']) {
     if (!(await knex.schema.hasColumn('merchants', column))) {
-      await knex.schema.alterTable('merchants', table => table.text(column));
+      await alterTable('merchants', table => table.text(column));
     }
   }
-  await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS idx_merchants_verification_code ON merchants (verification_code)');
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_merchants_phone ON merchants (official_phone_hash)');
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_merchants_account ON merchants (official_account_hash)');
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_merchants_queue ON merchants (status, created_at, id)');
-  await knex.raw('CREATE INDEX IF NOT EXISTS idx_disputes_queue ON disputes (status, created_at, id)');
+  await ensureObject('CREATE UNIQUE INDEX IF NOT EXISTS idx_merchants_verification_code ON merchants (verification_code)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_merchants_phone ON merchants (official_phone_hash)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_merchants_account ON merchants (official_account_hash)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_merchants_queue ON merchants (status, created_at, id)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_disputes_queue ON disputes (status, created_at, id)');
 
   // 7. Append-Only Lookup Logs (FraudDataCollector)
   if (!(await knex.schema.hasTable('lookup_logs'))) {
-    await knex.schema.createTable('lookup_logs', (table) => {
+    await createTable('lookup_logs', (table) => {
       table.string('id', 64).primary();
       table.string('query_id', 64).notNullable();
       table.string('entity_id', 64);
@@ -259,7 +259,7 @@ async function ensureHardeningSchema(knex) {
 
   // 8. Append-Only Fraud Signals (Scam text intelligence)
   if (!(await knex.schema.hasTable('fraud_signals'))) {
-    await knex.schema.createTable('fraud_signals', (table) => {
+    await createTable('fraud_signals', (table) => {
       table.string('id', 64).primary();
       table.string('query_id', 64);
       table.string('signal_type', 64).notNullable();
@@ -275,7 +275,7 @@ async function ensureHardeningSchema(knex) {
 
   // 9. Moderation & Dispute Audit Logs
   if (!(await knex.schema.hasTable('moderation_audit_logs'))) {
-    await knex.schema.createTable('moderation_audit_logs', (table) => {
+    await createTable('moderation_audit_logs', (table) => {
       table.string('id', 64).primary();
       table.string('action', 64).notNullable();
       table.string('actor_id', 128);
@@ -289,7 +289,7 @@ async function ensureHardeningSchema(knex) {
 
   // 10. Bank Validation Cache (prevents duplicate paid provider hits)
   if (!(await knex.schema.hasTable('bank_validation_cache'))) {
-    await knex.schema.createTable('bank_validation_cache', (table) => {
+    await createTable('bank_validation_cache', (table) => {
       table.string('lookup_key', 128).primary();
       table.string('bank_code', 32).notNullable();
       table.string('account_holder_name', 255);
@@ -302,7 +302,7 @@ async function ensureHardeningSchema(knex) {
 
   // 11. B2B API Keys (commercial pilot & partner metering; stores hash only, never raw key)
   if (!(await knex.schema.hasTable('api_keys'))) {
-    await knex.schema.createTable('api_keys', (table) => {
+    await createTable('api_keys', (table) => {
       table.string('id', 64).primary();
       table.string('client_name', 255).notNullable();
       table.string('contact_email', 255).notNullable();
@@ -322,7 +322,7 @@ async function ensureHardeningSchema(knex) {
 
   // 12. API Usage Logs (monthly quota tracking & B2B metering)
   if (!(await knex.schema.hasTable('api_usage_logs'))) {
-    await knex.schema.createTable('api_usage_logs', (table) => {
+    await createTable('api_usage_logs', (table) => {
       table.increments('id').primary();
       table.string('api_key_id', 64).references('id').inTable('api_keys').onDelete('SET NULL');
       table.string('key_source', 32).notNullable();
@@ -338,7 +338,7 @@ async function ensureHardeningSchema(knex) {
 
   // 13. Bot Processed Events (strict webhook idempotency for Telegram & WhatsApp)
   if (!(await knex.schema.hasTable('bot_processed_events'))) {
-    await knex.schema.createTable('bot_processed_events', (table) => {
+    await createTable('bot_processed_events', (table) => {
       table.string('event_key', 128).primary();
       table.string('channel', 32).notNullable();
       table.string('created_at', 64).notNullable();
@@ -348,7 +348,7 @@ async function ensureHardeningSchema(knex) {
 
   // 14. Bot Usage Logs (UU PDP sender_hash only — never raw chat_id or phone number)
   if (!(await knex.schema.hasTable('bot_usage_logs'))) {
-    await knex.schema.createTable('bot_usage_logs', (table) => {
+    await createTable('bot_usage_logs', (table) => {
       table.increments('id').primary();
       table.string('channel', 32).notNullable();
       table.string('sender_hash', 128).notNullable();
@@ -362,7 +362,7 @@ async function ensureHardeningSchema(knex) {
 
   // 15. Public Beta Waitlist Entries (UU PDP: stores HMAC email_hash only, never plaintext email)
   if (!(await knex.schema.hasTable('waitlist_entries'))) {
-    await knex.schema.createTable('waitlist_entries', (table) => {
+    await createTable('waitlist_entries', (table) => {
       table.string('id', 64).primary();
       table.string('email_hash', 128).unique().notNullable();
       table.string('plan_interest', 64).notNullable().defaultTo('pro_umkm');
@@ -375,7 +375,7 @@ async function ensureHardeningSchema(knex) {
 
   // 16. Lightweight Daily Quota Guard Counters (HMAC actor key only — never raw IP/phone)
   if (!(await knex.schema.hasTable('daily_quota_usage'))) {
-    await knex.schema.createTable('daily_quota_usage', (table) => {
+    await createTable('daily_quota_usage', (table) => {
       table.string('quota_key', 192).primary();
       table.string('scope', 64).notNullable();
       table.string('day_utc', 16).notNullable();
@@ -387,7 +387,7 @@ async function ensureHardeningSchema(knex) {
 
   // 17. Threat-Intel Sync Runs Audit Log (URLhaus, OpenPhish, PhishTank, OJK Satgas PASTI)
   if (!(await knex.schema.hasTable('sync_runs'))) {
-    await knex.schema.createTable('sync_runs', (table) => {
+    await createTable('sync_runs', (table) => {
       table.string('id', 64).primary();
       table.string('source_name', 64).notNullable();
       table.string('source_label', 128).notNullable();
@@ -405,9 +405,9 @@ async function ensureHardeningSchema(knex) {
     });
   }
 
-  await require('./blogSchema').ensureBlogSchema(knex);
-  await require('./authSchema').ensureAuthSchema(knex);
-  await require('./regulatorySchema')(knex);
+  await require('./blogSchema').ensureBlogSchema(knex, { readOnly });
+  await require('./authSchema').ensureAuthSchema(knex, { readOnly });
+  await require('./regulatorySchema')(knex, { readOnly });
   migratedInstances.add(knex);
 }
 

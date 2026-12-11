@@ -242,14 +242,23 @@ try {
   assert(suspendedHtml.includes('SEDANG DITINJAU') && !suspendedHtml.includes('>TERVERIFIKASI<'));
   assert.equal((await moderateMerchant('REVOKE')).effectiveStatus,'REVOKED');
   console.log('v1.10: pricing/verify/example 200; example redirect 308; invalid apply 400 and no insert; PENDING → VERIFIED → dynamic UNDER_REVIEW → REVOKED; lookup badge removed');
-  const manifest = await (await fetch(`${web}/manifest.json`)).json();
+  const manifest = await (await fetch(`${web}/manifest.webmanifest`, { redirect:'error' })).json();
   assert.equal(manifest.display,'standalone');
   for (const icon of manifest.icons) {
     const png = Buffer.from(await (await fetch(`${web}${icon.src}`)).arrayBuffer());
     const [w,h] = icon.sizes.split('x').map(Number);
     assert.equal(png.readUInt32BE(16),w); assert.equal(png.readUInt32BE(20),h);
   }
-  assert((await fetch(`${web}/sw.js`)).ok);
+  const serviceWorker = await fetch(`${web}/sw.js`, { redirect:'error' });
+  assert.equal(serviceWorker.status, 200);
+  assert.equal(serviceWorker.headers.get('cache-control'), 'no-cache, no-store, must-revalidate');
+  assert.equal(serviceWorker.headers.get('service-worker-allowed'), '/');
+  const offline = await fetch(`${web}/offline`, { redirect:'error' });
+  assert.equal(offline.status, 200);
+  assert.equal(offline.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.match(await offline.text(), /Coba Lagi/);
+  assert.match(landingHtml, /rel="manifest" href="\/manifest\.webmanifest"/);
+  assert.match(landingHtml, /rel="apple-touch-icon"[^>]*href="\/icons\/apple-touch-icon\.png"/);
   assert((await fetch(`${web}/opengraph-image`)).ok);
   console.log('PWA: manifest standalone; PNG icons 192×192 and 512×512; service worker and OpenGraph image HTTP 200');
   if (process.env.SELIDIKI_SMOKE_BROWSER) {
@@ -348,12 +357,18 @@ try {
       assert.equal(await page.evaluate(() => sessionStorage.getItem('selidiki-moderator')),null);
       await page.goto(web);
       await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
       for (const width of [375,1280]) {
         await page.setViewportSize({width,height:812});
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
       console.log('Chromium: 375px and 1280px layouts; universal phone/bank/chat; chat lookup, dispute prefill, reporting, moderation, and service worker');
       assert.deepEqual(errors, []);
+      await page.context().setOffline(true);
+      await page.goto(`${web}/?source=pwa`);
+      await page.getByRole('heading', { name:'Koneksi terputus.' }).waitFor();
+      await page.getByRole('button', { name:'Coba Lagi' }).waitFor();
+      console.log('Chromium offline: navigation uses the cached fallback');
     } finally { await browser.close(); }
   }
 } catch (err) {

@@ -69,11 +69,9 @@ const { validateIndexNowKey } = require('./backend/utils/indexNow');
 
 async function startUnifiedServer() {
   const backendApp = require('./backend/server');
-  const { ensureSchema } = require('./backend/repositories');
-
-  await ensureSchema();
-  await require('./backend/services/verifiedEntityService').seed();
-  await require('./backend/services/authService').ensurePrimaryAdmin();
+  const { prepareStartupDb } = require('./backend/startupDb');
+  const startupDb = await prepareStartupDb();
+  console.log(`[SELIDIKI] Startup DB bootstrap: ${startupDb}`);
 
   const nextModulePath = require.resolve('next', {
     paths: [__dirname, path.join(__dirname, 'dashboard')],

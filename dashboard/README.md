@@ -10,9 +10,12 @@ npm run build
 npm run scan --workspace dashboard
 npm run smoke --workspace dashboard
 npm test --workspace backend -- --runInBand
+node --test dashboard/scripts/pwa.test.mjs
 ```
 
 The smoke test starts both local servers, exercises the built frontend and BFF against a temporary SQLite DB, and checks the default DB read-only. To also run the browser interactions, set `SELIDIKI_SMOKE_BROWSER` to an absolute path to a local Chrome or Chromium executable. For deployment, the backend image keeps its runtime data modules under `/app/data` and uses a separate persistent volume at `/var/lib/selidiki` for SQLite.
+
+For frontend-only VPS reloads, `SKIP_STARTUP_DB_BOOTSTRAP=true` (or `1`) requires an existing WAL database with the current schema, and skips the directory seed and primary-admin reconciliation. Leave it unset or use `false` for installations or rollouts that need bootstrap. This flag governs startup only; normal application writes remain enabled.
 
 The dashboard does not use `NEXT_PUBLIC_*` variables. CI rejects them in the
 build environment, dashboard source, and env files. It builds with a synthetic

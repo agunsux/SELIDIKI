@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { AuthNav } from '@/components/auth-nav';
-import { Pwa } from '@/components/pwa';
+import { PwaInstallPrompt } from '@/components/pwa-install-prompt';
 import { getSiteUrl } from '@/lib/site-url';
 import './globals.css';
 import './blog.css';
@@ -14,8 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: getSiteUrl(),
     title: { default: brandTitle, template: '%s · SELIDIKI' },
     description,
-    manifest: '/manifest.json',
-    icons: { icon: '/icon.svg', apple: '/icon-192.png' },
+    appleWebApp: { capable: true, title: 'Selidiki' },
+    icons: { icon: '/icon.svg', apple: { url: '/icons/apple-touch-icon.png', sizes: '180x180' } },
     alternates: {
       types: {
         'application/rss+xml': '/feed.xml',
@@ -47,6 +47,6 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
     <main id="isi" className="shell main-shell">{children}</main>
     <footer className="shell footer"><span>SELIDIKI / CEK SEBELUM PERCAYA</span><nav aria-label="Navigasi kaki halaman"><Link href="/">Beranda</Link><Link href="/check">Cek</Link><Link href="/pinjol-ilegal">Pinjol Ilegal OJK</Link><Link href="/radar">Radar Modus</Link><Link href="/modus">Modus</Link><Link href="/metodologi">Metodologi</Link><Link href="/blog">Blog / Edukasi</Link><Link href="/pricing">Harga Beta</Link><Link href="/sanggah">Sanggah</Link><Link href="/developers">Portal API</Link><Link href="/privacy">Kebijakan Privasi</Link><Link href="/syarat">Syarat &amp; Ketentuan</Link><Link href="/admin" prefetch={false}>Panel Moderasi</Link></nav></footer>
     <div className="shell"><Link className="text-link" href="/hapus-akun">Hapus Akun SELIDIKI</Link></div>
-    <Pwa />
+    <PwaInstallPrompt />
   </body></html>;
 }

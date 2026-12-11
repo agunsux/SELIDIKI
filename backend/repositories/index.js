@@ -69,7 +69,7 @@ module.exports = {
   urlRepo,
 
   // Lifecycle / testing hooks (encapsulated inside repositories/)
-  ensureSchema: () => sqliteDb.ensureReady(),
+  ensureSchema: options => sqliteDb.ensureReady(options),
   checkSqliteWal: async () => {
     const db = await sqliteDb.ensureReady();
     const [row] = await db.raw('PRAGMA journal_mode');
