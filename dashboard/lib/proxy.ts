@@ -7,7 +7,7 @@ const radarCache = { 'Cache-Control': 'public, s-maxage=60, stale-while-revalida
 export const proxyError = (status: number, error: string) => Response.json({ error }, { status, headers: noStore });
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const idPattern = /^(?:\d{1,15}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i;
-const consumer = new Set(['entity/check', 'scam/analyze', 'reports', 'disputes', 'waitlist', 'search/universal']);
+const consumer = new Set(['entity/check', 'scam/analyze', 'reports', 'disputes', 'waitlist', 'search/universal', 'merchants/apply']);
 const MAX_BODY = 64 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const upstreamErrors: Record<number, string> = {
@@ -66,7 +66,7 @@ async function upstream(
 ) {
   const key = internalApiKey();
   const base = process.env.SELIDIKI_API_BASE_URL?.trim();
-  const publicReadOnly = method === 'GET' && (path === 'openapi.json' || path === 'radar' || path === 'stats/public');
+  const publicReadOnly = method === 'GET' && (['openapi.json', 'radar', 'stats/public', 'public/config', 'public/banks'].includes(path) || path.startsWith('public/merchants/'));
   if (!base || (!admin && !publicReadOnly && !key) || (useInternalAdminKey && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
   let origin: URL;
   try { origin = new URL(base); }
@@ -101,8 +101,10 @@ async function upstream(
 
 export function readMerchant(slug: string, bearer?: string) {
   if (slug.length > 100 || !slugPattern.test(slug)) return proxyError(404, 'TIDAK_DITEMUKAN');
-  return upstream(`merchants/${slug}`, 'GET', false, bearer);
+  return upstream(`public/merchants/${slug}`, 'GET', false, bearer);
 }
+
+export function readPublicConfig() { return upstream('public/config', 'GET', false); }
 
 export async function readRadarSummary() {
   return upstream('radar', 'GET', false, undefined, undefined, undefined, radarCache);
@@ -121,16 +123,20 @@ export async function dispatch(req: Request, segments: string[]) {
   if (method === 'GET' && segments.length === 1 && first === 'openapi.json') return upstream('openapi.json', 'GET', true, undefined, undefined, clientIp);
   if (method === 'GET' && segments.length === 1 && first === 'radar') return upstream('radar', 'GET', false, undefined, undefined, clientIp, radarCache);
   if (method === 'GET' && segments.length === 2 && first === 'stats' && topic === 'public') return upstream('stats/public', 'GET', false, undefined, undefined, clientIp, radarCache);
-  if (method === 'GET' && segments.length === 2 && first === 'merchants') return readMerchant(topic, bearer);
-  const queue = admin && (topic === 'reports' || topic === 'disputes');
+  if (method === 'GET' && segments.length === 2 && first === 'merchants') {
+    return topic.length <= 100 && slugPattern.test(topic) ? upstream(`merchants/${topic}`, 'GET', false, bearer, undefined, clientIp) : proxyError(404, 'TIDAK_DITEMUKAN');
+  }
+  if (method === 'GET' && segments.length === 2 && first === 'public' && ['config', 'banks'].includes(topic)) return upstream(`public/${topic}`, 'GET', false, undefined, undefined, clientIp);
+  const queue = admin && (topic === 'reports' || topic === 'disputes' || topic === 'merchants');
   const readQueue = method === 'GET' && queue && segments.length === 2;
   const readAdminData = method === 'GET' && admin && segments.length === 2 && (topic === 'metrics' || topic === 'api-keys');
-  const patchQueue = method === 'PATCH' && admin && (topic === 'reports' || topic === 'disputes' || topic === 'api-keys') && segments.length === 3 && idPattern.test(id);
+  const patchQueue = method === 'PATCH' && admin && idPattern.test(id || '') && ((['reports', 'disputes', 'api-keys'].includes(topic) && segments.length === 3) || (topic === 'merchants' && segments.length === 4 && segments[3] === 'status'));
   const write = method === 'POST' && (consumer.has(segments.join('/')) || (admin && segments.length === 2 && (topic === 'merchants' || topic === 'api-keys')));
   if (!readQueue && !readAdminData && !patchQueue && !write) return proxyError(404, 'TIDAK_DITEMUKAN');
   let useInternalAdminKey = false;
   let cookieHeader: string | undefined;
   if (admin && !bearer) {
+    if (method !== 'GET' && req.headers.get('sec-fetch-site') === 'cross-site') return proxyError(403, 'AKSES_DITOLAK');
     if (!(await hasAdminSession())) return proxyError(401, 'MASUK_DIPERLUKAN');
     useInternalAdminKey = true;
     const sessionToken = await getSessionCookieValue();

@@ -1,4 +1,5 @@
 'use client';
+import { LookupExtras } from './support-tip-banner';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -329,6 +330,7 @@ export function QuickCheck({ stats = null, liveStatsReady = false }: QuickCheckP
           </div>
 
           <RiskSummary risk={result.risk} />
+          <LookupExtras result={result} />
 
           {result.matches.length > 0 && (
             <div className="stack divider">

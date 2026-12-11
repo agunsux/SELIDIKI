@@ -1,83 +1,24 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { connection } from 'next/server';
+import { readPublicConfig } from '@/lib/proxy';
+import type { SupportConfig } from '@/lib/contracts';
+import { SupportTipBanner } from '@/components/support-tip-banner';
 import { WaitlistForm } from '@/components/waitlist-form';
 
-export const metadata: Metadata = {
-  title: 'Harga & Public Beta Gratis',
-  description: 'SELIDIKI Public Beta 100% gratis. Paket Pro & Verified UMKM segera hadir melalui daftar tunggu tanpa pembayaran.',
-  alternates: { canonical: '/pricing' },
-};
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Harga & Verifikasi Penjual', description: 'Pemeriksaan gratis, verifikasi identitas penjual, dan program pilot SELIDIKI.', alternates: { canonical: '/pricing' } };
 
 export default async function PricingPage() {
-  await connection();
-  const monetizationEnabled = process.env.MONETIZATION_ENABLED === 'true';
-
-  return (
-    <div className="stack">
-      <header className="section-head">
-        <p className="eyebrow">Public Beta Rp 0</p>
-        <h1>Paket Pro &amp; Verified UMKM Coming Soon — 100% Gratis Selama Public Beta</h1>
-        <p>
-          {monetizationEnabled
-            ? 'Mode komersial sedang diuji coba. Seluruh pengecekan dasar publik tetap tersedia gratis.'
-            : 'Saat ini seluruh fitur pemeriksaan nomor, rekening, tautan, suara (id-ID), dan Radar Modus terbuka 100% gratis tanpa payment gateway atau kartu kredit.'}
-        </p>
-      </header>
-
-      <section className="tier-grid" aria-label="Ringkasan paket SELIDIKI">
-        <article className="paper-card stack">
-          <div>
-            <p className="eyebrow">Aktif Sekarang</p>
-            <h2>Public Beta Gratis</h2>
-            <p className="tier-price">Rp 0</p>
-            <p className="muted">Untuk konsumen individu, pembeli marketplace, dan komunitas.</p>
-          </div>
-          <ul className="modus-list">
-            <li>Cek nomor HP/WA, rekening bank, &amp; e-wallet (basis data SQLite lokal)</li>
-            <li>Pindai pesan chat, tautan, dan input suara browser (<code>id-ID</code>)</li>
-            <li>Akses Radar Modus anonim &amp; formulir laporan / sanggahan</li>
-            <li>Batas kuota harian wajar demi menjaga layanan tetap cepat &amp; stabil</li>
-          </ul>
-          <Link className="btn accent" href="/check">Mulai Cek Gratis ↗</Link>
-        </article>
-
-        <article className="paper-card stack">
-          <div>
-            <p className="eyebrow">Coming Soon · Daftar Tunggu</p>
-            <h2>Paket Pro &amp; Verified UMKM</h2>
-            <p className="tier-price">Gratis Selama Beta</p>
-            <p className="muted">Untuk toko online, UMKM, dan penjual jasa yang ingin transparansi kanal resmi.</p>
-          </div>
-          <ul className="modus-list">
-            <li>Profil Verified UMKM dengan kanal pembayaran resmi tersamar</li>
-            <li>Kuota pengecekan harian lebih besar untuk tim CS &amp; admin toko</li>
-            <li>Notifikasi cepat jika nomor/rekening usaha dicatut dalam laporan</li>
-            <li>Tanpa biaya selama periode Public Beta</li>
-          </ul>
-          <a className="btn secondary" href="#waitlist">Daftar Tunggu Gratis ↓</a>
-        </article>
-
-        <article className="paper-card stack">
-          <div>
-            <p className="eyebrow">Coming Soon · Pilot</p>
-            <h2>Integrasi API B2B</h2>
-            <p className="tier-price">Program Pilot</p>
-            <p className="muted">Untuk koperasi, fintech, marketplace, dan tim anti-fraud.</p>
-          </div>
-          <ul className="modus-list">
-            <li>Endpoint REST dengan kunci API khusus &amp; kuota terukur</li>
-            <li>Respons skor terjelaskan (explainable risk breakdown)</li>
-            <li>Spesifikasi OpenAPI publik siap uji coba</li>
-            <li>Kepatuhan minimisasi data UU PDP No. 27/2022</li>
-          </ul>
-          <Link className="btn secondary" href="/developers">Lihat Portal API ↗</Link>
-        </article>
-      </section>
-
-      <section id="waitlist" className="narrow">
-        <WaitlistForm />
-      </section>
-    </div>
-  );
+  const response = await readPublicConfig();
+  const support = response.ok ? (await response.json() as { support: SupportConfig }).support : undefined;
+  return <div className="stack">
+    <header className="section-head"><p className="eyebrow">Layanan SELIDIKI</p><h1>Cek tetap gratis. Verifikasi usaha bila diperlukan.</h1><p>Pilih layanan sesuai kebutuhan Anda. Lencana verifikasi bukan jaminan transaksi.</p></header>
+    <section className="tier-grid" aria-label="Paket SELIDIKI">
+      <article className="paper-card stack"><p className="eyebrow">01 · Individu</p><h2>Pemeriksaan Gratis</h2><p className="tier-price">Rp 0</p><p>Cek nomor, rekening, tautan, dan modus chat. Tersedia di Web, Bot WhatsApp, dan Android.</p><Link className="btn accent" href="/check">Mulai cek</Link></article>
+      <article className="paper-card stack"><p className="eyebrow">02 · Penjual</p><h2>Verified Seller Trust Badge</h2><p className="tier-price">Rp 49.000 / 6 bulan</p><p>Rp 99.000 / tahun · Pilot Warung &amp; Agen Rp 0. Profil menampilkan kanal tersamarkan dan status peninjauan terkini.</p><Link className="btn accent" href="/verify">Ajukan verifikasi</Link><Link href="/toko/contoh">Lihat contoh profil</Link></article>
+      <article className="paper-card stack"><p className="eyebrow">03 · Kemitraan</p><h2>API &amp; Kemitraan B2B</h2><p className="tier-price">Program Pilot</p><p>Untuk rekber, jastip, koperasi, dan fintech yang perlu pemeriksaan risiko terintegrasi.</p><a className="btn secondary" href="#waitlist">Daftar minat</a><Link href="/developers">Lihat portal API</Link></article>
+    </section>
+    <SupportTipBanner support={support} />
+    <section id="waitlist" className="narrow"><WaitlistForm /></section>
+  </div>;
 }

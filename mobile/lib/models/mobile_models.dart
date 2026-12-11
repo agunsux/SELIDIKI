@@ -49,6 +49,27 @@ class PublicStats {
 
 enum Verdict { legal, illegal, impersonation, highRisk, unreported, unknown }
 
+class VerifiedMerchant {
+  const VerifiedMerchant(this.slug, this.name, this.verifiedAt);
+  final String slug;
+  final String name;
+  final DateTime verifiedAt;
+  Uri get profile => Uri.https('selidiki.id', '/toko/$slug');
+
+  static VerifiedMerchant? parse(Object? data) {
+    final json = object(data);
+    final slug = text(json['slug']);
+    final name = text(json['business_name']).trim();
+    final verifiedAt = DateTime.tryParse(text(json['verified_at']));
+    if (slug.length > 100 ||
+        !RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(slug) ||
+        name.isEmpty ||
+        verifiedAt == null)
+      return null;
+    return VerifiedMerchant(slug, name, verifiedAt);
+  }
+}
+
 class CheckResult {
   CheckResult(this.json);
   final Json json;
@@ -62,6 +83,29 @@ class CheckResult {
   DirectoryEntry get verified =>
       DirectoryEntry(object(json['verified_entity']));
   String get warning => text(object(json['impersonation'])['warning']);
+  VerifiedMerchant? get verifiedMerchant {
+    if ([
+          Verdict.illegal,
+          Verdict.impersonation,
+          Verdict.highRisk,
+        ].contains(verdict) ||
+        [
+          'HIGH',
+          'CRITICAL',
+          'RISIKO_TINGGI',
+        ].any((level) => risk['level'] == level || risk['label'] == level) ||
+        [
+          'impersonation',
+          'under_review',
+          'high',
+          'critical',
+        ].contains(text(json['status']).toLowerCase()) ||
+        json['impersonation'] != null ||
+        json['merchant_status'] == 'UNDER_REVIEW')
+      return null;
+    return VerifiedMerchant.parse(json['verified_merchant']);
+  }
+
   String get accountName => text(
     object(json['account_validation'])['masked_name'],
     text(object(json['account_validation'])['masked_account_holder_name']),

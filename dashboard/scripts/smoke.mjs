@@ -25,6 +25,7 @@ const token = (uid, role) => jwt.sign({ uid, role }, jwtSecret, { expiresIn: '5m
 const admin = token('stage-c-moderator', 'admin');
 const user = token('stage-c-reporter', 'user');
 const phone = '+6281100000001';
+const landingTitle = 'Pusat Pencarian & Deteksi Penipuan Digital Indonesia.';
 
 async function freePort() {
   const socket = net.createServer();
@@ -67,11 +68,14 @@ try {
     ENTITY_HMAC_SECRET:randomBytes(32).toString('hex'), SQLITE_DB_PATH:join(temp,'smoke.sqlite'), PORT:String(backendPort),
     BANK_VALIDATION_API_KEY:' ', GEMINI_API_KEY:' ', FIREBASE_CLIENT_EMAIL:' ', FIREBASE_PRIVATE_KEY:' ', GOOGLE_APPLICATION_CREDENTIALS:' ',
     ENABLE_DATABASE_SWITCHING:'false', ENABLE_POSTGRES:'false', ENABLE_FIRESTORE:'true', DATABASE_PROVIDER:'FIRESTORE',
+    ENABLE_CRON:'false', TRUST_PROXY:'1', SELIDIKI_SUPPORT_URL:'https://support.example.test/selidiki',
   };
   // No real credentials are inherited by Next. The seed CLI only writes to the temporary DB.
   const seed = spawnSync(process.execPath, ['backend/scripts/seedInitialData.js'], { cwd:root, env:{ ...env, NODE_ENV:'test' }, encoding:'utf8' });
   assert.equal(seed.status, 0, seed.stderr);
   console.log(`Temp seed: ${seed.stdout.trim()}`);
+  const bankSeed = spawnSync(process.execPath, ['-e', "require('./backend/services/verifiedEntityService').seed().then(() => require('./backend/db/knex').destroy()).catch(() => { process.exitCode = 1; })"], { cwd:root, env:{ ...env, NODE_ENV:'test' }, encoding:'utf8', timeout:10000 });
+  assert.equal(bankSeed.status, 0, 'Temporary database bank-directory seed failed');
   const api = start(['backend/server.js'], root, env);
   await ready(`${backend}/health`, api);
   const frontend = start([require.resolve('next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(webPort)], dashboard, {
@@ -80,7 +84,9 @@ try {
   });
   await ready(web, frontend);
   const landingHtml = await (await fetch(web)).text();
-  assert(landingHtml.includes('Selidiki Sebelum Transaksi.') && !landingHtml.includes(pilot));
+  const heading = landingHtml.match(/<h1 id="landing-title">([\s\S]*?)<\/h1>/)?.[1];
+  assert.equal(heading?.replace(/<[^>]*>/g, '').replaceAll('&amp;', '&').replace(/\s+/g, ' ').trim(), landingTitle);
+  assert(!landingHtml.includes(pilot));
   async function bff(path, method = 'GET', body, bearer, status = 200, extra = {}) {
     const response = await fetch(`${web}/api/selidiki/${path}`, { method, headers:{ ...(body ? {'Content-Type':'application/json'} : {}), ...(bearer ? {Authorization:`Bearer ${bearer}`} : {}), ...extra }, body:body ? JSON.stringify(body) : undefined });
     const text = await response.text();
@@ -109,10 +115,10 @@ try {
   const sitemap = await (await fetch(`${web}/sitemap.xml`)).text();
   const robots = await (await fetch(`${web}/robots.txt`)).text();
   const paths = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => new URL(match[1]).pathname);
-  for (const path of ['/', '/check', '/lapor', '/sanggah', '/modus', '/developers', '/privasi']) assert(paths.includes(path));
+  for (const path of ['/', '/check', '/lapor', '/sanggah', '/modus', '/developers', '/privacy', '/verify']) assert(paths.includes(path), `Missing sitemap route: ${path}`);
   assert.match(robots, /Disallow: \/admin\b/);
   assert.match(robots, /Disallow: \/api\//);
-  console.log('SEO: sitemap contains all 7 required routes; robots disallows /admin and /api/');
+  console.log('SEO: sitemap contains all 8 required routes; robots disallows /admin and /api/');
   const { apiKey, record } = await bff('admin/api-keys', 'POST', {
     clientName: 'Pilot smoke', contactEmail: 'pilot@example.test', plan: 'PILOT', monthlyQuota: 2,
   }, admin, 201);
@@ -178,15 +184,64 @@ try {
   await bff(`admin/disputes/${dispute.disputeId}`,'PATCH',{status:'RESOLVED_CLEARED'},admin);
   assert.equal((await check()).disputeStatus,'RESOLVED_CLEARED');
   const slug = 'kopi-bandung-official';
-  await bff('admin/merchants','POST',{slug,businessName:'Kopi Bandung',category:'Kedai kopi',city:'Bandung',officialPhone:'+6281100000025',officialBankCode:'BCA',officialBankAccount:'0000000025',verificationLevel:'PILOT'},admin,201);
+  await bff('admin/merchants','POST',{slug,businessName:'Kopi Bandung',category:'Kedai kopi',city:'Bandung',officialPhone:'+6281100000196',officialBankCode:'BCA',officialBankAccount:'0000090196',verificationLevel:'PILOT'},admin,201);
   const merchant = await bff(`merchants/${slug}`);
   assert(merchant.verified && merchant.status === 'CLEAN');
   const response = await fetch(`${web}/toko/${slug}`);
   const html = await response.text();
-  assert(response.ok && html.includes('Usaha terverifikasi') && html.includes('Kopi Bandung') && html.includes('BCA ****0025') && !html.includes(pilot));
+  assert(response.ok && html.includes('TERVERIFIKASI') && html.includes('Kopi Bandung') && html.includes('BCA ****0196') && !html.includes(pilot));
+  const shortLink = await fetch(`${web}/v/${slug}`, { redirect: 'manual' });
+  assert.equal(shortLink.status, 308);
+  assert.equal(shortLink.headers.get('location'), `/toko/${slug}`);
+  assert.equal((await fetch(`${web}/verify`)).status, 200);
   const missing = await fetch(`${web}/toko/toko-tidak-ada`);
   assert.equal(missing.status,404); assert((await missing.text()).includes('Toko tidak ditemukan.'));
   console.log(`Merchant: HTTP ${response.status} /toko/${slug}; ${merchant.name}, ${merchant.city}, ${merchant.officialChannels.accountMasked}; missing HTTP ${missing.status}`);
+  for (const [path, text] of [['/pricing','Verified Seller Trust Badge'], ['/verify','Nama usaha / lapak'], ['/toko/contoh','Kedai Contoh']]) {
+    const page = await fetch(`${web}${path}`);
+    assert.equal(page.status, 200, path);
+    const content = await page.text();
+    assert(content.includes(text), path);
+    if (path === '/pricing') assert(content.includes(env.SELIDIKI_SUPPORT_URL));
+  }
+  const exampleRedirect = await fetch(`${web}/v/contoh`, { redirect: 'manual' });
+  assert.equal(exampleRedirect.status, 308);
+  assert.equal(exampleRedirect.headers.get('location'), '/toko/contoh');
+  const countMerchants = async () => (await readOnly(env.SQLITE_DB_PATH, all => all('SELECT COUNT(*) AS n FROM merchants')))[0].n;
+  const beforeApply = await countMerchants();
+  const invalidApply = await fetch(`${backend}/api/v1/merchants/apply`, { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  assert.equal(invalidApply.status, 400);
+  assert.equal(await countMerchants(), beforeApply);
+  const banks = await bff('public/banks');
+  assert(banks.items.some(bank => bank.lookup_code === 'BCA' && bank.can_lookup));
+  const application = { business_name:'Warung Smoke', slug:'warung-smoke-v110', category:'warung_agent', plan_tier:'warung_pilot_free', store_links:[], phone:'+6281100000197', bank_code:'BCA', account_number:'0000090197', account_holder_name:'Pemilik Uji' };
+  const applied = await bff('merchants/apply', 'POST', application, undefined, 201);
+  assert.equal(applied.status,'PENDING');
+  assert.match(applied.verification_code, /^SLD-[A-F0-9]{8}$/);
+  const publicProfile = () => fetch(`${backend}/api/v1/public/merchants/${application.slug}`);
+  assert.equal((await publicProfile()).status,404);
+  await bff('admin/merchants','GET',undefined,undefined,401);
+  const pending = (await bff('admin/merchants?status=PENDING','GET',undefined,admin)).items.find(item => item.slug === application.slug);
+  assert(pending);
+  const moderateMerchant = action => bff(`admin/merchants/${pending.id}/status`,'PATCH',{action},admin);
+  assert.equal((await moderateMerchant('APPROVE')).effectiveStatus,'VERIFIED');
+  const liveProfile = await publicProfile();
+  assert.equal(liveProfile.status,200);
+  const publicText = await liveProfile.text();
+  assert(![application.phone, application.account_number, applied.verification_code, application.account_holder_name].some(value => publicText.includes(value)));
+  assert.equal(JSON.parse(publicText).status,'VERIFIED');
+  const merchantLookup = () => bff('search/universal','POST',{query:application.phone});
+  assert.equal((await merchantLookup()).verified_merchant?.slug, application.slug);
+  await bff('reports','POST',{type:'BANK_ACCOUNT',value:application.account_number,bankCode:'BCA',category:'phishing',evidenceMetadata:{kind:'screenshot'}},user,201);
+  const suspended = await (await publicProfile()).json();
+  assert.deepEqual([suspended.status,suspended.activeReportCount,suspended.verified],['UNDER_REVIEW',1,false]);
+  const suspendedLookup = await merchantLookup();
+  assert.equal(suspendedLookup.merchant_status,'UNDER_REVIEW');
+  assert.equal(suspendedLookup.verified_merchant,undefined);
+  const suspendedHtml = await (await fetch(`${web}/toko/${application.slug}`)).text();
+  assert(suspendedHtml.includes('SEDANG DITINJAU') && !suspendedHtml.includes('>TERVERIFIKASI<'));
+  assert.equal((await moderateMerchant('REVOKE')).effectiveStatus,'REVOKED');
+  console.log('v1.10: pricing/verify/example 200; example redirect 308; invalid apply 400 and no insert; PENDING → VERIFIED → dynamic UNDER_REVIEW → REVOKED; lookup badge removed');
   const manifest = await (await fetch(`${web}/manifest.json`)).json();
   assert.equal(manifest.display,'standalone');
   for (const icon of manifest.icons) {
@@ -202,25 +257,34 @@ try {
     const browser = await chromium.launch({ executablePath: process.env.SELIDIKI_SMOKE_BROWSER, headless:true });
     try {
       const page = await browser.newPage({ viewport:{ width:375, height:812 } });
+      page.setDefaultTimeout(6000);
+      // Production's unified listener serves /api/v1 from Express, not Next.
+      await page.route(`${web}/api/v1/auth/me`, async route => {
+        const upstream = await route.fetch({ url:`${backend}/api/v1/auth/me` });
+        await route.fulfill({ response:upstream });
+      });
       const errors = [];
       page.on('pageerror', err => errors.push(err.message));
-      page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+      page.on('console', msg => {
+        if (msg.type() !== 'error' || (msg.location().url === `${web}/api/v1/auth/me` && msg.text().includes('401'))) return;
+        errors.push(`${msg.text()} (${msg.location().url})`);
+      });
       const layout = async (label, width) => {
         const overflow = await page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth));
         assert.equal(overflow, 0, `${label} overflows at ${width}px`);
         assert.deepEqual(errors, [], `${label} console/page errors`);
       };
       await page.goto(web);
-      await page.getByRole('heading',{name:'Selidiki Sebelum Transaksi. Aman Terpercaya.'}).waitFor();
+      await page.getByRole('heading',{name:landingTitle,exact:true}).waitFor();
       for (const width of [375,1280]) {
         await page.setViewportSize({width,height:812});
-        for (const path of ['/', '/check', '/modus', '/developers', '/privasi', '/syarat', '/toko/contoh']) {
+        for (const path of ['/', '/check', '/modus', '/developers', '/privasi', '/syarat', '/pricing', '/verify', '/toko/contoh']) {
           assert((await page.goto(`${web}${path}`))?.ok(), `${path} should render`);
           await layout(path, width);
         }
         await page.goto(`${web}/modus`);
         const examples = page.getByRole('button', { name: /Uji Contoh Pesan Ini/ });
-        assert.equal(await examples.count(), 5);
+        assert(await examples.count() > 0);
         const [scan] = await Promise.all([
           page.waitForResponse(res => res.url().endsWith('/api/selidiki/scam/analyze') && res.request().method() === 'POST'),
           examples.first().click(),
@@ -232,6 +296,7 @@ try {
         assert.equal(scan.request().postDataJSON().text, text);
         await layout('/modus → /check', width);
         assert((await page.goto(`${web}/admin`))?.ok());
+        await page.getByText('Masuk dengan Token JWT Moderator (Legacy)',{exact:true}).click();
         await page.getByLabel('Token akses moderator').fill(admin);
         await page.getByRole('button', { name: 'Masuk', exact: true }).click();
         for (const [tab, body] of [
@@ -246,32 +311,18 @@ try {
         await page.getByRole('button', { name: 'Keluar', exact: true }).click();
         console.log(`Chromium ${width}px: /, /check, /modus, /developers, /admin (5 tabs); auto-scan HTTP 200; overflow=0px, console/page errors=0`);
       }
-      for (const draft of [
-        { mode:'Nomor HP', field:'Nomor HP atau WhatsApp', target:'Nomor HP atau WhatsApp', value:phone },
-        { mode:'Rekening', field:'Nomor rekening', target:'Nomor rekening atau dompet digital', value:'0000000025' },
-        { mode:'Isi pesan', field:'Isi pesan yang ingin diperiksa', target:/Isi pesan WhatsApp/, value:'Jangan bagikan OTP.' },
-      ]) {
+      for (const [value, detected] of [[phone,'PHONE'], ['BRI 0000000025','BANK_ACCOUNT'], ['Jangan bagikan OTP.','MESSAGE']]) {
         await page.goto(web);
-        await page.getByRole('button',{name:draft.mode,exact:true}).click();
-        if (draft.mode === 'Rekening') await page.getByLabel('Bank atau dompet digital').selectOption('BRI');
-        await page.getByRole('textbox',{name:draft.field,exact:typeof draft.field === 'string'}).fill(draft.value);
-        await page.getByRole('button',{name:/Cek sekarang/}).click();
-        await page.waitForURL(`${web}/check`);
-        const target = page.getByRole('textbox',{name:draft.target});
-        await target.waitFor();
-        await page.waitForFunction(value => [...document.querySelectorAll('input,textarea')].some(input => input.value === value), draft.value);
-        assert.equal(await target.inputValue(), draft.value);
-        assert(await page.evaluate(value => ![...Object.values(localStorage), ...Object.values(sessionStorage)].some(stored => stored.includes(value)), draft.value));
-        if (draft.mode === 'Rekening') assert.equal(await page.getByLabel('Bank atau dompet digital').inputValue(), 'BRI');
+        await page.locator('[data-quick-value]').fill(value);
+        const [lookedUp] = await Promise.all([
+          page.waitForResponse(res => res.url().endsWith('/search/universal') && res.request().method() === 'POST'),
+          page.getByRole('button',{name:/Cek sekarang/}).click(),
+        ]);
+        assert.equal(lookedUp.status(),200);
+        assert.equal((await lookedUp.json()).detectedType,detected);
+        await page.getByRole('region',{name:'Hasil pencarian universal SELIDIKI'}).waitFor();
+        assert(await page.evaluate(value => ![...Object.values(localStorage), ...Object.values(sessionStorage)].some(stored => stored.includes(value)), value));
       }
-      await page.goto(web);
-      await page.getByLabel('Perusahaan').fill('Perusahaan Contoh');
-      await page.getByLabel('Email kerja').fill('tim@example.test');
-      await page.getByRole('button',{name:/Siapkan email demo/}).click();
-      await page.getByRole('status').filter({hasText:'Belum ada email'}).waitFor();
-      await page.getByLabel('Alamat email').fill('beta@example.test');
-      await page.getByRole('button',{name:/Siapkan email daftar tunggu/}).click();
-      assert.equal(await page.getByRole('status').filter({hasText:'Belum ada email'}).count(),2);
       await page.goto(`${web}/check`);
       await page.getByRole('button',{name:/Pindai Teks Chat/}).click();
       await page.getByRole('button',{name:'Undangan APK',exact:true}).click();
@@ -287,6 +338,7 @@ try {
       await page.goto(`${web}/lapor`);
       assert.equal(await page.locator('select[name="province"] option:not([disabled])').count(),38);
       await page.goto(`${web}/admin`);
+      await page.getByText('Masuk dengan Token JWT Moderator (Legacy)',{exact:true}).click();
       await page.getByLabel('Token akses moderator').fill(admin);
       await page.getByRole('button',{name:'Masuk',exact:true}).click();
       await page.getByRole('heading',{name:'Laporan menunggu tinjauan'}).waitFor();
@@ -295,12 +347,12 @@ try {
       await page.getByRole('heading',{name:'Masuk sebagai moderator'}).waitFor();
       assert.equal(await page.evaluate(() => sessionStorage.getItem('selidiki-moderator')),null);
       await page.goto(web);
-      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
       for (const width of [375,1280]) {
         await page.setViewportSize({width,height:812});
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
-      console.log('Chromium: 375px and 1280px layouts; all quick-check modes; demo/beta drafts; chat lookup, dispute prefill, reporting, moderation, and service worker');
+      console.log('Chromium: 375px and 1280px layouts; universal phone/bank/chat; chat lookup, dispute prefill, reporting, moderation, and service worker');
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   }

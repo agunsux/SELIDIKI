@@ -19,6 +19,7 @@ const VelocityService = require('../velocity/VelocityService');
 const CommunityConfidenceService = require('../trust/CommunityConfidenceService');
 const FraudDataCollector = require('../data/FraudDataCollector');
 const BankValidationService = require('./bankValidationService');
+const MerchantService = require('./merchantService');
 const { paidApiCallsEnabled } = require('../config/paidApiCalls');
 const {
   scoreToRiskLabel,
@@ -173,7 +174,9 @@ class EntityCheckService {
       },
     });
 
-    return response;
+    const merchant = ['PHONE', 'BANK_ACCOUNT'].includes(normalized.type)
+      ? await MerchantService.lookup(normalized.lookupHash).catch(() => ({})) : {};
+    return { ...response, ...merchant };
   }
 }
 

@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/mobile_models.dart';
 
@@ -83,6 +84,56 @@ class CheckResultCard extends StatelessWidget {
             if (result.warning.isNotEmpty) Text(result.warning),
             if (details.isNotEmpty && result.verdict != Verdict.unreported)
               Text(details),
+            if (text(result.json['merchant_notice']).isNotEmpty)
+              Text(text(result.json['merchant_notice'])),
+            if (result.verifiedMerchant case final merchant?)
+              Card(
+                color: const Color(0xffe7f4ec),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Penjual Terverifikasi SELIDIKI',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xff176349),
+                        ),
+                      ),
+                      Text(merchant.name),
+                      Text(
+                        'Diverifikasi: ${MaterialLocalizations.of(context).formatMediumDate(merchant.verifiedAt.toUtc().add(const Duration(hours: 7)))} WIB',
+                      ),
+                      const Text(
+                        'Belum ada laporan aktif tercatat. Bukan jaminan transaksi.',
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          try {
+                            if (await launchUrl(
+                              merchant.profile,
+                              mode: LaunchMode.externalApplication,
+                            ))
+                              return;
+                          } on PlatformException {
+                            // The external browser may be unavailable.
+                          }
+                          if (context.mounted)
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Tidak dapat membuka profil verifikasi.',
+                                ),
+                              ),
+                            );
+                        },
+                        child: const Text('Lihat Profil Verifikasi'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (result.accountName.isNotEmpty)
               Text('Nama rekening (tersamar): ${result.accountName}'),
             if (object(result.json['entity'])['type'] == 'BANK_ACCOUNT' &&

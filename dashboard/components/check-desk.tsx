@@ -8,6 +8,7 @@ import { matchEntity } from '@/lib/match-entities';
 import { takeQuickCheck } from '@/lib/quick-check';
 import { EntityFields, emptyEntity } from './entity-fields';
 import { Bar, disputeNames, levels, RiskNotice, RiskSummary, stateClass } from './risk';
+import { LookupExtras } from './support-tip-banner';
 
 const demos = [
   ['Undangan APK', 'Undangan nikah terlampir undangan.apk. Hubungi +6281100000001 bila perlu.'],
@@ -96,6 +97,7 @@ export function CheckDesk({ initialQuery = '' }: { initialQuery?: string } = {})
       <div><p className="eyebrow">Hasil pemeriksaan</p><h2 className="mono">{checked.result.entity.maskedDisplay}</h2></div>
       {checked.result.entity.type === 'BANK_ACCOUNT' && <p><span className="pill">Validasi Nama Rekening</span>{' '}{checked.result.entity.nameValidated === true ? checked.result.entity.accountHolderName : 'Nama rekening belum tervalidasi.'}</p>}
       <RiskSummary risk={checked.result.risk} />
+      <LookupExtras result={checked.result} />
       <div className="stack divider"><h3>Rincian Skor</h3>{([['base','Skor dasar'],['content','Isi pesan'],['reports','Laporan'],['velocity','Lonjakan']] as const).map(([key, name]) => <Bar key={key} name={name} value={checked.result.risk.breakdown[key]} />)}</div>
       <div className="stack divider"><h3>Sinyal Lonjakan</h3><p>{checked.result.velocity.reportsLast1h} laporan · 1 jam / {checked.result.velocity.reportsLast24h} laporan · 24 jam</p><p>Tingkat: {levels[checked.result.velocity.level] || 'Belum tersedia'} · Tren: {levels[checked.result.velocity.trend] || 'Belum tersedia'}</p>
         {checked.result.velocity.isAnomalous && <p className="note warning">Aktivitas pelaporan tidak biasa. Periksa konteks sebelum mengambil keputusan.</p>}
@@ -110,6 +112,7 @@ export function CheckDesk({ initialQuery = '' }: { initialQuery?: string } = {})
       <span role="status">{copyStatus}</span>
     </section> : mode === 'chat' && analysis ? <section className={`paper-card stack result state ${stateClass(analysis.result.risk.label)}`} aria-live="polite">
       <div><p className="eyebrow">Hasil pemindaian</p><h2>Indikasi dari isi pesan</h2></div><RiskSummary risk={analysis.result.risk} />
+      <LookupExtras result={analysis.result} />
       <div className="divider"><h3>Tanda yang terdeteksi</h3>{analysis.result.signals.length ? <ul className="signal-list">{analysis.result.signals.map(s => <li key={s.code}><strong>{signalNames[s.code] || 'Pola mencurigakan'} · +{s.weight}</strong><p>{s.explanation}</p></li>)}</ul> : <p>Tidak ada pola yang cocok pada teks ini.</p>}</div>
       <div className="stack divider"><h3>Nomor dan rekening dalam pesan</h3>{analysis.result.extractedEntities.length ? analysis.result.extractedEntities.map((entity, i) => {
         const matched = matchEntity(analysis.text, entity);

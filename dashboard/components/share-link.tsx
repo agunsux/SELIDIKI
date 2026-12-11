@@ -1,12 +1,12 @@
 'use client';
 import { useState } from 'react';
+import { profileQr } from '@/lib/profile-qr';
 export function ShareLink({ slug }: { slug: string }) {
   const [status, setStatus] = useState('');
-  return <div className="stack"><button className="btn" onClick={async () => {
-    const url = new URL(`/toko/${encodeURIComponent(slug)}`, location.origin).href;
+  const url = `https://selidiki.id/v/${slug}`;
+  return <div className="stack"><svg width="147" height="147" viewBox="0 0 49 49" role="img" aria-label="Kode QR tautan profil verifikasi" shapeRendering="crispEdges"><rect width="49" height="49" fill="white"/><path fill="black" d={profileQr(url)}/></svg><a className="mono" href={url}>{url}</a><button className="btn" onClick={async () => {
     try {
-      if (navigator.share) await navigator.share({ title:'Verifikasi toko SELIDIKI', url });
-      else { await navigator.clipboard.writeText(url); setStatus('Tautan verifikasi disalin.'); }
-    } catch (e) { if (!(e instanceof Error && e.name === 'AbortError')) setStatus('Tidak dapat membagikan otomatis. Salin alamat halaman ini.'); }
-  }}>Bagikan Tautan Verifikasi</button><span role="status">{status}</span></div>;
+      await navigator.clipboard.writeText(url); setStatus('Tautan verifikasi disalin.');
+    } catch { setStatus('Tidak dapat menyalin otomatis. Salin alamat yang ditampilkan.'); }
+  }}>Salin Tautan Verifikasi</button><span role="status">{status}</span></div>;
 }

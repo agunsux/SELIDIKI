@@ -23,6 +23,7 @@ const ScamAnalyzerService = require('../services/scamAnalyzerService');
 const ReportService = require('../services/reportService');
 const DisputeService = require('../services/disputeService');
 const MerchantService = require('../services/merchantService');
+const { getSupportConfig } = require('../utils/supportConfig');
 const ApiKeyService = require('../services/apiKeyService');
 const OpsMetricsService = require('../services/opsMetricsService');
 const OpenApiService = require('../services/openApiService');
@@ -183,6 +184,7 @@ function cachedPublic(seconds, handler) {
 
 router.get('/public/verified-entities', publicStatsLimiter, cachedPublic(300, (query) => VerifiedEntityService.list(query)));
 router.get('/public/banks', publicStatsLimiter, cachedPublic(3600, (query) => VerifiedEntityService.list({ ...query, category: 'bank_id' })));
+router.get('/public/config', publicStatsLimiter, (_req, res) => res.set('Cache-Control', 'no-store').json({ support: getSupportConfig() }));
 router.get('/mobile/bootstrap-meta', publicStatsLimiter, cachedPublic(300, () => MobileBootstrapService.read()));
 
 router.get('/public/ojk-entities', publicStatsLimiter, (req, res, next) => {
@@ -324,6 +326,18 @@ router.post('/internal/seed-sync', internalSyncLimiter, async (req, res, next) =
 
 const REPORT_ID_REGEX = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const adminAuth = [requireAdmin];
+
+router.get('/admin/merchants', ...adminAuth, async (req, res, next) => {
+  try {
+    return res.set('Cache-Control', 'no-store').json({ items: await MerchantService.listApplications(req.query) });
+  } catch (error) { return next(error); }
+});
+
+router.patch('/admin/merchants/:id/status', ...adminAuth, async (req, res, next) => {
+  try {
+    return res.set('Cache-Control', 'no-store').json(await MerchantService.moderate(req.params.id, req.body || {}));
+  } catch (error) { return next(error); }
+});
 
 router.get('/admin/reports', ...adminAuth, async (req, res, next) => {
   try {
@@ -515,10 +529,17 @@ router.post('/disputes', publicDisputeLimiter, optionalAuth, publicDailyQuotaGua
  * Auth: Public (rate-limited)
  * Returns verified merchant Trust-Badge profile (official phone/bank masked + clean status).
  */
-router.get('/merchants/:slug', publicMerchantLimiter, async (req, res, next) => {
+const merchantApplyLimiter = createLimiter('MERCHANT_APPLY_RATE_MAX', 5, 60 * 60 * 1000, 'Terlalu banyak pengajuan. Coba lagi dalam satu jam.');
+router.post('/merchants/apply', merchantApplyLimiter, async (req, res, next) => {
   try {
-    const result = await MerchantService.getMerchantBySlug(req.params.slug);
-    return res.status(200).json(result);
+    return res.set('Cache-Control', 'no-store').status(201).json(await MerchantService.apply(req.body || {}));
+  } catch (error) { return next(error); }
+});
+
+router.get(['/merchants/:slug', '/public/merchants/:slug'], publicMerchantLimiter, async (req, res, next) => {
+  try {
+    const result = await MerchantService.getMerchantBySlug(req.params.slug, { legacy: req.path.startsWith('/merchants/') });
+    return res.set('Cache-Control', 'no-store').status(200).json(result);
   } catch (err) {
     return next(err);
   }

@@ -228,6 +228,15 @@ async function ensureHardeningSchema(knex) {
   }
 
   await knex.raw('CREATE INDEX IF NOT EXISTS idx_fraud_reports_queue ON fraud_reports (status, created_at, id)');
+  for (const column of ['plan_tier', 'store_links_json', 'bank_name', 'account_holder_name', 'verification_code', 'expires_at', 'review_note']) {
+    if (!(await knex.schema.hasColumn('merchants', column))) {
+      await knex.schema.alterTable('merchants', table => table.text(column));
+    }
+  }
+  await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS idx_merchants_verification_code ON merchants (verification_code)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_merchants_phone ON merchants (official_phone_hash)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_merchants_account ON merchants (official_account_hash)');
+  await knex.raw('CREATE INDEX IF NOT EXISTS idx_merchants_queue ON merchants (status, created_at, id)');
   await knex.raw('CREATE INDEX IF NOT EXISTS idx_disputes_queue ON disputes (status, created_at, id)');
 
   // 7. Append-Only Lookup Logs (FraudDataCollector)

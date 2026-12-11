@@ -1,6 +1,7 @@
 const Search = require('./universalSearchService');
 const Report = require('./reportService');
 const Normalizer = require('../utils/entityNormalizer');
+const { supportFooter } = require('../utils/supportConfig');
 
 const site = 'https://selidiki.id';
 const footer = `Bagikan hasil ini ke keluarga • Cek gratis: ${site}`;
@@ -13,7 +14,7 @@ const help = [
 ].join('\n');
 
 function mediaReply(type, apk) {
-  if (apk) return ['🔴 *RISIKO TINGGI*', 'File .APK lewat WhatsApp sering dipakai untuk membajak HP dan m-banking. Jangan diinstal!', dispute, footer].join('\n');
+  if (apk) return ['🔴 *RISIKO TINGGI*', 'File .APK lewat WhatsApp sering dipakai untuk membajak HP dan m-banking. Jangan diinstal!', dispute, footer, ...supportFooter('HIGH')].join('\n');
   if (type === 'audio' || type === 'voice') return `Bot ini hanya memproses pesan teks; untuk cek suara, buka ${site}/check dan tekan tombol mikrofon. Anda juga bisa mengetik atau forward teks, nomor, atau link di chat ini.`;
   if (type === 'image') return `Ketik nomor HP, rekening, atau link di gambar, atau forward teks chat-nya untuk dicek langsung. Balasan ini tidak mengurangi kuota; cek gratis juga di ${site}.`;
   return `Bot ini belum memeriksa lampiran. Silakan ketik atau forward teks, nomor, atau link di sini: ${site}.`;
@@ -42,6 +43,7 @@ async function lookup(query, actorId) {
     risky ? 'Jangan transfer, klik tautan, atau berikan OTP. Cek lewat kanal resmi.' : 'Belum ada laporan tercatat — tetap waspada. Cek lewat kanal resmi.',
     ...(risky ? [dispute] : []),
     footer,
+    ...supportFooter(result.risk.level || label),
   ].join('\n');
 }
 

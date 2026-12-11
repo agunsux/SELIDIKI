@@ -3,7 +3,10 @@ export type EntityInput = { type: EntityType; value: string; bankCode?: string }
 export type RiskLabel = 'BELUM_ADA_LAPORAN' | 'PERLU_DIWASPADAI' | 'INDIKASI_RISIKO' | 'RISIKO_TINGGI';
 export type Risk = { score: number; label: RiskLabel; displayMessage: string; breakdown: Record<'base' | 'content' | 'reports' | 'velocity', number> };
 export type DisputeStatus = 'NONE' | 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED_CLEARED';
-export type CheckResult = {
+export type VerifiedMerchant = { slug: string; business_name: string; verified_at: string };
+export type MerchantLookup = { verified_merchant?: VerifiedMerchant; merchant_notice?: string };
+export type SupportConfig = { enabled: boolean; url: string | null; label: string };
+export type CheckResult = MerchantLookup & {
   entity: { type: EntityType; bankCode: string | null; maskedDisplay: string; accountHolderName: string | null; nameValidated: boolean };
   risk: Risk;
   velocity: { reportsLast1h: number; reportsLast24h: number; level: string; trend: string; isAnomalous: boolean };
@@ -14,7 +17,8 @@ export type Extracted = { type: EntityType; bankCode: string | null; maskedDispl
 export type Analysis = { risk: Risk; signals: { code: string; weight: number; explanation: string }[]; extractedEntities: Extracted[] };
 export type Merchant = {
   slug: string; name: string; category: string; city: string | null; verified: boolean; status: string; risk: Pick<Risk, 'score' | 'label'>;
-  officialChannels: { phoneMasked: string | null; bankCode: string | null; accountMasked: string | null };
+  officialChannels: { phoneMasked: string | null; bankCode: string | null; bankName: string | null; accountMasked: string | null };
+  verifiedAt: string | null; expiresAt: string | null; dataFreshness: string; activeReportCount: number; notice: string | null;
 };
 export type RadarSummary = {
   betaMode: boolean;
@@ -100,7 +104,9 @@ export type UniversalSearchMatch = {
   lastSeenAt: string | null;
   matchQuality?: string;
 };
-export type UniversalSearchResult = {
+export type UniversalSearchResult = MerchantLookup & {
+  status?: string;
+  impersonation?: object;
   queryId: string;
   detectedType: 'PHONE' | 'BANK_ACCOUNT' | 'URL_DOMAIN' | 'ILLEGAL_ENTITY' | 'MESSAGE';
   matched: boolean;
