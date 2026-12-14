@@ -78,6 +78,7 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
       table.string('normalized_domain', 255);
       table.string('external_ref', 255);
       table.string('last_seen_at', 64);
+      table.integer('recency_decayed').notNullable().defaultTo(0);
       table.string('first_reported_at', 64);
       table.string('last_reported_at', 64);
       table.string('created_at', 64).notNullable();
@@ -93,6 +94,7 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
       ['normalized_domain', (t) => t.string('normalized_domain', 255)],
       ['external_ref', (t) => t.string('external_ref', 255)],
       ['last_seen_at', (t) => t.string('last_seen_at', 64)],
+      ['recency_decayed', (t) => t.integer('recency_decayed').notNullable().defaultTo(0)],
     ];
     for (const [colName, addCol] of entityAdditiveColumns) {
       if (!(await knex.schema.hasColumn('entities', colName))) {
@@ -404,6 +406,37 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
       table.index(['source_name', 'finished_at']);
     });
   }
+
+  // 18. Social Public Signal Staging (Anti-Defamation >=3 Distinct Authors Gate — ZERO raw PII/tweets)
+  await ensureObject(`CREATE TABLE IF NOT EXISTS social_signal_staging (
+    id TEXT PRIMARY KEY NOT NULL,
+    entity_type TEXT NOT NULL CHECK (entity_type IN ('phone','bank_account')),
+    entity_hash TEXT NOT NULL,
+    bank_code TEXT,
+    masked_display TEXT NOT NULL,
+    author_hash TEXT NOT NULL,
+    scam_hint TEXT NOT NULL DEFAULT 'lainnya',
+    seen_at TEXT NOT NULL,
+    source_provider TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`);
+  await ensureObject('CREATE UNIQUE INDEX IF NOT EXISTS idx_social_staging_unique ON social_signal_staging (entity_type, entity_hash, author_hash)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_social_staging_hash_seen ON social_signal_staging (entity_type, entity_hash, seen_at)');
+
+  // 19. Monthly Maintenance & Recency Decay Audit Log (runs on the 5th of each month via GitHub Actions)
+  await ensureObject(`CREATE TABLE IF NOT EXISTS monthly_maintenance_runs (
+    id TEXT PRIMARY KEY NOT NULL,
+    run_at TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    tweets_scanned INTEGER NOT NULL DEFAULT 0,
+    signals_staged INTEGER NOT NULL DEFAULT 0,
+    entities_promoted INTEGER NOT NULL DEFAULT 0,
+    phones_decayed INTEGER NOT NULL DEFAULT 0,
+    feeds_synced INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    notes TEXT
+  )`);
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_monthly_maintenance_run_at ON monthly_maintenance_runs (run_at)');
 
   await require('./blogSchema').ensureBlogSchema(knex, { readOnly });
   await require('./authSchema').ensureAuthSchema(knex, { readOnly });

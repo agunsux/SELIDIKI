@@ -154,7 +154,9 @@ function formatEntityReply({
   }
 
   lines.push(`Skor Risiko: ${risk.score}/100 | Status: ${risk.label}`);
-  if (risk.label === 'BELUM_ADA_LAPORAN') {
+  if (entity.source === 'social_public_x' && risk.score > 0) {
+    lines.push('Sumber: Pernah disebut di beberapa laporan publik media sosial (belum terverifikasi resmi).');
+  } else if (risk.label === 'BELUM_ADA_LAPORAN') {
     lines.push('Belum ada laporan tercatat — tetap waspada.');
   }
   lines.push(

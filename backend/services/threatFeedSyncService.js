@@ -26,6 +26,15 @@ const DEFAULT_TIMEOUT_MS = 25_000;
 const DEFAULT_OJK_SEED_PATH = path.resolve(__dirname, '../seeds/ojk_satgas_pasti.json');
 const HAGEZI_URL = 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt';
 const HAGEZI_CAP = 12_000;
+const CERT_PL_URL = 'https://hole.cert.pl/domains/domains.txt';
+const CERT_PL_CAP = 6_000;
+const PHISHING_ARMY_URLS = [
+  'https://phishing.army/download/phishing_army_blocklist_extended.txt',
+  'https://phishing.army/download/phishing_army_blocklist.txt',
+];
+const PHISHING_ARMY_CAP = 6_000;
+const STRICT_DOMAIN_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*$/;
+const ID_PRIORITY_DOMAIN_REGEX = /\.(?:id|my\.id|biz\.id|co\.id|web\.id|or\.id)$|(?:bca|bri|bni|mandiri|bsi|dana|gopay|ovo|shopee|linkaja|tokopedia|lazada|ojk|pajak|bpjs|pln|telkomsel|indosat|jne|jnt|bank|klaim|hadiah|undian|verifikasi|bantuan|cair|pinjam)/i;
 
 function parsePositiveInt(raw, fallback) {
   const n = Number.parseInt(String(raw ?? ''), 10);
@@ -599,6 +608,80 @@ function parseHageziDomains(raw, { maxItems = HAGEZI_CAP } = {}) {
   return { fetched, records: [...records.values()] };
 }
 
+function parseDomainBlocklist(rawText, { maxItems, cap, sourceName, riskScore, externalRef, reverseTail = false }) {
+  const limit = Math.min(Math.max(1, Number(maxItems) || cap), cap);
+  const priority = new Map();
+  const standard = [];
+  const seen = new Set();
+  let fetched = 0;
+  const now = new Date().toISOString();
+
+  for (const rawLine of String(rawText || '').split(/\r?\n/)) {
+    const line = rawLine.trim().toLowerCase();
+    if (!line || line.startsWith('#') || line.startsWith('!')) continue;
+    const domain = line.replace(/^\|\|/, '').replace(/\^.*$/, '').trim();
+    if (!STRICT_DOMAIN_REGEX.test(domain) || domain.length > 253) continue;
+    fetched++;
+    if (seen.has(domain)) continue;
+    seen.add(domain);
+
+    if (ID_PRIORITY_DOMAIN_REGEX.test(domain)) {
+      if (priority.size < limit) priority.set(domain, true);
+    } else {
+      standard.push(domain);
+    }
+  }
+
+  const remaining = Math.max(0, limit - priority.size);
+  const tailSlice = remaining > 0
+    ? (reverseTail ? standard.slice(-remaining).reverse() : standard.slice(0, remaining))
+    : [];
+  const selected = [...priority.keys(), ...tailSlice];
+  const records = [];
+  for (const domain of selected) {
+    try {
+      const norm = EntityNormalizer.normalizeUrlOrDomain(domain);
+      records.push({
+        entityType: 'URL_DOMAIN',
+        lookupHash: norm.lookupHash,
+        maskedDisplay: domain,
+        normalizedDomain: domain,
+        sourceName,
+        sourceType: 'threat_feed',
+        riskScore,
+        primaryCategory: 'phishing_url',
+        externalRef,
+        lastSeenAt: now,
+      });
+    } catch {
+      // Skip malformed entry cleanly
+    }
+  }
+  return { fetched, records };
+}
+
+function parseCertPlDomains(rawText, { maxItems = CERT_PL_CAP, feedUrl = CERT_PL_URL } = {}) {
+  return parseDomainBlocklist(rawText, {
+    maxItems,
+    cap: CERT_PL_CAP,
+    sourceName: 'cert_pl_phishing',
+    riskScore: 76,
+    externalRef: feedUrl,
+    reverseTail: false,
+  });
+}
+
+function parsePhishingArmyDomains(rawText, { maxItems = PHISHING_ARMY_CAP, feedUrl = PHISHING_ARMY_URLS[0] } = {}) {
+  return parseDomainBlocklist(rawText, {
+    maxItems,
+    cap: PHISHING_ARMY_CAP,
+    sourceName: 'phishing_army',
+    riskScore: 74,
+    externalRef: feedUrl,
+    reverseTail: true,
+  });
+}
+
 class ThreatFeedSyncService {
   static async syncV18Source(source, fetchImpl, maxItems) {
     const startedAt = new Date().toISOString();
@@ -1170,6 +1253,166 @@ class ThreatFeedSyncService {
     return summary;
   }
 
+  static async syncCertPl({ fetchImpl = global.fetch, maxItems } = {}) {
+    const startedAt = new Date().toISOString();
+    const startMs = Date.now();
+    const limit = Math.min(maxItems || parsePositiveInt(process.env.CERT_PL_MAX_ITEMS, CERT_PL_CAP), CERT_PL_CAP);
+    const feedUrl = process.env.CERT_PL_FEED_URL?.trim() || CERT_PL_URL;
+
+    let payloadText = null;
+    let errorMessage = null;
+    try {
+      payloadText = await fetchFeedPayload(feedUrl, { fetchImpl, timeoutMs: 30_000 });
+    } catch (err) {
+      errorMessage = err?.message || 'CERT.PL Warning List unavailable';
+    }
+
+    const parsed = payloadText ? parseCertPlDomains(payloadText, { maxItems: limit, feedUrl }) : null;
+    if (!parsed || parsed.records.length === 0) {
+      const finishedAt = new Date().toISOString();
+      const summary = {
+        source: 'cert_pl_phishing',
+        label: 'CERT.PL Warning List',
+        status: 'SKIPPED',
+        feedUrl,
+        recordsFetched: parsed?.fetched || 0,
+        recordsIngested: 0,
+        recordsUpdated: 0,
+        recordsSkipped: 0,
+        durationMs: Date.now() - startMs,
+        errorMessage: errorMessage || 'Empty CERT.PL Warning List payload',
+      };
+      await threatIntelRepo.recordSyncRun({
+        sourceName: summary.source,
+        sourceLabel: summary.label,
+        feedUrl: summary.feedUrl,
+        status: summary.status,
+        durationMs: summary.durationMs,
+        errorMessage: summary.errorMessage,
+        startedAt,
+        finishedAt,
+      });
+      return summary;
+    }
+
+    const { ingested, updated, skipped } = await threatIntelRepo.upsertThreatEntitiesBatch(parsed.records);
+    await threatIntelRepo.pruneSourceExcess('cert_pl_phishing', limit);
+
+    const finishedAt = new Date().toISOString();
+    const summary = {
+      source: 'cert_pl_phishing',
+      label: 'CERT.PL Warning List',
+      status: 'SUCCESS',
+      feedUrl,
+      recordsFetched: parsed.fetched,
+      recordsIngested: ingested,
+      recordsUpdated: updated,
+      recordsSkipped: skipped + Math.max(0, parsed.fetched - parsed.records.length),
+      durationMs: Date.now() - startMs,
+      errorMessage: null,
+    };
+    await threatIntelRepo.recordSyncRun({
+      sourceName: summary.source,
+      sourceLabel: summary.label,
+      feedUrl: summary.feedUrl,
+      status: summary.status,
+      recordsFetched: summary.recordsFetched,
+      recordsIngested: summary.recordsIngested,
+      recordsUpdated: summary.recordsUpdated,
+      recordsSkipped: summary.recordsSkipped,
+      durationMs: summary.durationMs,
+      startedAt,
+      finishedAt,
+    });
+    return summary;
+  }
+
+  static async syncPhishingArmy({ fetchImpl = global.fetch, maxItems } = {}) {
+    const startedAt = new Date().toISOString();
+    const startMs = Date.now();
+    const limit = Math.min(maxItems || parsePositiveInt(process.env.PHISHING_ARMY_MAX_ITEMS, PHISHING_ARMY_CAP), PHISHING_ARMY_CAP);
+    const candidateUrls = [
+      ...(process.env.PHISHING_ARMY_FEED_URL?.trim() ? [process.env.PHISHING_ARMY_FEED_URL.trim()] : []),
+      ...PHISHING_ARMY_URLS,
+    ];
+
+    let lastErr = null;
+    let activeUrl = null;
+    let parsedResult = null;
+    for (const url of candidateUrls) {
+      try {
+        const text = await fetchFeedPayload(url, { fetchImpl, timeoutMs: 30_000 });
+        const parsed = parsePhishingArmyDomains(text, { maxItems: limit, feedUrl: url });
+        if (parsed.records.length > 0) {
+          parsedResult = parsed;
+          activeUrl = url;
+          break;
+        }
+        lastErr = new Error(`Empty Phishing Army payload from ${url}`);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (!parsedResult) {
+      const finishedAt = new Date().toISOString();
+      const summary = {
+        source: 'phishing_army',
+        label: 'Phishing Army',
+        status: 'SKIPPED',
+        feedUrl: candidateUrls[0],
+        recordsFetched: 0,
+        recordsIngested: 0,
+        recordsUpdated: 0,
+        recordsSkipped: 0,
+        durationMs: Date.now() - startMs,
+        errorMessage: lastErr?.message || 'Phishing Army feed unavailable',
+      };
+      await threatIntelRepo.recordSyncRun({
+        sourceName: summary.source,
+        sourceLabel: summary.label,
+        feedUrl: summary.feedUrl,
+        status: summary.status,
+        durationMs: summary.durationMs,
+        errorMessage: summary.errorMessage,
+        startedAt,
+        finishedAt,
+      });
+      return summary;
+    }
+
+    const { ingested, updated, skipped } = await threatIntelRepo.upsertThreatEntitiesBatch(parsedResult.records);
+    await threatIntelRepo.pruneSourceExcess('phishing_army', limit);
+
+    const finishedAt = new Date().toISOString();
+    const summary = {
+      source: 'phishing_army',
+      label: 'Phishing Army',
+      status: 'SUCCESS',
+      feedUrl: activeUrl,
+      recordsFetched: parsedResult.fetched,
+      recordsIngested: ingested,
+      recordsUpdated: updated,
+      recordsSkipped: skipped + Math.max(0, parsedResult.fetched - parsedResult.records.length),
+      durationMs: Date.now() - startMs,
+      errorMessage: null,
+    };
+    await threatIntelRepo.recordSyncRun({
+      sourceName: summary.source,
+      sourceLabel: summary.label,
+      feedUrl: summary.feedUrl,
+      status: summary.status,
+      recordsFetched: summary.recordsFetched,
+      recordsIngested: summary.recordsIngested,
+      recordsUpdated: summary.recordsUpdated,
+      recordsSkipped: summary.recordsSkipped,
+      durationMs: summary.durationMs,
+      startedAt,
+      finishedAt,
+    });
+    return summary;
+  }
+
   static async syncOjkSatgasPasti({ filePath = null, defaultCategory = 'pinjol_ilegal' } = {}) {
     const startedAt = new Date().toISOString();
     const startMs = Date.now();
@@ -1251,6 +1494,8 @@ class ThreatFeedSyncService {
       'threatfox_abuse_ch',
       'phishing_database',
       'crypto_scam_domains',
+      'cert_pl_phishing',
+      'phishing_army',
     ],
     fetchImpl = global.fetch,
     ojkFilePath = null,
@@ -1278,6 +1523,10 @@ class ThreatFeedSyncService {
         results.push(await ThreatFeedSyncService.syncPhishingDatabase({ fetchImpl, maxItems: limits.phishingDb }));
       } else if (src === 'crypto_scam_domains') {
         results.push(await ThreatFeedSyncService.syncCryptoScamDomains({ fetchImpl, maxItems: limits.cryptoScam }));
+      } else if (src === 'cert_pl_phishing') {
+        results.push(await ThreatFeedSyncService.syncCertPl({ fetchImpl, maxItems: limits.certPl }));
+      } else if (src === 'phishing_army') {
+        results.push(await ThreatFeedSyncService.syncPhishingArmy({ fetchImpl, maxItems: limits.phishingArmy }));
       }
     }
 
@@ -1306,6 +1555,8 @@ ThreatFeedSyncService.parsePhishingDatabaseText = parsePhishingDatabaseText;
 ThreatFeedSyncService.parseCryptoScamDomains = parseCryptoScamDomains;
 ThreatFeedSyncService.parseOjkSatgasItems = parseOjkSatgasItems;
 ThreatFeedSyncService.parseHageziDomains = parseHageziDomains;
+ThreatFeedSyncService.parseCertPlDomains = parseCertPlDomains;
+ThreatFeedSyncService.parsePhishingArmyDomains = parsePhishingArmyDomains;
 ThreatFeedSyncService.loadOjkItemsFromFile = loadOjkItemsFromFile;
 
 module.exports = ThreatFeedSyncService;

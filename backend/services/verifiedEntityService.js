@@ -6,20 +6,46 @@ const { verifiedEntityRepo } = require('../repositories');
 const { ValidationError } = require('../utils/errors');
 const { bankLookupFields, bankAliases } = require('../utils/bankDirectory');
 
-const categories = ['pindar_ojk', 'crypto_ojk', 'bank_id'];
+const categories = ['pindar_ojk', 'crypto_ojk', 'bank_id', 'ewallet_bi', 'sekuritas_ojk'];
+const regulators = {
+  pindar_ojk: 'OJK',
+  crypto_ojk: 'OJK',
+  bank_id: 'BI/OJK',
+  ewallet_bi: 'BI',
+  sekuritas_ojk: 'OJK',
+};
 const notice = 'Tercantum pada snapshot resmi regulator. Status dapat berubah; periksa kembali melalui regulator dan cocokkan domain sebelum memberikan data atau bertransaksi.';
 const sourceSeeds = () => [
   require('../seeds/ojk_legal_pindar.json'),
   require('../seeds/ojk_legal_crypto.json'),
   require('../seeds/indonesia_banks.json'),
+  require('../seeds/bi_legal_ewallet_pjp.json'),
+  require('../seeds/ojk_legal_sekuritas.json'),
 ];
 const normalize = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const hostname = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+const IMPERSONATION_BAIT = /hadiah|bonus|cair|login|verifikasi|promo|bantuan|aktivasi|klaim|refund|resmi|support|care|kaget|saldo|blokir|saham|invest|profit|vip|grup|group|daftar|cs/;
 let cached;
 
-function publicRecord({ official_domains_json, aliases_json, normalized_name, created_at, updated_at, ...row }) {
-  return { ...row, ...bankLookupFields(row.bank_bic), official_domains: JSON.parse(official_domains_json),
-    aliases: [...new Set([...JSON.parse(aliases_json), ...bankAliases(row.bank_bic)])] };
+function safeJsonArray(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function publicRecord({ official_domains_json, aliases_json, official_cs_json, normalized_name, created_at, updated_at, ...row }) {
+  const officialCs = safeJsonArray(official_cs_json);
+  return {
+    ...row,
+    ...bankLookupFields(row.bank_bic),
+    official_domains: safeJsonArray(official_domains_json),
+    aliases: [...new Set([...safeJsonArray(aliases_json), ...bankAliases(row.bank_bic)])],
+    ...(officialCs.length ? { official_cs: officialCs } : {}),
+  };
 }
 
 function matchesHost(host, root) {
@@ -45,10 +71,11 @@ function snapshotRows(seeds) {
       ids.add(slug);
       return {
         id: slug, slug, name: item.name, normalized_name: normalizedName, legal_entity_name: item.legal_entity_name,
-        category, regulator: category === 'bank_id' ? 'BI/OJK' : 'OJK', license_number: item.license_number || null,
+        category, regulator: regulators[category] || 'OJK', license_number: item.license_number || null,
         entity_type: item.entity_type, bank_code: item.bank_code || null, bank_abbreviation: item.bank_abbreviation || null,
         bank_bic: item.bank_bic || null,
         official_domains_json: JSON.stringify(domains), aliases_json: JSON.stringify(item.aliases || []),
+        official_cs_json: JSON.stringify(Array.isArray(item.official_cs) ? item.official_cs : []),
         verified_as_of: seed.verified_as_of, source_reference: seed.source_reference, created_at: now, updated_at: now,
       };
     });
@@ -79,7 +106,7 @@ module.exports = {
     const query = normalize(String(q).slice(0, 120));
     const rows = (await catalog()).filter((row) => (!category || row.category === category) &&
       (!query || normalize([row.name, row.legal_entity_name, row.license_number, row.bank_code, row.bank_abbreviation, row.bank_bic, row.lookup_code, row.short_name,
-        ...row.aliases, ...row.official_domains].join(' ')).includes(query)));
+        ...row.aliases, ...row.official_domains, ...(row.official_cs || [])].join(' ')).includes(query)));
     return { scope: 'regulatory_whitelist', notice, total: rows.length, limit: take, offset: skip, items: rows.slice(skip, skip + take) };
   },
   async metadata() {
@@ -87,7 +114,7 @@ module.exports = {
     const counts = Object.fromEntries(categories.map((category) => [category, 0]));
     const snapshots = {};
     for (const row of rows) {
-      counts[row.category]++;
+      if (counts[row.category] !== undefined) counts[row.category]++;
       snapshots[row.category] = row.verified_as_of;
     }
     return { counts, snapshots, version: createHash('sha256').update(JSON.stringify(rows)).digest('hex').slice(0, 16) };
@@ -95,7 +122,11 @@ module.exports = {
   async findName(raw) {
     const value = normalize(raw);
     if (!value) return null;
-    const rows = (await catalog()).filter((row) => [row.name, row.legal_entity_name, row.bank_abbreviation, ...row.aliases]
+    const allRows = await catalog();
+    const primary = allRows.filter((row) => [row.name, row.legal_entity_name]
+      .some((candidate) => normalize(candidate) === value));
+    if (primary.length === 1) return primary[0];
+    const rows = allRows.filter((row) => [row.name, row.legal_entity_name, row.bank_abbreviation, ...row.aliases]
       .some((candidate) => normalize(candidate) === value));
     return rows.length === 1 ? rows[0] : null;
   },
@@ -105,7 +136,6 @@ module.exports = {
       .map((domain) => ({ row, domain }))).sort((a, b) => b.domain.length - a.domain.length);
     if (official.length) return { official: official[0].row };
     const hostLabels = domainToUnicode(host).toLowerCase().split('.').slice(0, -1);
-    const bait = /hadiah|bonus|cair|login|verifikasi|promo|bantuan|aktivasi|klaim|refund/;
     let best;
     for (const row of rows) {
       if (!row.official_domains.length) continue;
@@ -114,7 +144,10 @@ module.exports = {
         if (alias.length < 3) continue;
         const match = hostLabels.some((label) => {
           const compact = label.replaceAll('-', '');
-          return alias.length >= 5 ? compact.includes(alias) : compact.includes(alias) && bait.test(compact);
+          if (alias.length >= 5) return compact.includes(alias);
+          const tokens = label.split('-').filter(Boolean);
+          const tokenHit = tokens.includes(alias) || compact.startsWith(alias) || compact.endsWith(alias);
+          return tokenHit && IMPERSONATION_BAIT.test(compact);
         });
         if (match && (!best || alias.length > best.length)) best = { row, length: alias.length };
       }

@@ -28,6 +28,7 @@ class PublicStatsService {
     const [stats, metadata] = await Promise.all([threatIntelRepo.getPublicStats(), verifiedService.metadata()]);
     stats.verified_whitelist = metadata.counts;
     stats.whitelist_metadata = metadata;
+    stats.verified_whitelist_total = Object.values(metadata.counts || {}).reduce((sum, n) => sum + Number(n || 0), 0);
     cachedPayload = stats;
     cacheExpiresAt = now + ttlMs;
     return stats;

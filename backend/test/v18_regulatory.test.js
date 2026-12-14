@@ -22,8 +22,8 @@ beforeAll(async () => {
   db = createKnexInstance(':memory:');
   sqlite.setDb(db);
   await repositories.ensureSchema();
-  expect(await verified.seed()).toBe(226);
-  expect(await verified.seed()).toBe(226);
+  expect(await verified.seed()).toBe(267);
+  expect(await verified.seed()).toBe(267);
 });
 afterAll(async () => {
   expect(network).not.toHaveBeenCalled();
@@ -42,7 +42,9 @@ test('read-only directory, banks and mobile metadata report a separate dated whi
   expect(bank.body.items).toMatchObject([{ bank_code: '014', bank_bic: 'CENAIDJA' }]);
   stats.clearCache();
   const mobile = await request(app).get('/api/v1/mobile/bootstrap-meta').expect(200);
-  expect(mobile.body.counts.regulatory_whitelist).toEqual({ pindar_ojk: 94, crypto_ojk: 28, bank_id: 104 });
+  expect(mobile.body.counts.regulatory_whitelist).toEqual({
+    pindar_ojk: 94, crypto_ojk: 28, bank_id: 104, ewallet_bi: 16, sekuritas_ojk: 25,
+  });
 });
 
 test('separates official domains, impersonation, unknowns, and exact blocked URLs', async () => {

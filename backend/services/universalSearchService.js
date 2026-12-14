@@ -40,9 +40,15 @@ const SOURCE_LABELS = Object.freeze({
   urlhaus_abuse_ch: 'URLhaus (abuse.ch)',
   openphish: 'OpenPhish Community',
   phishtank: 'PhishTank Verified',
+  threatfox_abuse_ch: 'ThreatFox / Malware-Filter',
+  phishing_database: 'Phishing.Database Active',
+  crypto_scam_domains: 'Crypto & Web3 Scam Blocklist',
+  cert_pl_phishing: 'CERT.PL Warning List',
+  phishing_army: 'Phishing Army',
   ojk_satgas_pasti: 'OJK Satgas PASTI',
   bappebti_illegal: 'Bappebti / Kemendag',
   hagezi_tif: 'HaGeZi TIF Mini',
+  social_public_x: 'Laporan Publik Media Sosial (Belum Terverifikasi)',
   curated_seed: 'Kurasi Publik',
   community: 'Laporan Komunitas',
 });
@@ -50,6 +56,7 @@ const SOURCE_LABELS = Object.freeze({
 const SOURCE_TYPE_LABELS = Object.freeze({
   regulatory_list: 'Daftar Otoritas Resmi Indonesia',
   threat_feed: 'Umpan Intelijen Ancaman Publik (Otomatis)',
+  auto_extracted: 'Ekstraksi Publik Media Sosial (≥3 Akun Unik, Belum Terverifikasi Resmi)',
   curated_seed: 'Kurasi Publik (Antrean Moderasi)',
   community: 'Laporan Komunitas Terverifikasi',
 });
@@ -95,7 +102,7 @@ function buildSourceAttributedMessage(detectedType, matches, fallbackScore, disp
   if (primary.source === 'urlhaus_abuse_ch') {
     return 'Terdeteksi kecocokan pada umpan publik URLhaus (abuse.ch) untuk distribusi malware/.APK. Jangan mengunduh berkas atau memasukkan data rahasia pada tautan ini.';
   }
-  if (primary.source === 'phishtank' || primary.source === 'openphish') {
+  if (['phishtank', 'openphish', 'cert_pl_phishing', 'phishing_army', 'phishing_database'].includes(primary.source)) {
     return `Terdeteksi kecocokan pada umpan intelijen phishing publik aktif (${primary.sourceLabel}). Hindari membuka tautan atau memasukkan OTP, PIN, maupun kata sandi.`;
   }
   return buildDisplayMessage(scoreToRiskLabel(Math.max(fallbackScore, primary.riskScore)), disputeStatus);
@@ -192,11 +199,17 @@ class UniversalSearchService {
             signals: [],
             extractedEntities: [],
             sourceAttribution: [
-              {
-                source: 'community',
-                label: SOURCE_LABELS.community,
-                sourceType: 'community',
-              },
+              checkResult.entity?.source === 'social_public_x'
+                ? {
+                    source: 'social_public_x',
+                    label: SOURCE_LABELS.social_public_x,
+                    sourceType: 'auto_extracted',
+                  }
+                : {
+                    source: 'community',
+                    label: SOURCE_LABELS.community,
+                    sourceType: 'community',
+                  },
             ],
             dataFreshness: nowIso,
             actions: checkResult.actions,
@@ -233,11 +246,17 @@ class UniversalSearchService {
             signals: [],
             extractedEntities: [],
             sourceAttribution: [
-              {
-                source: 'community',
-                label: SOURCE_LABELS.community,
-                sourceType: 'community',
-              },
+              checkResult.entity?.source === 'social_public_x'
+                ? {
+                    source: 'social_public_x',
+                    label: SOURCE_LABELS.social_public_x,
+                    sourceType: 'auto_extracted',
+                  }
+                : {
+                    source: 'community',
+                    label: SOURCE_LABELS.community,
+                    sourceType: 'community',
+                  },
             ],
             dataFreshness: nowIso,
             actions: checkResult.actions,
@@ -274,7 +293,10 @@ class UniversalSearchService {
 
         const formattedMatches = dbMatches.map(formatMatchItem);
         const threatScore = formattedMatches.reduce((max, m) => Math.max(max, m.riskScore), 0);
-        const warning = impersonates ? `Domain ini MENYERUPAI ${impersonates.name}, namun BUKAN domain resmi (${impersonates.official_domains.join(', ')}). Ini sinyal impersonation, bukan penetapan regulator.` : null;
+        const officialCsHint = impersonates?.official_cs?.length
+          ? ` Kanal CS resmi: ${impersonates.official_cs[0]}.`
+          : '';
+        const warning = impersonates ? `Domain ini MENYERUPAI ${impersonates.name}, namun BUKAN domain resmi (${impersonates.official_domains.join(', ')}).${officialCsHint} Ini sinyal impersonation, bukan penetapan regulator.` : null;
         const externalWarning = externalMatches.length ? `Reputasi origin ditandai oleh ${externalMatches.join(', ')}. Jangan masukkan data rahasia.` : null;
         const contentScore = Math.max(localScan.risk?.breakdown?.content || 0, warning ? 80 : 0, externalWarning ? 75 : 0);
         const totalScore = Math.max(0, Math.min(100, Math.max(threatScore, contentScore)));

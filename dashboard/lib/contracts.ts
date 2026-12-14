@@ -7,7 +7,15 @@ export type VerifiedMerchant = { slug: string; business_name: string; verified_a
 export type MerchantLookup = { verified_merchant?: VerifiedMerchant; merchant_notice?: string };
 export type SupportConfig = { enabled: boolean; url: string | null; label: string };
 export type CheckResult = MerchantLookup & {
-  entity: { type: EntityType; bankCode: string | null; maskedDisplay: string; accountHolderName: string | null; nameValidated: boolean };
+  entity: {
+    type: EntityType;
+    bankCode: string | null;
+    maskedDisplay: string;
+    accountHolderName: string | null;
+    nameValidated: boolean;
+    source?: string;
+    sourceLabel?: string;
+  };
   risk: Risk;
   velocity: { reportsLast1h: number; reportsLast24h: number; level: string; trend: string; isAnomalous: boolean };
   confidence: { level: string; score: number; factors: { uniqueReporters: number; uniqueProvinces: number; botPenaltyApplied: boolean } };
@@ -87,6 +95,18 @@ export type PublicStats = {
     };
   };
   top_categories: PublicStatsCategory[];
+  verified_whitelist?: {
+    pindar_ojk?: number;
+    crypto_ojk?: number;
+    bank_id?: number;
+    ewallet_bi?: number;
+    sekuritas_ojk?: number;
+  };
+  whitelist_metadata?: {
+    counts: Record<string, number>;
+    snapshots: Record<string, string>;
+    version: string;
+  };
   last_updated_at: string | null;
 };
 export type UniversalSearchMatch = {
@@ -118,6 +138,8 @@ export type UniversalSearchResult = MerchantLookup & {
     domain?: string;
     accountHolderName: string | null;
     nameValidated: boolean;
+    source?: string;
+    sourceLabel?: string;
   } | null;
   risk: Risk;
   matches: UniversalSearchMatch[];

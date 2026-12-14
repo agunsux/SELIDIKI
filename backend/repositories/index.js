@@ -23,6 +23,7 @@ const quotaGuardRepo = require('./QuotaGuardRepository');
 const waitlistRepo = require('./WaitlistRepository');
 const radarRepo = require('./RadarRepository');
 const threatIntelRepo = require('./ThreatIntelRepository');
+const socialSignalRepo = require('./SocialSignalRepository');
 const blogRepo = require('./BlogRepository');
 const authRepo = require('./AuthRepository');
 
@@ -52,6 +53,7 @@ module.exports = {
   waitlistRepo,
   radarRepo,
   threatIntelRepo,
+  socialSignalRepo,
   verifiedEntityRepo: require('./VerifiedEntityRepository'),
   liveUrlVerifierRepo: require('./LiveUrlVerifierRepository'),
   blogRepo,

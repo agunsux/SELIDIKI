@@ -12,7 +12,7 @@ import { blogApi } from '@/lib/blog-api';
 import type { PublicStats } from '@/lib/contracts';
 import { modusCatalog } from '@/lib/modus-catalog';
 import { readOjkDirectory } from '@/lib/ojk-api';
-import { readPublicStats } from '@/lib/proxy';
+import { readAdminMetrics, readPublicStats } from '@/lib/proxy';
 
 export const metadata: Metadata = {
   title: 'Admin Panel',
@@ -28,6 +28,32 @@ type BlogSummary = {
     draft?: number;
   };
 };
+
+type MonthlyAutomationSummary = {
+  scheduleLabel: string;
+  nextScheduledAt: string;
+  lastRunAt: string | null;
+  lastRunStatus: string;
+  lastProvider: string;
+  providerStatus: 'ACTIVE' | 'WAITING_GITHUB_SECRET';
+  stagingRows: number;
+  stagingCandidates: number;
+  promotedActive: number;
+  phonesDecayed: number;
+};
+
+function formatWibDate(iso: string | null): string {
+  if (!iso) return 'Belum pernah berjalan';
+  const d = new Date(iso);
+  if (Number.isNaN(d.valueOf())) return iso;
+  return (
+    new Intl.DateTimeFormat('id-ID', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Asia/Jakarta',
+    }).format(d) + ' WIB'
+  );
+}
 
 export default async function AdminPage() {
   const admin = await getAdminIdentity();
@@ -55,11 +81,22 @@ export default async function AdminPage() {
 
   let publicStats: PublicStats | null = null;
   let blogSummary: BlogSummary | null = null;
+  let monthlyAutomation: MonthlyAutomationSummary | null = null;
   const ojkDir = await readOjkDirectory({ limit: 300 });
 
   try {
     const statsRes = await readPublicStats();
     if (statsRes.ok) publicStats = (await statsRes.json()) as PublicStats;
+  } catch {
+    // Non-fatal
+  }
+
+  try {
+    const metricsRes = await readAdminMetrics();
+    if (metricsRes.ok) {
+      const m = (await metricsRes.json()) as { monthlyAutomation?: MonthlyAutomationSummary };
+      monthlyAutomation = m.monthlyAutomation || null;
+    }
   } catch {
     // Non-fatal
   }
@@ -172,6 +209,51 @@ export default async function AdminPage() {
             <strong className="kpi-value">{indexNowConfigured ? 'SIAP' : 'OPSIONAL'}</strong>
             <span className="kpi-sub">
               {indexNowConfigured ? 'INDEXNOW_KEY terpasang di server' : 'Set INDEXNOW_KEY untuk ping otomatis'}
+            </span>
+          </article>
+        </div>
+      </section>
+
+      <section className="paper-card stack" aria-labelledby="monthly-automation-title">
+        <div className="form-actions" style={{ justifyContent: 'space-between' }}>
+          <div>
+            <p className="eyebrow">Otomatisasi Bulanan · GitHub Actions (0 Cron VPS)</p>
+            <h2 id="monthly-automation-title">Otomatisasi Bulanan (Tanggal 5 Tiap Bulan)</h2>
+          </div>
+          <span className="pill">
+            Provider X: {monthlyAutomation?.providerStatus ?? 'WAITING_GITHUB_SECRET'}
+          </span>
+        </div>
+        <div className="kpi-grid">
+          <article className="kpi-card">
+            <span className="eyebrow">Eksekusi Terakhir</span>
+            <strong>{formatWibDate(monthlyAutomation?.lastRunAt ?? null)}</strong>
+            <span className="kpi-sub">
+              Status: {monthlyAutomation?.lastRunStatus ?? 'BELUM_PERNAH_JALAN'} · Provider:{' '}
+              {monthlyAutomation?.lastProvider ?? 'none'}
+            </span>
+          </article>
+          <article className="kpi-card">
+            <span className="eyebrow">Jadwal Berikutnya</span>
+            <strong>
+              {monthlyAutomation?.nextScheduledAt
+                ? formatWibDate(monthlyAutomation.nextScheduledAt)
+                : 'Tanggal 5 bulan depan · 09:00 WIB'}
+            </strong>
+            <span className="kpi-sub">Setiap tanggal 5 · 09:00 WIB (02:00 UTC)</span>
+          </article>
+          <article className="kpi-card">
+            <span className="eyebrow">Kandidat Staging</span>
+            <strong className="kpi-value">{fmt.format(monthlyAutomation?.stagingCandidates ?? 0)}</strong>
+            <span className="kpi-sub">
+              {fmt.format(monthlyAutomation?.stagingRows ?? 0)} sinyal di social_signal_staging (&lt;3 akun)
+            </span>
+          </article>
+          <article className="kpi-card">
+            <span className="eyebrow">Entitas social_public_x Aktif</span>
+            <strong className="kpi-value">{fmt.format(monthlyAutomation?.promotedActive ?? 0)}</strong>
+            <span className="kpi-sub">
+              No. HP recency decay (&gt;180 hari): {fmt.format(monthlyAutomation?.phonesDecayed ?? 0)}
             </span>
           </article>
         </div>

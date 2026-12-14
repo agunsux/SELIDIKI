@@ -36,6 +36,8 @@ const UniversalSearchService = require('../services/universalSearchService');
 const OjkDirectoryService = require('../services/ojkDirectoryService');
 const VerifiedEntityService = require('../services/verifiedEntityService');
 const MobileBootstrapService = require('../services/mobileBootstrapService');
+const SocialSignalService = require('../services/socialSignalService');
+const MonthlyMaintenanceService = require('../services/monthlyMaintenanceService');
 const { ValidationError } = require('../utils/errors');
 
 function timingSafeCompare(candidate, expected) {
@@ -291,33 +293,85 @@ router.post('/waitlist', publicWaitlistLimiter, publicDailyQuotaGuard, async (re
   }
 });
 
+function verifyInternalApiKey(req, res) {
+  const expectedKey = String(process.env.SELIDIKI_INTERNAL_API_KEY || '').trim();
+  if (!expectedKey) {
+    res.set('Cache-Control', 'no-store').status(503).json({
+      error: 'INTERNAL_SYNC_DISABLED',
+      message: 'SELIDIKI_INTERNAL_API_KEY belum dikonfigurasi.',
+      statusCode: 503,
+    });
+    return false;
+  }
+
+  const providedKey = String(req.headers['x-internal-api-key'] || req.headers['x-api-key'] || '').trim();
+  if (!timingSafeCompare(providedKey, expectedKey)) {
+    res.set('Cache-Control', 'no-store').status(401).json({
+      error: 'INVALID_INTERNAL_API_KEY',
+      message: 'Kunci API internal tidak valid.',
+      statusCode: 401,
+    });
+    return false;
+  }
+  return true;
+}
+
 /**
  * POST /api/v1/internal/seed-sync
- * Auth: x-api-key matched timing-safely against SELIDIKI_INTERNAL_API_KEY
+ * Auth: x-api-key / x-internal-api-key matched timing-safely against SELIDIKI_INTERNAL_API_KEY
  * Receives curated public sync batches (e.g., from GitHub Actions) with dedup,
  * source: 'auto_extracted', status: 'PENDING', and low initial confidence.
  */
 router.post('/internal/seed-sync', internalSyncLimiter, async (req, res, next) => {
   try {
-    const expectedKey = String(process.env.SELIDIKI_INTERNAL_API_KEY || '').trim();
-    if (!expectedKey) {
-      return res.set('Cache-Control', 'no-store').status(503).json({
-        error: 'INTERNAL_SYNC_DISABLED',
-        message: 'SELIDIKI_INTERNAL_API_KEY belum dikonfigurasi.',
-        statusCode: 503,
-      });
-    }
-
-    const providedKey = String(req.headers['x-api-key'] || '').trim();
-    if (!timingSafeCompare(providedKey, expectedKey)) {
-      return res.set('Cache-Control', 'no-store').status(401).json({
-        error: 'INVALID_INTERNAL_API_KEY',
-        message: 'Kunci API internal tidak valid.',
-        statusCode: 401,
-      });
-    }
-
+    if (!verifyInternalApiKey(req, res)) return;
     const result = await SeedSyncService.syncBatch(req.body || {});
+    return res.set('Cache-Control', 'no-store').status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/v1/internal/social-signals/ingest
+ * Auth: x-internal-api-key matched timing-safely against SELIDIKI_INTERNAL_API_KEY
+ * Stages hashed social signals and promotes only entities reported by >= 3 distinct accounts.
+ */
+router.post('/internal/social-signals/ingest', internalSyncLimiter, async (req, res, next) => {
+  try {
+    if (!verifyInternalApiKey(req, res)) return;
+    const body = req.body || {};
+    const result = await SocialSignalService.ingestSignals({
+      signals: body.signals,
+      provider: body.provider || 'twitterapi_io',
+      tweetsScanned: body.tweets_scanned ?? body.tweetsScanned ?? 0,
+      dryRun: body.dry_run === true || body.dryRun === true,
+    });
+    return res.set('Cache-Control', 'no-store').status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/v1/internal/maintenance/monthly
+ * Auth: x-internal-api-key matched timing-safely against SELIDIKI_INTERNAL_API_KEY
+ * Runs legal feed sync + >180d phone recency decay + >120d staging cleanup + monthly audit log.
+ */
+router.post('/internal/maintenance/monthly', internalSyncLimiter, async (req, res, next) => {
+  try {
+    if (!verifyInternalApiKey(req, res)) return;
+    const body = req.body || {};
+    const result = await MonthlyMaintenanceService.runMonthlyMaintenance({
+      dryRun: body.dry_run === true || body.dryRun === true,
+      syncFeeds: body.sync_feeds !== false && body.syncFeeds !== false,
+      provider: body.provider || 'none',
+      tweetsScanned: body.tweets_scanned ?? body.tweetsScanned ?? 0,
+      signalsStaged: body.signals_staged ?? body.signalsStaged ?? 0,
+      entitiesPromoted: body.entities_promoted ?? body.entitiesPromoted ?? 0,
+      sources: Array.isArray(body.sources) ? body.sources : undefined,
+      notes: body.notes || null,
+    });
     return res.set('Cache-Control', 'no-store').status(200).json(result);
   } catch (err) {
     return next(err);

@@ -30,10 +30,15 @@ async function lookup(query, actorId) {
     ...(result.extractedEntities.some((entity) => entity.knownRiskScore > 0) ? ['Laporan Komunitas'] : []),
     ...(!result.matches.length && !result.signals.length ? result.sourceAttribution.map((source) => source.label) : []),
   ])].slice(0, 3);
+  const isSocialPublic = result.entity?.source === 'social_public_x';
   const reasons = [
     ...new Set(result.matches.map((match) => `Cocok dengan indikator terindeks: ${match.sourceLabel}.`)),
     ...result.signals.filter((signal) => signal.code !== 'THREAT_INTEL_URL_MATCH').map((signal) => signal.explanation),
-    ...(breakdown.reports > 0 && !result.matches.length ? ['Ada catatan risiko dari laporan yang telah ditinjau.'] : []),
+    ...(isSocialPublic
+      ? ['Pernah disebut di beberapa laporan publik media sosial (belum terverifikasi resmi).']
+      : breakdown.reports > 0 && !result.matches.length
+        ? ['Ada catatan risiko dari laporan yang telah ditinjau.']
+        : []),
     ...(breakdown.velocity > 0 ? ['Ada lonjakan laporan terbaru.'] : []),
   ].slice(0, 3);
   return [

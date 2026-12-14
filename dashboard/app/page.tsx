@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { BotStrip } from '@/components/bot-strip';
 import { LiveInfographics } from '@/components/live-infographics';
+import { PwaInstallTrigger } from '@/components/pwa-install-banner';
 import { QuickCheck } from '@/components/quick-check';
 import { getBotLinks } from '@/lib/bot-links';
 import type { PublicStats } from '@/lib/contracts';
@@ -72,6 +73,8 @@ export default async function Home() {
           </p>
 
           <QuickCheck stats={stats} liveStatsReady={live} />
+
+          <PwaInstallTrigger compact />
 
           {whatsappUrl && (
             <div className="wa-cta-bar">

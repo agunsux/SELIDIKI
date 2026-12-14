@@ -1,0 +1,283 @@
+{
+  "category": "ewallet_bi",
+  "verified_as_of": "2026-12-14",
+  "source_reference": "https://www.bi.go.id/id/fungsi-utama/sistem-pembayaran/Default.aspx",
+  "items": [
+    {
+      "name": "GoPay",
+      "legal_entity_name": "PT Dompet Anak Bangsa",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "gopay.co.id",
+        "gojek.com"
+      ],
+      "aliases": [
+        "Go-Pay",
+        "GoPay Indonesia",
+        "Gojek Pay"
+      ],
+      "official_cs": [
+        "Call Center 1500729",
+        "customerservice@gopay.co.id",
+        "Pusat Bantuan resmi di aplikasi GoPay/Gojek (WA resmi bukan kanal pengaduan)"
+      ]
+    },
+    {
+      "name": "OVO",
+      "legal_entity_name": "PT Visionet Internasional",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "ovo.id"
+      ],
+      "aliases": [
+        "OVO Cash",
+        "OVO Indonesia"
+      ],
+      "official_cs": [
+        "Call Center Pengguna 1500696",
+        "Call Center Merchant 1500167",
+        "cs@ovo.id",
+        "Pusat Bantuan di aplikasi OVO"
+      ]
+    },
+    {
+      "name": "DANA",
+      "legal_entity_name": "PT Espay Debit Indonesia Koe",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "dana.id"
+      ],
+      "aliases": [
+        "DANA Indonesia",
+        "DANA Kaget",
+        "Dompet Digital DANA"
+      ],
+      "official_cs": [
+        "Call Center 1500445",
+        "help@dana.id",
+        "Asisten Digital DIANA di aplikasi DANA (tidak menyediakan CS melalui WhatsApp)"
+      ]
+    },
+    {
+      "name": "ShopeePay",
+      "legal_entity_name": "PT Airpay International Indonesia",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "shopeepay.co.id",
+        "shopee.co.id"
+      ],
+      "aliases": [
+        "Shopee Pay",
+        "SPay"
+      ],
+      "official_cs": [
+        "Call Center 1500702 / 021-39500300",
+        "Live Chat resmi di aplikasi Shopee/ShopeePay"
+      ]
+    },
+    {
+      "name": "LinkAja",
+      "legal_entity_name": "PT Fintek Karya Nusantara",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "linkaja.id"
+      ],
+      "aliases": [
+        "Link Aja",
+        "LinkAja Syariah"
+      ],
+      "official_cs": [
+        "Call Center 021-80602109",
+        "Live Chat di aplikasi LinkAja / linkaja.id"
+      ]
+    },
+    {
+      "name": "DOKU",
+      "legal_entity_name": "PT Nusa Satu Inti Artha",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik & Payment Gateway",
+      "official_domains": [
+        "doku.com",
+        "doku.id"
+      ],
+      "aliases": [
+        "DOKU Wallet",
+        "DOKU e-Wallet"
+      ],
+      "official_cs": [
+        "Call Center 1500963",
+        "care@doku.com",
+        "Pusat Bantuan resmi doku.com"
+      ]
+    },
+    {
+      "name": "AstraPay",
+      "legal_entity_name": "PT Astra Digital Arta",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "astrapay.com"
+      ],
+      "aliases": [
+        "Astra Pay"
+      ],
+      "official_cs": [
+        "Call Center 1500793",
+        "WhatsApp resmi terverifikasi 0815-1150-0793",
+        "Pusat Bantuan di aplikasi AstraPay"
+      ]
+    },
+    {
+      "name": "i.saku",
+      "legal_entity_name": "PT Inti Dunia Sukses",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "i-saku.com",
+        "isaku.id"
+      ],
+      "aliases": [
+        "iSaku",
+        "i saku",
+        "Indomaret i.saku"
+      ],
+      "official_cs": [
+        "Call Center 1500280",
+        "cs@i-saku.com",
+        "Layanan Pelanggan di aplikasi i.saku"
+      ]
+    },
+    {
+      "name": "KasPro",
+      "legal_entity_name": "PT Solusi Pasti Indonesia",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "kaspro.id"
+      ],
+      "aliases": [
+        "Kas Pro"
+      ],
+      "official_cs": [
+        "Customer Care 021-50928595 / 021-30053390",
+        "support@kaspro.id",
+        "info@kaspro.id"
+      ]
+    },
+    {
+      "name": "Flip",
+      "legal_entity_name": "PT Fliptech Lentera Inspirasi Pertiwi",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Transfer Dana",
+      "official_domains": [
+        "flip.id"
+      ],
+      "aliases": [
+        "Flip.id",
+        "Flip Indonesia"
+      ],
+      "official_cs": [
+        "Menu Pusat Bantuan > Chat Bantuan di aplikasi Flip"
+      ]
+    },
+    {
+      "name": "MotionPay",
+      "legal_entity_name": "PT MNC Teknologi Nusantara",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "motionpay.id"
+      ],
+      "aliases": [
+        "Motion Pay",
+        "SPIN Pay"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di aplikasi MotionPay & motionpay.id"
+      ]
+    },
+    {
+      "name": "Virgo",
+      "legal_entity_name": "PT Capital Net Indonesia",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik / E-Wallet",
+      "official_domains": [
+        "virgoku.id"
+      ],
+      "aliases": [
+        "Virgo e-Money",
+        "Virgoku"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di aplikasi Virgo & virgoku.id"
+      ]
+    },
+    {
+      "name": "OY! Indonesia",
+      "legal_entity_name": "PT Dompet Harapan Bangsa",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Transfer Dana & Pembayaran",
+      "official_domains": [
+        "oyindonesia.com"
+      ],
+      "aliases": [
+        "OY Indonesia",
+        "OY! Pay"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di oyindonesia.com"
+      ]
+    },
+    {
+      "name": "Xendit",
+      "legal_entity_name": "PT Sinar Digital Terdepan",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Payment Gateway",
+      "official_domains": [
+        "xendit.co"
+      ],
+      "aliases": [
+        "Xendit Indonesia"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di xendit.co"
+      ]
+    },
+    {
+      "name": "Midtrans",
+      "legal_entity_name": "PT Midtrans",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Payment Gateway",
+      "official_domains": [
+        "midtrans.com"
+      ],
+      "aliases": [
+        "Midtrans Payment"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di midtrans.com"
+      ]
+    },
+    {
+      "name": "Finpay",
+      "legal_entity_name": "PT Finnet Indonesia",
+      "license_number": "PJP Berizin Bank Indonesia",
+      "entity_type": "PJP Uang Elektronik & Payment Gateway",
+      "official_domains": [
+        "finpay.id"
+      ],
+      "aliases": [
+        "Finpay Money",
+        "Finnet Indonesia"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di finpay.id"
+      ]
+    }
+  ]
+}

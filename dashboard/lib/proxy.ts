@@ -114,6 +114,13 @@ export async function readPublicStats() {
   return upstream('stats/public', 'GET', false, undefined, undefined, undefined, radarCache);
 }
 
+export async function readAdminMetrics() {
+  if (!(await hasAdminSession())) return proxyError(401, 'MASUK_DIPERLUKAN');
+  const sessionToken = await getSessionCookieValue();
+  const cookieHeader = sessionToken ? `${SESSION_COOKIE_NAME}=${encodeURIComponent(sessionToken)}` : undefined;
+  return upstream('admin/metrics', 'GET', true, undefined, undefined, undefined, noStore, true, cookieHeader);
+}
+
 export async function dispatch(req: Request, segments: string[]) {
   const [first, topic, id] = segments;
   const method = req.method;

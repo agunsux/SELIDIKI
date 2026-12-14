@@ -1,0 +1,410 @@
+{
+  "category": "sekuritas_ojk",
+  "verified_as_of": "2026-12-14",
+  "source_reference": "https://www.ojk.go.id/id/kanal/pasar-modal/data-dan-statistik/lembaga-dan-profesi-penunjang/Default.aspx",
+  "items": [
+    {
+      "name": "Stockbit Sekuritas",
+      "legal_entity_name": "PT Stockbit Sekuritas Digital",
+      "license_number": "Anggota Bursa IDX: XL (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "stockbit.com"
+      ],
+      "aliases": [
+        "Stockbit",
+        "Stockbit Sekuritas Digital"
+      ],
+      "official_cs": [
+        "Live Chat bantuan resmi di aplikasi Stockbit & stockbit.com"
+      ]
+    },
+    {
+      "name": "Ajaib Sekuritas",
+      "legal_entity_name": "PT Ajaib Sekuritas Asia",
+      "license_number": "Anggota Bursa IDX: XC (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "ajaib.co.id"
+      ],
+      "aliases": [
+        "Ajaib",
+        "Ajaib Sekuritas Asia",
+        "Ajaib Saham"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di aplikasi Ajaib & ajaib.co.id"
+      ]
+    },
+    {
+      "name": "Mandiri Sekuritas",
+      "legal_entity_name": "PT Mandiri Sekuritas",
+      "license_number": "Anggota Bursa IDX: CC (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "mandirisekuritas.co.id",
+        "most.co.id"
+      ],
+      "aliases": [
+        "MOST Mandiri",
+        "Mansek"
+      ],
+      "official_cs": [
+        "Care Center 14032",
+        "care_center@mandirisekuritas.co.id",
+        "mandirisekuritas.co.id"
+      ]
+    },
+    {
+      "name": "BCA Sekuritas",
+      "legal_entity_name": "PT BCA Sekuritas",
+      "license_number": "Anggota Bursa IDX: SQ (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "bcasekuritas.co.id"
+      ],
+      "aliases": [
+        "BCAS",
+        "BEST BCA Sekuritas"
+      ],
+      "official_cs": [
+        "Customer Service resmi di bcasekuritas.co.id"
+      ]
+    },
+    {
+      "name": "Indo Premier Sekuritas",
+      "legal_entity_name": "PT Indo Premier Sekuritas",
+      "license_number": "Anggota Bursa IDX: PD (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "indopremier.com"
+      ],
+      "aliases": [
+        "IPOT",
+        "IndoPremier",
+        "IPOTGO"
+      ],
+      "official_cs": [
+        "Support resmi di aplikasi IPOT & indopremier.com"
+      ]
+    },
+    {
+      "name": "Mirae Asset Sekuritas",
+      "legal_entity_name": "PT Mirae Asset Sekuritas Indonesia",
+      "license_number": "Anggota Bursa IDX: YP (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "miraeasset.co.id"
+      ],
+      "aliases": [
+        "Mirae Asset",
+        "HOTS Mirae",
+        "M-STOCK"
+      ],
+      "official_cs": [
+        "Customer Service resmi di miraeasset.co.id"
+      ]
+    },
+    {
+      "name": "BNI Sekuritas",
+      "legal_entity_name": "PT BNI Sekuritas",
+      "license_number": "Anggota Bursa IDX: NI (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "bnisekuritas.co.id"
+      ],
+      "aliases": [
+        "BIONS",
+        "BNIS"
+      ],
+      "official_cs": [
+        "Customer Care resmi di bnisekuritas.co.id"
+      ]
+    },
+    {
+      "name": "BRI Danareksa Sekuritas",
+      "legal_entity_name": "PT BRI Danareksa Sekuritas",
+      "license_number": "Anggota Bursa IDX: OD (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "bridanareksasekuritas.co.id",
+        "brids.co.id"
+      ],
+      "aliases": [
+        "BRIDS",
+        "BRIGHTS",
+        "Danareksa Sekuritas"
+      ],
+      "official_cs": [
+        "Call Center resmi di bridanareksasekuritas.co.id"
+      ]
+    },
+    {
+      "name": "Bibit",
+      "legal_entity_name": "PT Bibit Tumbuh Bersama",
+      "license_number": "APERD Berizin OJK",
+      "entity_type": "Agen Penjual Efek Reksa Dana (APERD)",
+      "official_domains": [
+        "bibit.id"
+      ],
+      "aliases": [
+        "Bibit Reksa Dana",
+        "Bibit.id"
+      ],
+      "official_cs": [
+        "Live Chat bantuan resmi di aplikasi Bibit & bibit.id"
+      ]
+    },
+    {
+      "name": "Bareksa",
+      "legal_entity_name": "PT Bareksa Portal Investasi",
+      "license_number": "APERD Berizin OJK",
+      "entity_type": "Agen Penjual Efek Reksa Dana (APERD)",
+      "official_domains": [
+        "bareksa.com"
+      ],
+      "aliases": [
+        "Bareksa Reksa Dana"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di aplikasi Bareksa & bareksa.com"
+      ]
+    },
+    {
+      "name": "Trimegah Sekuritas",
+      "legal_entity_name": "PT Trimegah Sekuritas Indonesia Tbk",
+      "license_number": "Anggota Bursa IDX: LG (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "trimegah.com"
+      ],
+      "aliases": [
+        "Trimegah",
+        "Trima"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di trimegah.com"
+      ]
+    },
+    {
+      "name": "Phintraco Sekuritas",
+      "legal_entity_name": "PT Phintraco Sekuritas",
+      "license_number": "Anggota Bursa IDX: AT (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "phintracosekuritas.com"
+      ],
+      "aliases": [
+        "Phintraco",
+        "Profits Anywhere"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di phintracosekuritas.com"
+      ]
+    },
+    {
+      "name": "Sinarmas Sekuritas",
+      "legal_entity_name": "PT Sinarmas Sekuritas",
+      "license_number": "Anggota Bursa IDX: DH (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "sinarmassekuritas.co.id"
+      ],
+      "aliases": [
+        "SimInvest",
+        "Simas Sekuritas"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di sinarmassekuritas.co.id"
+      ]
+    },
+    {
+      "name": "Sucor Sekuritas",
+      "legal_entity_name": "PT Sucor Sekuritas",
+      "license_number": "Anggota Bursa IDX: AZ (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "sucorsekuritas.com"
+      ],
+      "aliases": [
+        "SPOT Sucor",
+        "Sucorinvest"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di sucorsekuritas.com"
+      ]
+    },
+    {
+      "name": "Samuel Sekuritas",
+      "legal_entity_name": "PT Samuel Sekuritas Indonesia",
+      "license_number": "Anggota Bursa IDX: IF (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "samuel.co.id"
+      ],
+      "aliases": [
+        "Samuel Sekuritas Indonesia"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di samuel.co.id"
+      ]
+    },
+    {
+      "name": "Panin Sekuritas",
+      "legal_entity_name": "PT Panin Sekuritas Tbk",
+      "license_number": "Anggota Bursa IDX: GR (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "pans.co.id"
+      ],
+      "aliases": [
+        "POST Panin",
+        "PANS"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di pans.co.id"
+      ]
+    },
+    {
+      "name": "Phillip Sekuritas",
+      "legal_entity_name": "PT Phillip Sekuritas Indonesia",
+      "license_number": "Anggota Bursa IDX: KK (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "poems.co.id",
+        "phillip.co.id"
+      ],
+      "aliases": [
+        "POEMS ID",
+        "Phillip Sekuritas Indonesia"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di poems.co.id & phillip.co.id"
+      ]
+    },
+    {
+      "name": "CGS International Sekuritas",
+      "legal_entity_name": "PT CGS International Sekuritas Indonesia",
+      "license_number": "Anggota Bursa IDX: YU (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "cgsi.co.id"
+      ],
+      "aliases": [
+        "CGS-CIMB",
+        "CGSI"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di cgsi.co.id"
+      ]
+    },
+    {
+      "name": "KB Valbury Sekuritas",
+      "legal_entity_name": "PT KB Valbury Sekuritas",
+      "license_number": "Anggota Bursa IDX: CP (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "kbvalbury.com"
+      ],
+      "aliases": [
+        "KB Valbury"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di kbvalbury.com"
+      ]
+    },
+    {
+      "name": "Henan Putihrai Sekuritas",
+      "legal_entity_name": "PT Henan Putihrai Sekuritas",
+      "license_number": "Anggota Bursa IDX: HP (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "hpsekuritas.id",
+        "hpsekuritas.co.id"
+      ],
+      "aliases": [
+        "HPX",
+        "HP Sekuritas"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di hpsekuritas.id"
+      ]
+    },
+    {
+      "name": "Maybank Sekuritas",
+      "legal_entity_name": "PT Maybank Sekuritas Indonesia",
+      "license_number": "Anggota Bursa IDX: ZP (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "maybank-ke.co.id"
+      ],
+      "aliases": [
+        "Maybank Sekuritas Indonesia"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di maybank-ke.co.id"
+      ]
+    },
+    {
+      "name": "Bahana Sekuritas",
+      "legal_entity_name": "PT Bahana Sekuritas",
+      "license_number": "Anggota Bursa IDX: DX (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "bahana.co.id",
+        "bahanasekuritas.id"
+      ],
+      "aliases": [
+        "Bahana DXtrade"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di bahanasekuritas.id & bahana.co.id"
+      ]
+    },
+    {
+      "name": "RHB Sekuritas",
+      "legal_entity_name": "PT RHB Sekuritas Indonesia",
+      "license_number": "Anggota Bursa IDX: DR (Berizin OJK)",
+      "entity_type": "Perusahaan Efek / Sekuritas",
+      "official_domains": [
+        "rhbtradesmart.co.id"
+      ],
+      "aliases": [
+        "RHB TradeSmart"
+      ],
+      "official_cs": [
+        "Layanan Nasabah resmi di rhbtradesmart.co.id"
+      ]
+    },
+    {
+      "name": "tanamduit",
+      "legal_entity_name": "PT Star Mercato Capitale",
+      "license_number": "APERD Berizin OJK",
+      "entity_type": "Agen Penjual Efek Reksa Dana (APERD)",
+      "official_domains": [
+        "tanamduit.com"
+      ],
+      "aliases": [
+        "Tanamduit.com"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di tanamduit.com"
+      ]
+    },
+    {
+      "name": "Makmur",
+      "legal_entity_name": "PT Inovasi Finansial Teknologi",
+      "license_number": "APERD Berizin OJK",
+      "entity_type": "Agen Penjual Efek Reksa Dana (APERD)",
+      "official_domains": [
+        "makmur.id"
+      ],
+      "aliases": [
+        "Makmur Investasi"
+      ],
+      "official_cs": [
+        "Pusat Bantuan resmi di makmur.id"
+      ]
+    }
+  ]
+}

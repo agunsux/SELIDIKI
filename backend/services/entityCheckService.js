@@ -97,9 +97,18 @@ class EntityCheckService {
     ]);
 
     // 5. Explainable risk score & breakdown (never definitive scammer labels)
+    const isDecayedAutoPhone = Boolean(entity?.recencyDecayed && (Number(entity?.approvedReportsCount) || 0) === 0);
+    const isSocialPublicOnly = Boolean(
+      entity &&
+      entity.sourceName === 'social_public_x' &&
+      (Number(entity.approvedReportsCount) || 0) === 0 &&
+      !isDecayedAutoPhone
+    );
     const baseScore = 0;
     const contentScore = 0;
-    const reportsScore = entity ? Math.max(0, Math.min(100, Number(entity.riskScore) || 0)) : 0;
+    const reportsScore = entity && !isDecayedAutoPhone
+      ? Math.max(0, Math.min(100, Number(entity.riskScore) || 0))
+      : 0;
     const velocityScore = Number(velocity.score) || 0;
 
     const totalScore = Math.max(
@@ -107,7 +116,15 @@ class EntityCheckService {
       Math.min(100, baseScore + contentScore + reportsScore + velocityScore)
     );
     const riskLabel = scoreToRiskLabel(totalScore);
-    const displayMessage = buildDisplayMessage(riskLabel, disputeStatus);
+    let displayMessage = buildDisplayMessage(riskLabel, disputeStatus);
+    if (isSocialPublicOnly) {
+      const socialBase = 'Pernah disebut di beberapa laporan publik media sosial (belum terverifikasi resmi). Lakukan verifikasi mandiri melalui kanal resmi sebelum bertransaksi, atau ajukan sanggahan bila tidak sesuai.';
+      displayMessage = disputeStatus === 'OPEN' || disputeStatus === 'UNDER_REVIEW'
+        ? `${socialBase} Catatan: Entitas ini sedang dalam proses peninjauan sanggahan.`
+        : disputeStatus === 'RESOLVED_CLEARED'
+          ? `${socialBase} Catatan: Sanggahan sebelumnya telah ditinjau dan diselesaikan.`
+          : socialBase;
+    }
     const nowIso = new Date().toISOString();
 
     const response = {
@@ -118,6 +135,12 @@ class EntityCheckService {
         maskedDisplay: normalized.maskedDisplay,
         accountHolderName,
         nameValidated,
+        ...(isSocialPublicOnly
+          ? {
+              source: 'social_public_x',
+              sourceLabel: 'Laporan Publik Media Sosial (Belum Terverifikasi)',
+            }
+          : {}),
       },
       risk: {
         score: totalScore,

@@ -13,6 +13,7 @@ const {
   botRepo,
 } = require('../repositories');
 const ApiKeyService = require('./apiKeyService');
+const MonthlyMaintenanceService = require('./monthlyMaintenanceService');
 
 class OpsMetricsService {
   static async getOpsMetrics(now = new Date()) {
@@ -27,6 +28,7 @@ class OpsMetricsService {
       apiKeyMetrics,
       recentAuditLogs,
       botStats,
+      monthlyAutomation,
     ] = await Promise.all([
       intelligenceCollectorRepo.getLookupCounts(sevenDaysAgoIso),
       communityReportRepo.getStatusCounts(),
@@ -35,6 +37,7 @@ class OpsMetricsService {
       apiKeyRepo.getMetrics(billingPeriod),
       moderationAuditRepo.list(25),
       botRepo.getMonthlyBotStats(billingPeriod),
+      MonthlyMaintenanceService.getAutomationStatus(now),
     ]);
 
     return {
@@ -52,6 +55,7 @@ class OpsMetricsService {
       b2bKeysActive: apiKeyMetrics.b2bKeysActive,
       b2bLookupsThisMonth: apiKeyMetrics.b2bLookupsThisMonth,
       botStats,
+      monthlyAutomation,
       recentAuditLogs,
     };
   }

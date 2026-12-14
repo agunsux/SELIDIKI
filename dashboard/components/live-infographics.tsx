@@ -3,6 +3,7 @@ import type { PublicStats } from '@/lib/contracts';
 
 const SOURCE_COLORS: Record<string, string> = {
   ojk_satgas_pasti: '#c77c1a',
+  bappebti_illegal: '#a85a1c',
   community: '#9b4429',
   curated_seed: '#5c7c89',
   urlhaus_abuse_ch: '#12342d',
@@ -11,11 +12,16 @@ const SOURCE_COLORS: Record<string, string> = {
   threatfox_abuse_ch: '#24594d',
   phishing_database: '#4e8a42',
   crypto_scam_domains: '#7a6328',
+  hagezi_tif: '#2d6a62',
+  cert_pl_phishing: '#336b87',
+  phishing_army: '#6a4c93',
+  social_public_x: '#8b5e34',
 };
 
 const SOURCE_TYPE_BADGE: Record<string, string> = {
   threat_feed: 'Global Threat-Intel',
-  regulatory_list: 'Resmi Indonesia (OJK)',
+  regulatory_list: 'Resmi Indonesia (OJK/Bappebti)',
+  auto_extracted: 'Laporan Publik X (≥3 Akun)',
   curated_seed: 'Lokal Indonesia',
   community: 'Komunitas Indonesia',
 };
@@ -144,7 +150,7 @@ export function LiveInfographics({ stats, live, whatsappUrl }: LiveInfographicsP
           <p className="eyebrow">Cakupan 02 · Indikator Ancaman Global</p>
           <h3>{globalTotal.toLocaleString('id-ID')} URL &amp; domain siber terbuka</h3>
           <p className="muted">
-            Diambil dari open threat-intel feeds publik (URLhaus, OpenPhish, PhishTank, Malware-Filter, Phishing.Database, dan Web3 blocklist) sebagai peringatan dini tautan berbahaya — bukan data pelaporan lokal Indonesia.
+            Diambil dari open threat-intel feeds publik (URLhaus, OpenPhish, PhishTank, CERT.PL Warning List, Phishing Army, HaGeZi TIF, Malware-Filter, Phishing.Database, dan Web3 blocklist) sebagai peringatan dini tautan berbahaya — bukan data pelaporan lokal Indonesia.
           </p>
         </article>
       </div>

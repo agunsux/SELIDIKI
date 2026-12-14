@@ -15,7 +15,7 @@ on:
           - 'false'
           - 'true'
       sources:
-        description: 'Comma-separated feed sources (blank = all; includes ojk_satgas_pasti,bappebti_illegal,hagezi_tif)'
+        description: 'Comma-separated feed sources (blank = all; includes ojk_satgas_pasti,bappebti_illegal,hagezi_tif,cert_pl_phishing,phishing_army)'
         required: false
         default: ''
         type: string
@@ -46,7 +46,7 @@ jobs:
             const fs = require('node:fs');
             const curated = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
             const ojk = JSON.parse(fs.readFileSync('backend/seeds/ojk_satgas_pasti.json', 'utf8'));
-            for (const name of ['ojk_legal_pindar', 'ojk_legal_crypto', 'indonesia_banks', 'bappebti_illegal']) {
+            for (const name of ['ojk_legal_pindar', 'ojk_legal_crypto', 'indonesia_banks', 'bi_legal_ewallet_pjp', 'ojk_legal_sekuritas', 'bappebti_illegal']) {
               const snapshot = JSON.parse(fs.readFileSync('backend/seeds/' + name + '.json', 'utf8'));
               if (!snapshot.items?.length || !snapshot.source_reference?.startsWith('https://')) throw new Error('Invalid snapshot: ' + name);
               console.log(name + ': ' + snapshot.items.length);

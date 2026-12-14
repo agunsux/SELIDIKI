@@ -40,6 +40,18 @@ type OpsMetrics = {
     whatsappThisMonth: number;
     quotaBlockedThisMonth: number;
   };
+  monthlyAutomation?: {
+    scheduleLabel: string;
+    nextScheduledAt: string;
+    lastRunAt: string | null;
+    lastRunStatus: string;
+    lastProvider: string;
+    providerStatus: 'ACTIVE' | 'WAITING_GITHUB_SECRET';
+    stagingRows: number;
+    stagingCandidates: number;
+    promotedActive: number;
+    phonesDecayed: number;
+  };
   recentAuditLogs: AuditLog[];
 };
 type ApiKeyItem = {
@@ -455,6 +467,46 @@ export function Moderation({ sessionAuthenticated = false }: { sessionAuthentica
                   <span className="kpi-sub">Kuota tercapai: {metrics.botStats?.quotaBlockedThisMonth ?? 0}</span>
                 </article>
               </div>
+
+              {metrics.monthlyAutomation && (
+                <section className="paper-card stack" aria-labelledby="monthly-automation-metrics-title">
+                  <div className="form-actions" style={{ justifyContent: 'space-between' }}>
+                    <div>
+                      <p className="eyebrow">Otomatisasi Bulanan · GitHub Actions (0 Cron VPS)</p>
+                      <h3 id="monthly-automation-metrics-title">Otomatisasi Bulanan (Tanggal 5 Tiap Bulan)</h3>
+                    </div>
+                    <span className="pill">
+                      Provider: {metrics.monthlyAutomation.providerStatus}
+                    </span>
+                  </div>
+                  <div className="kpi-grid">
+                    <article className="kpi-card">
+                      <span className="eyebrow">Eksekusi Terakhir</span>
+                      <strong>
+                        {metrics.monthlyAutomation.lastRunAt
+                          ? formatDate(metrics.monthlyAutomation.lastRunAt)
+                          : 'Belum pernah berjalan'}
+                      </strong>
+                      <span className="kpi-sub">Status: {metrics.monthlyAutomation.lastRunStatus}</span>
+                    </article>
+                    <article className="kpi-card">
+                      <span className="eyebrow">Jadwal Berikutnya</span>
+                      <strong>{formatDate(metrics.monthlyAutomation.nextScheduledAt)}</strong>
+                      <span className="kpi-sub">{metrics.monthlyAutomation.scheduleLabel}</span>
+                    </article>
+                    <article className="kpi-card">
+                      <span className="eyebrow">Kandidat Staging</span>
+                      <strong className="kpi-value">{metrics.monthlyAutomation.stagingCandidates}</strong>
+                      <span className="kpi-sub">{metrics.monthlyAutomation.stagingRows} sinyal di social_signal_staging</span>
+                    </article>
+                    <article className="kpi-card">
+                      <span className="eyebrow">Entitas social_public_x</span>
+                      <strong className="kpi-value">{metrics.monthlyAutomation.promotedActive}</strong>
+                      <span className="kpi-sub">No. HP recency decay (&gt;180h): {metrics.monthlyAutomation.phonesDecayed}</span>
+                    </article>
+                  </div>
+                </section>
+              )}
 
               <div className="stack">
                 <h3>Log Audit Moderasi Terbaru (maks. 25)</h3>
