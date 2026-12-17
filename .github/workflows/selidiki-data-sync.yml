@@ -2,134 +2,35 @@ name: SELIDIKI Free Threat-Intel & Curated Data Sync
 
 on:
   schedule:
-    # Daily at 02:00 UTC (09:00 WIB) — zero cron jobs required on VPS
-    - cron: '0 2 * * *'
+    # 04:15 and 16:15 WIB; R2 backup starts at 20:00 UTC.
+    - cron: '15 9,21 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Validate curated seeds locally without calling VPS'
-        required: false
-        default: 'false'
-        type: choice
-        options:
-          - 'false'
-          - 'true'
+        description: Validate curated seeds locally without calling production
+        type: boolean
+        default: false
       sources:
-        description: 'Comma-separated feed sources (blank = all; includes ojk_satgas_pasti,bappebti_illegal,hagezi_tif,cert_pl_phishing,phishing_army)'
-        required: false
-        default: ''
+        description: Comma-separated feed sources (blank = all)
         type: string
+        default: ''
 
-permissions:
-  contents: read
-
+permissions: {}
 concurrency:
-  group: selidiki-data-sync
+  group: selidiki-production-periodic
+  queue: max
   cancel-in-progress: false
 
 jobs:
-  sync-threat-intel:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Validate curated sync & OJK Satgas PASTI seeds
-        run: |
-          node -e "
-            const fs = require('node:fs');
-            const curated = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
-            const ojk = JSON.parse(fs.readFileSync('backend/seeds/ojk_satgas_pasti.json', 'utf8'));
-            for (const name of ['ojk_legal_pindar', 'ojk_legal_crypto', 'indonesia_banks', 'bi_legal_ewallet_pjp', 'ojk_legal_sekuritas', 'bappebti_illegal']) {
-              const snapshot = JSON.parse(fs.readFileSync('backend/seeds/' + name + '.json', 'utf8'));
-              if (!snapshot.items?.length || !snapshot.source_reference?.startsWith('https://')) throw new Error('Invalid snapshot: ' + name);
-              console.log(name + ': ' + snapshot.items.length);
-            }
-            if (!ojk.url_indicators?.length) throw new Error('OJK URL indicators missing');
-            if (!Array.isArray(curated.items) || curated.items.length === 0) {
-              throw new Error('public_curated_sync.json must contain at least 1 item');
-            }
-            if (!Array.isArray(ojk.items) || ojk.items.length === 0) {
-              throw new Error('ojk_satgas_pasti.json must contain at least 1 item');
-            }
-            console.log('Validated seeds:', {
-              curatedCount: curated.items.length,
-              ojkCount: ojk.items.length,
-            });
-          "
-
-      - name: Trigger remote free threat-intel sync & curated seed push
-        if: ${{ inputs.dry_run != 'true' }}
-        env:
-          SELIDIKI_API_URL: ${{ secrets.SELIDIKI_API_URL }}
-          SELIDIKI_INTERNAL_API_KEY: ${{ secrets.SELIDIKI_INTERNAL_API_KEY }}
-          SYNC_SOURCES: ${{ inputs.sources }}
-        run: |
-          node -e "
-            const fs = require('node:fs');
-            const apiUrl = (process.env.SELIDIKI_API_URL || '').trim().replace(/\/+$/, '');
-            const apiKey = (process.env.SELIDIKI_INTERNAL_API_KEY || '').trim();
-            if (!apiUrl || !apiKey) {
-              console.log('::notice::SELIDIKI_API_URL or SELIDIKI_INTERNAL_API_KEY secret is not configured yet; skipping remote push.');
-              process.exit(0);
-            }
-            const target = new URL('/api/v1/internal/seed-sync', apiUrl);
-            const sources = (process.env.SYNC_SOURCES || '')
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean);
-
-            async function postSync(body, timeoutMs) {
-              const res = await fetch(target, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-api-key': apiKey,
-                },
-                body: JSON.stringify(body),
-                signal: AbortSignal.timeout(timeoutMs),
-              });
-              const text = await res.text();
-              if (!res.ok) {
-                throw new Error('HTTP ' + res.status + ' from seed-sync');
-              }
-              return JSON.parse(text);
-            }
-
-            (async () => {
-              // 1. Trigger live free threat-intel feeds (URLhaus, OpenPhish, PhishTank, OJK Satgas PASTI)
-              const feedSummary = await postSync(
-                { mode: 'feeds', ...(sources.length ? { sources } : {}) },
-                120000
-              );
-              console.log('Threat feeds synced:', {
-                sourcesSucceeded: feedSummary.sourcesSucceeded + '/' + feedSummary.sourcesAttempted,
-                totalIngested: feedSummary.totalIngested,
-                totalUpdated: feedSummary.totalUpdated,
-              });
-              if (!feedSummary.sourcesAttempted || feedSummary.sourcesSucceeded !== feedSummary.sourcesAttempted) {
-                throw new Error('One or more requested feed syncs failed');
-              }
-
-              // 2. Push curated pending seed batch
-              const payload = JSON.parse(fs.readFileSync('backend/seeds/public_curated_sync.json', 'utf8'));
-              const curatedSummary = await postSync(
-                { origin: payload.origin, items: payload.items },
-                20000
-              );
-              console.log('Curated batch synced:', {
-                accepted: curatedSummary.accepted,
-                inserted: curatedSummary.inserted,
-                skipped: curatedSummary.skipped,
-              });
-            })().catch((err) => {
-              console.error('Sync workflow error:', err.message);
-              process.exit(1);
-            });
-          "
+  sync:
+    uses: ./.github/workflows/selidiki-periodic.yml
+    permissions:
+      contents: read
+      issues: write
+    with:
+      mode: sync
+      dry_run: ${{ inputs.dry_run || false }}
+      sources: ${{ inputs.sources || '' }}
+    secrets:
+      api_url: ${{ secrets.SELIDIKI_API_URL }}
+      internal_key: ${{ secrets.SELIDIKI_INTERNAL_API_KEY }}

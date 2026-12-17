@@ -19,7 +19,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Run backend Jest suite
-        run: npm test --workspace backend -- --runInBand
+        run: npm test --workspace backend -- --runInBand --detectOpenHandles
+      - name: Lint backend and check DI boundaries
+        run: npm run lint --workspace backend
       - name: Build production image
         run: docker build --file backend/Dockerfile --tag selidiki-backend:ci .
       - name: Smoke-test SQLite volume and health as node

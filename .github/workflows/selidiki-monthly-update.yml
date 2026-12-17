@@ -1,145 +1,32 @@
-name: SELIDIKI Monthly Automation (Tanggal 5 — Social X Extract + Feed Sync + Recency Decay)
+name: SELIDIKI Monthly Automation
 
 on:
   schedule:
-    # Setiap tanggal 5 setiap bulan pukul 09:00 WIB (02:00 UTC) — zero cron jobs on VPS
-    - cron: '0 2 5 * *'
+    - cron: '0 2 5 * *' # Tanggal 5, 09:00 WIB
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Uji tanpa menulis ke DB produksi (true/false)'
-        required: false
-        default: 'false'
-        type: choice
-        options:
-          - 'false'
-          - 'true'
+        description: Validate production maintenance without DB writes or social provider calls
+        type: boolean
+        default: false
 
-permissions:
-  contents: read
-
+permissions: {}
 concurrency:
-  group: selidiki-monthly-update
+  group: selidiki-production-periodic
+  queue: max
   cancel-in-progress: false
 
 jobs:
-  monthly-automation:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Step 1 — Run Monthly Public X Signal Extractor (Plug-and-Play)
-        env:
-          SELIDIKI_API_URL: ${{ secrets.SELIDIKI_API_URL }}
-          SELIDIKI_INTERNAL_API_KEY: ${{ secrets.SELIDIKI_INTERNAL_API_KEY }}
-          TWITTERAPI_IO_KEY: ${{ secrets.TWITTERAPI_IO_KEY }}
-          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-          MONTHLY_TWEET_BUDGET_CAP: '2000'
-          DRY_RUN: ${{ inputs.dry_run || 'false' }}
-        run: |
-          node backend/scripts/runMonthlySocialExtract.js --out=/tmp/social_extract_summary.json
-
-      - name: Step 2 — Run Legal Feed Sync + Telco Recency Decay (>180d) + Staging Prune (>120d)
-        env:
-          SELIDIKI_API_URL: ${{ secrets.SELIDIKI_API_URL }}
-          SELIDIKI_INTERNAL_API_KEY: ${{ secrets.SELIDIKI_INTERNAL_API_KEY }}
-          DRY_RUN: ${{ inputs.dry_run || 'false' }}
-        run: |
-          node -e "
-            const fs = require('node:fs');
-            const extract = fs.existsSync('/tmp/social_extract_summary.json')
-              ? JSON.parse(fs.readFileSync('/tmp/social_extract_summary.json', 'utf8'))
-              : { status: 'SKIPPED', provider: 'none', tweetsScanned: 0, stagedCount: 0, promotedCount: 0 };
-
-            const apiUrl = (process.env.SELIDIKI_API_URL || '').trim().replace(/\/+$/, '');
-            const apiKey = (process.env.SELIDIKI_INTERNAL_API_KEY || '').trim();
-            const dryRun = /^(true|1)$/i.test(process.env.DRY_RUN || '');
-
-            if (!apiUrl || !apiKey) {
-              console.log('::notice::SELIDIKI_API_URL or SELIDIKI_INTERNAL_API_KEY secret is not configured; skipping remote maintenance call.');
-              fs.writeFileSync('/tmp/monthly_maintenance_summary.json', JSON.stringify({
-                status: 'SKIPPED_NO_TARGET',
-                dryRun,
-                extract,
-                maintenance: null,
-                publicStats: null,
-              }, null, 2));
-              process.exit(0);
-            }
-
-            (async () => {
-              const res = await fetch(new URL('/api/v1/internal/maintenance/monthly', apiUrl), {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-internal-api-key': apiKey,
-                },
-                body: JSON.stringify({
-                  dry_run: dryRun,
-                  provider: extract.provider || 'none',
-                  tweets_scanned: extract.tweetsScanned || 0,
-                  signals_staged: extract.stagedCount || 0,
-                  entities_promoted: extract.promotedCount || 0,
-                  notes: 'github_actions_monthly_day5:' + (extract.status || 'SKIPPED'),
-                }),
-                signal: AbortSignal.timeout(180000),
-              });
-              const text = await res.text();
-              if (!res.ok) throw new Error('Maintenance HTTP ' + res.status + ': ' + text.slice(0, 200));
-              const maintenance = JSON.parse(text);
-
-              let publicStats = null;
-              try {
-                const statsRes = await fetch(new URL('/api/v1/stats/public', apiUrl), {
-                  signal: AbortSignal.timeout(15000),
-                });
-                if (statsRes.ok) publicStats = await statsRes.json();
-              } catch {}
-
-              const combined = { status: maintenance.status || 'SUCCESS', dryRun, extract, maintenance, publicStats };
-              fs.writeFileSync('/tmp/monthly_maintenance_summary.json', JSON.stringify(combined, null, 2));
-              console.log('Monthly maintenance completed:', JSON.stringify(maintenance));
-            })().catch((err) => {
-              console.error('Monthly maintenance failed:', err.message);
-              process.exit(1);
-            });
-          "
-
-      - name: Step 3 — Publish Summary to GITHUB_STEP_SUMMARY
-        if: always()
-        run: |
-          node -e "
-            const fs = require('node:fs');
-            const summaryPath = process.env.GITHUB_STEP_SUMMARY;
-            if (!summaryPath) process.exit(0);
-            const data = fs.existsSync('/tmp/monthly_maintenance_summary.json')
-              ? JSON.parse(fs.readFileSync('/tmp/monthly_maintenance_summary.json', 'utf8'))
-              : { status: 'UNKNOWN', extract: {}, maintenance: null, publicStats: null };
-            const ex = data.extract || {};
-            const mt = data.maintenance || {};
-            const ps = data.publicStats || {};
-            const lines = [
-              '## SELIDIKI Monthly Automation — Tanggal 5 (09:00 WIB)',
-              '',
-              '| Metrik | Nilai |',
-              '| --- | --- |',
-              '| Status Workflow | **' + (data.status || 'UNKNOWN') + '** (dry_run=' + String(Boolean(data.dryRun)) + ') |',
-              '| Provider Ekstraksi X | `' + (ex.provider || 'none') + '` (' + (ex.status || 'SKIPPED') + ') |',
-              '| Tweet Dipindai | ' + (ex.tweetsScanned ?? 0) + ' |',
-              '| Kandidat Staged (`social_signal_staging`) | ' + (ex.stagedCount ?? 0) + ' |',
-              '| Entitas Baru Terpromosi (≥3 Akun Unik) | ' + (ex.promotedCount ?? 0) + ' |',
-              '| Nomor HP Di-decay (>180 hari) | ' + (mt.phonesDecayed ?? 0) + ' |',
-              '| Staging Kedaluwarsa Dibersihkan (>120 hari) | ' + (mt.stagingPruned ?? 0) + ' |',
-              '| Feed Legal Disinkronkan | ' + (mt.feedsSynced ?? 0) + ' |',
-              '| Total Indikator Publik Terbaru | ' + (ps.total_indicators ?? 'N/A') + ' |',
-              '| Jadwal Berikutnya | ' + (mt.nextScheduledAt || 'Tanggal 5 bulan depan · 09:00 WIB') + ' |',
-            ];
-            fs.appendFileSync(summaryPath, lines.join('\n') + '\n', 'utf8');
-          "
+  maintenance:
+    uses: ./.github/workflows/selidiki-periodic.yml
+    permissions:
+      contents: read
+      issues: write
+    with:
+      mode: monthly
+      dry_run: ${{ inputs.dry_run || false }}
+    secrets:
+      api_url: ${{ secrets.SELIDIKI_API_URL }}
+      internal_key: ${{ secrets.SELIDIKI_INTERNAL_API_KEY }}
+      twitter_key: ${{ secrets.TWITTERAPI_IO_KEY }}
+      apify_token: ${{ secrets.APIFY_TOKEN }}

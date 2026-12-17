@@ -1,0 +1,85 @@
+name: SELIDIKI Periodic Runner
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        required: true
+        type: string
+      dry_run:
+        type: boolean
+        default: false
+      sources:
+        type: string
+        default: ''
+    secrets:
+      api_url:
+        required: true
+      internal_key:
+        required: true
+      twitter_key:
+        required: false
+      apify_token:
+        required: false
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 23
+    permissions:
+      contents: read
+    outputs:
+      detail: ${{ steps.execute.outputs.error }}
+      status: ${{ steps.execute.outputs.status }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Run automation and write summary
+        id: execute
+        timeout-minutes: 21
+        env:
+          MODE: ${{ inputs.mode }}
+          SELIDIKI_API_URL: ${{ secrets.api_url }}
+          SELIDIKI_INTERNAL_API_KEY: ${{ secrets.internal_key }}
+          TWITTERAPI_IO_KEY: ${{ secrets.twitter_key }}
+          APIFY_TOKEN: ${{ secrets.apify_token }}
+          MONTHLY_TWEET_BUDGET_CAP: '2000'
+          DRY_RUN: ${{ inputs.dry_run }}
+          SYNC_SOURCES: ${{ inputs.sources }}
+        run: node .github/scripts/periodic.cjs "$MODE"
+      - name: Summarize setup failure or timeout
+        if: ${{ always() && (steps.execute.outcome == 'skipped' || (steps.execute.outputs.status == '' && steps.execute.outputs.error == '')) }}
+        run: printf '## SELIDIKI automation\n\nSetup did not complete or execution stopped before reporting.\n' >> "$GITHUB_STEP_SUMMARY"
+
+  alert:
+    needs: run
+    # A dry run cannot establish that the live write path recovered.
+    if: ${{ failure() || (success() && !inputs.dry_run && inputs.sources == '' && (needs.run.outputs.status == 'SUCCESS' || needs.run.outputs.status == 'PARTIAL')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Open or update automation alert
+        if: ${{ needs.run.result == 'failure' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          FAILURE_REASON: ${{ needs.run.outputs.detail }}
+        run: node .github/scripts/automation-alert.cjs failure "$MODE"
+      - name: Close recovered automation alert
+        if: ${{ success() && needs.run.result == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: node .github/scripts/automation-alert.cjs success "$MODE"

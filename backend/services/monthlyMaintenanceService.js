@@ -72,6 +72,7 @@ class MonthlyMaintenanceService {
     }
 
     let feedsSynced = 0;
+    let feedResults = [];
     let feedNotes = '';
     if (syncFeeds) {
       const feedOutcome = await ThreatFeedSyncService.syncAllFeeds({
@@ -79,6 +80,8 @@ class MonthlyMaintenanceService {
         fetchImpl,
       });
       feedsSynced = feedOutcome.sourcesSucceeded;
+      feedResults = feedOutcome.results.map(({ source, status, recordsIngested, recordsUpdated, durationMs }) =>
+        ({ source, status, recordsIngested, recordsUpdated, durationMs }));
       feedNotes = `feeds=${feedOutcome.sourcesSucceeded}/${feedOutcome.sourcesAttempted}`;
     }
 
@@ -129,6 +132,7 @@ class MonthlyMaintenanceService {
       status: 'SUCCESS',
       notes: combinedNotes,
       nextScheduledAt: computeNextMonthlySchedule(new Date(nowIso)),
+      feedResults,
     };
   }
 

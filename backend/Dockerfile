@@ -8,7 +8,7 @@ RUN npm ci --omit=dev --workspace backend --include-workspace-root
 
 FROM node:20-alpine
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080 SQLITE_DB_PATH=/var/lib/selidiki/db.sqlite
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 SQLITE_DB_PATH=/var/lib/selidiki/db.sqlite
 RUN mkdir -p /var/lib/selidiki && chown node:node /var/lib/selidiki
 COPY --from=deps /build/node_modules ./node_modules
 COPY backend/ ./

@@ -17,6 +17,7 @@
  */
 const fs = require('node:fs');
 const { extractSocialSignalsFromText, hashAuthorId } = require('../utils/socialTextExtractor');
+const { AutomationError, clean, createAutomationClient } = require('./automationHttp');
 
 const DEFAULT_TWEET_BUDGET = 2000;
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -72,6 +73,7 @@ async function fetchFromTwitterApiIo({ apiKey, queries, budgetCap, fetchImpl = g
       const res = await fetchImpl(url.toString(), {
         method: 'GET',
         headers: { 'X-API-Key': apiKey, Accept: 'application/json' },
+        redirect: 'error',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!res.ok) {
@@ -98,10 +100,11 @@ async function fetchFromTwitterApiIo({ apiKey, queries, budgetCap, fetchImpl = g
 
 async function fetchFromApify({ token, queries, budgetCap, fetchImpl = global.fetch }) {
   const actorId = encodeURIComponent(process.env.APIFY_X_ACTOR_ID?.trim() || 'apidojo~tweet-scraper');
-  const url = `https://api.apify.com/v2/acts/${actorId}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}`;
+  const url = `https://api.apify.com/v2/acts/${actorId}/run-sync-get-dataset-items`;
   const res = await fetchImpl(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token}` },
+    redirect: 'error',
     body: JSON.stringify({
       searchTerms: queries,
       maxItems: budgetCap,
@@ -144,10 +147,10 @@ function processTweetsInMemory(tweets, nowIso = new Date().toISOString()) {
 }
 
 async function runExtractor({ env = process.env, fetchImpl = global.fetch, dryRun = false, now = new Date() } = {}) {
-  const twitterApiKey = String(env.TWITTERAPI_IO_KEY || '').trim();
-  const apifyToken = String(env.APIFY_TOKEN || '').trim();
-  const apiUrl = String(env.SELIDIKI_API_URL || '').trim().replace(/\/+$/, '');
-  const internalKey = String(env.SELIDIKI_INTERNAL_API_KEY || '').trim();
+  const twitterApiKey = clean(env.TWITTERAPI_IO_KEY);
+  const apifyToken = clean(env.APIFY_TOKEN);
+  const request = !dryRun && clean(env.SELIDIKI_API_URL) && clean(env.SELIDIKI_INTERNAL_API_KEY)
+    ? createAutomationClient(env, { fetchImpl }) : null;
   const budgetCap = Math.min(
     Math.max(10, Number.parseInt(String(env.MONTHLY_TWEET_BUDGET_CAP || DEFAULT_TWEET_BUDGET), 10) || DEFAULT_TWEET_BUDGET),
     5000
@@ -168,13 +171,19 @@ async function runExtractor({ env = process.env, fetchImpl = global.fetch, dryRu
 
   const provider = twitterApiKey ? 'twitterapi_io' : 'apify';
   const queries = buildSearchQueries(now);
-  const tweets = twitterApiKey
-    ? await fetchFromTwitterApiIo({ apiKey: twitterApiKey, queries, budgetCap, fetchImpl })
-    : await fetchFromApify({ token: apifyToken, queries, budgetCap, fetchImpl });
+  let tweets;
+  try {
+    tweets = twitterApiKey
+      ? await fetchFromTwitterApiIo({ apiKey: twitterApiKey, queries, budgetCap, fetchImpl })
+      : await fetchFromApify({ token: apifyToken, queries, budgetCap, fetchImpl });
+  } catch (error) {
+    const status = /^(?:TwitterAPI\.io|Apify) HTTP (\d{3})$/.exec(error?.message)?.[1];
+    throw new AutomationError(`Social provider ${provider}: ${status ? `HTTP ${status}` : 'request or response failed'}`);
+  }
 
   const signals = processTweetsInMemory(tweets, now.toISOString());
 
-  if (dryRun || !apiUrl || !internalKey) {
+  if (dryRun || !request) {
     return {
       status: dryRun ? 'DRY_RUN' : 'SKIPPED_NO_TARGET',
       provider,
@@ -198,23 +207,14 @@ async function runExtractor({ env = process.env, fetchImpl = global.fetch, dryRu
   }
 
   for (const batch of batches) {
-    const res = await fetchImpl(`${apiUrl}/api/v1/internal/social-signals/ingest`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-internal-api-key': internalKey,
-      },
-      body: JSON.stringify({
+    const payload = await request('/api/v1/internal/social-signals/ingest', {
+      body: {
         provider,
         tweets_scanned: tweets.length,
         signals: batch,
-      }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      },
+      timeoutMs: REQUEST_TIMEOUT_MS,
     });
-    if (!res.ok) {
-      throw new Error(`Ingest API HTTP ${res.status}`);
-    }
-    const payload = await res.json();
     stagedCount += Number(payload?.stagedCount || 0);
     promotedCount += Number(payload?.promotedCount || 0);
     skippedCount += Number(payload?.skippedCount || 0);
@@ -249,7 +249,7 @@ if (require.main === module) {
       }
     })
     .catch((err) => {
-      console.error('[SELIDIKI monthly-social-extract] Error:', err?.message || err);
+      console.error('[SELIDIKI monthly-social-extract] failed:', err instanceof AutomationError ? err.message : 'unexpected error');
       process.exitCode = 1;
     });
 }
