@@ -7,9 +7,11 @@ export async function blogApi(path: string, init?: RequestInit, admin = false) {
   const base = new URL(process.env.SELIDIKI_API_BASE_URL?.trim() || 'http://127.0.0.1:3004');
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.pathname !== '/' || base.search || base.hash) throw new Error('Invalid API origin');
   const headers = new Headers(init?.headers);
+  const key = internalApiKey();
   if (admin) {
-    const key = internalApiKey();
     if (!key) throw new Error('Admin API unavailable');
+    headers.set('x-internal-api-key', key);
+  } else if (key && (!init?.method || init.method === 'GET')) {
     headers.set('x-internal-api-key', key);
   }
   return fetch(new URL(`/api/v1/${path}`, base), { ...init, headers, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(3500) });

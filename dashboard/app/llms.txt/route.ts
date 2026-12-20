@@ -16,7 +16,7 @@ export async function GET() {
     // Graceful fallback if stats unavailable
   }
 
-  const ojk = await readOjkDirectory({ limit: 100 });
+  const ojk = await readOjkDirectory({ limit: 500 });
   const localTotal = stats?.by_scope?.indonesia_local.total ?? stats?.by_type.illegal_entity ?? ojk?.total ?? 0;
   const globalTotal = stats?.by_scope?.global_threat_intel.total ?? stats?.by_type.url_domain ?? 0;
   const ojkCount = stats?.by_scope?.indonesia_local.ojk_satgas_pasti ?? ojk?.total ?? 0;

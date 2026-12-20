@@ -136,9 +136,12 @@ class OjkDirectoryService {
     const entity = catalog.items.find((item) => item.slug === slug);
     if (!entity) return null;
 
-    const related = catalog.items
-      .filter((item) => item.slug !== entity.slug && item.category === entity.category)
-      .slice(0, 6);
+    const sameCategory = catalog.items.filter((item) => item.category === entity.category);
+    const currentIndex = sameCategory.findIndex((item) => item.slug === entity.slug);
+    const related = [];
+    for (let i = 1; i < sameCategory.length && related.length < 6; i += 1) {
+      related.push(sameCategory[(currentIndex + i) % sameCategory.length]);
+    }
 
     return {
       authority: catalog.authority,

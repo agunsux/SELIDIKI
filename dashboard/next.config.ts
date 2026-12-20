@@ -23,12 +23,6 @@ const config: NextConfig = {
         ],
       },
       {
-        source: '/pinjol-ilegal/:path*',
-        headers: [
-          { key: 'Cache-Control', value: 'public, s-maxage=300, stale-while-revalidate=600' },
-        ],
-      },
-      {
         source: '/modus/:path*',
         headers: [
           { key: 'Cache-Control', value: 'public, s-maxage=300, stale-while-revalidate=600' },

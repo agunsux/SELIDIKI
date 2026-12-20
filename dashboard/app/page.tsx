@@ -115,7 +115,9 @@ export default async function Home() {
             <div className="track-links">
               <Link href="/check">Alat Cek Lanjutan ↗</Link>
               <Link href="/pinjol-ilegal">Direktori Pinjol Ilegal OJK ↗</Link>
+              <Link href="/pinjol-legal">Direktori Pindar Berizin OJK ↗</Link>
               <Link href="/modus">Ensiklopedia Modus ↗</Link>
+              <Link href="/blog">Artikel Edukasi ↗</Link>
               <Link href="/metodologi">Metodologi Skor ↗</Link>
               <Link href="/radar">Radar Modus ↗</Link>
               <Link href="/lapor">Buat Laporan ↗</Link>

@@ -68,7 +68,7 @@ export function OjkDirectoryBrowser({ items }: { items: OjkEntityItem[] }) {
       {filtered.length === 0 ? (
         <p className="note">
           Tidak ditemukan entitas yang cocok dengan pencarian Anda. Gunakan{' '}
-          <Link href={`/check?q=${encodeURIComponent(query.trim())}`} className="text-link">
+          <Link href="/check" className="text-link">
             SELIDIKI Check
           </Link>{' '}
           atau hubungi Kontak OJK 157 untuk verifikasi resmi.

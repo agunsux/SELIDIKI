@@ -210,6 +210,40 @@ describe('SELIDIKI v1.7 — Compliant Threat-Intel Feeds, OJK Directory, Stats S
     expect(Array.isArray(detailRes.body.related)).toBe(true);
 
     await request(app).get('/api/v1/public/ojk-entities/tidak-ada-entitas-ini').expect(404);
+
+    // Circular related selection ensures every entity receives incoming sibling links
+    const incoming = new Set();
+    for (const item of listRes.body.items) {
+      const detail = OjkDirectoryService.getEntityBySlug(item.slug);
+      expect(detail.related.length).toBeGreaterThanOrEqual(1);
+      expect(detail.related.every((rel) => rel.slug !== item.slug)).toBe(true);
+      for (const rel of detail.related) incoming.add(rel.slug);
+    }
+    expect(incoming.size).toBe(listRes.body.items.length);
+  });
+
+  test('internal SSR public read bypass only allows GET on allowlisted public paths with valid internal key', () => {
+    const { isInternalSsrPublicRead } = require('../middleware/internalApiAuth');
+    const origKey = process.env.SELIDIKI_INTERNAL_API_KEY;
+    process.env.SELIDIKI_INTERNAL_API_KEY = 'unit-test-internal-key-xyz';
+    const makeReq = (method, originalUrl, key) => ({
+      method,
+      originalUrl,
+      get: (name) => (name.toLowerCase() === 'x-internal-api-key' ? key : undefined),
+    });
+    try {
+      expect(isInternalSsrPublicRead(makeReq('GET', '/api/v1/public/ojk-entities?limit=500', 'unit-test-internal-key-xyz'))).toBe(true);
+      expect(isInternalSsrPublicRead(makeReq('GET', '/api/v1/public/ojk-entities/dana-siap', 'unit-test-internal-key-xyz'))).toBe(true);
+      expect(isInternalSsrPublicRead(makeReq('GET', '/api/v1/blog-sitemap', 'unit-test-internal-key-xyz'))).toBe(true);
+      expect(isInternalSsrPublicRead(makeReq('GET', '/api/v1/blog/cara-cek', 'unit-test-internal-key-xyz'))).toBe(true);
+      expect(isInternalSsrPublicRead(makeReq('GET', '/api/v1/public/ojk-entities', undefined))).toBe(false);
+      expect(isInternalSsrPublicRead(makeReq('GET', '/api/v1/public/ojk-entities', 'wrong-key'))).toBe(false);
+      expect(isInternalSsrPublicRead(makeReq('POST', '/api/v1/public/ojk-entities', 'unit-test-internal-key-xyz'))).toBe(false);
+      expect(isInternalSsrPublicRead(makeReq('GET', '/api/v1/merchants/foo', 'unit-test-internal-key-xyz'))).toBe(false);
+    } finally {
+      if (origKey === undefined) delete process.env.SELIDIKI_INTERNAL_API_KEY;
+      else process.env.SELIDIKI_INTERNAL_API_KEY = origKey;
+    }
   });
 
   test('IndexNow helper validates keys, builds deduplicated payloads, skips when unset, and posts mocked payload', async () => {

@@ -78,7 +78,7 @@ async function upstream(
   try {
     const headers = new Headers({ Accept: 'application/json' });
     if (!admin && key) headers.set('X-API-Key', key);
-    if (useInternalAdminKey && key) headers.set('x-internal-api-key', key);
+    if ((useInternalAdminKey || (publicReadOnly && !clientIp)) && key) headers.set('x-internal-api-key', key);
     if (bearer) headers.set('Authorization', bearer);
     if (cookieHeader) headers.set('Cookie', cookieHeader);
     if (clientIp) headers.set('X-Forwarded-For', clientIp);

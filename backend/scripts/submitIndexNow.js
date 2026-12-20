@@ -48,16 +48,20 @@ async function main() {
   const corePaths = [
     '/',
     '/check',
+    '/pinjol-ilegal',
+    '/pinjol-legal',
+    '/modus',
     '/radar',
     '/metodologi',
-    '/pinjol-ilegal',
-    '/modus',
     '/blog',
     '/lapor',
     '/sanggah',
     '/pricing',
+    '/verify',
     '/developers',
     '/privacy',
+    '/hapus-akun',
+    '/syarat',
   ];
 
   const ojk = OjkDirectoryService.listEntities({ limit: 500 });

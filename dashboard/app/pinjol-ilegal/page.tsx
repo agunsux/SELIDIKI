@@ -58,7 +58,7 @@ export default async function PinjolIlegalDirectoryPage() {
   const origin = getSiteOrigin();
   const canonical = `${origin}/pinjol-ilegal`;
   const [directory, bots] = await Promise.all([
-    readOjkDirectory({ limit: 300 }),
+    readOjkDirectory({ limit: 500 }),
     Promise.resolve(getBotLinks()),
   ]);
 

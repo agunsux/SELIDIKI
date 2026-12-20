@@ -110,6 +110,7 @@ app.use(morgan('combined', {
 }));
 
 const responseFormatter = require('./middleware/responseFormatter');
+const { isInternalSsrPublicRead } = require('./middleware/internalApiAuth');
 app.use(responseFormatter);
 
 // ── Rate Limiting ─────────────────────────────────────────
@@ -119,6 +120,7 @@ const apiLimiter = rateLimit({
   message: { error: 'RATE_LIMITED', message: 'Terlalu banyak permintaan. Coba lagi dalam 15 menit.' },
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => isInternalSsrPublicRead(req),
 });
 
 const strictLimiter = rateLimit({

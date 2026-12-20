@@ -38,6 +38,7 @@ const VerifiedEntityService = require('../services/verifiedEntityService');
 const MobileBootstrapService = require('../services/mobileBootstrapService');
 const SocialSignalService = require('../services/socialSignalService');
 const MonthlyMaintenanceService = require('../services/monthlyMaintenanceService');
+const { isInternalSsrPublicRead } = require('../middleware/internalApiAuth');
 const { ValidationError } = require('../utils/errors');
 
 function timingSafeCompare(candidate, expected) {
@@ -49,12 +50,13 @@ function timingSafeCompare(candidate, expected) {
 }
 
 // ── Endpoint Rate Limiters (return clean 429 JSON) ───────────────────
-function createLimiter(envMaxKey, defaultMax, windowMs, message) {
+function createLimiter(envMaxKey, defaultMax, windowMs, message, { skipInternalSsr = false } = {}) {
   return rateLimit({
     windowMs,
     max: () => parseInt(process.env[envMaxKey] || String(defaultMax), 10),
     standardHeaders: true,
     legacyHeaders: false,
+    ...(skipInternalSsr ? { skip: (req) => isInternalSsrPublicRead(req) } : {}),
     handler: (req, res) => {
       res.status(429).json({
         error: 'RATE_LIMITED',
@@ -118,7 +120,8 @@ const publicStatsLimiter = createLimiter(
   'PUBLIC_STATS_RATE_LIMIT_MAX',
   180,
   60 * 1000,
-  'Terlalu banyak permintaan statistik publik. Coba lagi dalam 1 menit.'
+  'Terlalu banyak permintaan statistik publik. Coba lagi dalam 1 menit.',
+  { skipInternalSsr: true }
 );
 
 const universalSearchLimiter = createLimiter(

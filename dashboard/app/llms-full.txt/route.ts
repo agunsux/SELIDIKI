@@ -11,7 +11,7 @@ export async function GET() {
   const origin = getSiteOrigin();
   const [statsRes, ojk, blogSitemap] = await Promise.all([
     readPublicStats().catch(() => null),
-    readOjkDirectory({ limit: 300 }),
+    readOjkDirectory({ limit: 500 }),
     readSitemap().catch(() => null),
   ]);
 
@@ -63,7 +63,7 @@ export async function GET() {
     `## 4. Direktori Pinjol & Investasi Ilegal OJK Satgas PASTI (${ojkItems.length} Entitas)`,
     `Indeks utama: ${origin}/pinjol-ilegal`,
     `Direktori Pindar berizin (snapshot terpisah): ${origin}/pinjol-legal. Ketidakhadiran bukan putusan ilegal.`,
-    ...ojkItems.slice(0, 80).map(
+    ...ojkItems.map(
       (item) => `- ${item.name} [${item.category_label} — ${item.status}]: ${origin}/pinjol-ilegal/${item.slug}`
     ),
     '',
