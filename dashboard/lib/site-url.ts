@@ -1,6 +1,7 @@
 import 'server-only';
 
-const DEFAULT_ORIGIN = 'http://localhost:3000';
+const DEFAULT_ORIGIN =
+  process.env.NODE_ENV === 'production' ? 'https://selidiki.id' : 'http://localhost:3000';
 
 function parseOrigin(raw: string | undefined): URL | undefined {
   const trimmed = raw?.trim();
