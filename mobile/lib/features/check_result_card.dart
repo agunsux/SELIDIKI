@@ -11,15 +11,31 @@ class CheckResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (color, icon) = switch (result.verdict) {
-      Verdict.legal => (const Color(0xff176349), Icons.verified_outlined),
-      Verdict.illegal ||
-      Verdict.highRisk => (const Color(0xff981f30), Icons.warning_amber),
-      Verdict.impersonation => (
-        const Color(0xff8b4106),
+    final (color, surface, icon) = switch (result.verdict) {
+      Verdict.legal => (
+        const Color(0xff176349),
+        const Color(0xffe7f4ec),
+        Icons.verified_outlined,
+      ),
+      Verdict.illegal || Verdict.impersonation => (
+        const Color(0xff981f30),
+        const Color(0xfffdecef),
+        Icons.warning_amber_rounded,
+      ),
+      Verdict.highRisk => (
+        result.isHighRiskLevel
+            ? const Color(0xff981f30)
+            : const Color(0xff8b4106),
+        result.isHighRiskLevel
+            ? const Color(0xfffdecef)
+            : const Color(0xfffff4e5),
         Icons.gpp_maybe_outlined,
       ),
-      _ => (const Color(0xff3e4752), Icons.info_outline),
+      _ => (
+        const Color(0xff3e4752),
+        const Color(0xfff1f3f5),
+        Icons.info_outline,
+      ),
     };
     const breakdown = {
       'base': 'Dasar',
@@ -46,46 +62,86 @@ class CheckResultCard extends StatelessWidget {
         text(source['sourceLabel'], text(source['source'])),
       );
       final reference = text(source['externalRef']);
-      if (label.isNotEmpty)
+      if (label.isNotEmpty) {
         sources
             .putIfAbsent(group, () => {})
             .add(reference.isEmpty ? label : '$label — $reference');
+      }
     }
-    final details = text(result.risk['displayMessage']);
+    final freshness = text(result.json['dataFreshness']);
+    final updatedAt = text(
+      result.json['updatedAt'],
+      text(result.json['checkedAt']),
+    );
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color),
-            const SizedBox(height: 6),
-            Text(
-              result.title,
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(color: color, fontWeight: FontWeight.bold),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: color.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon, color: color, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          result.decisionBadge,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          result.title,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: color,
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 12),
             if (result.verdict == Verdict.legal) ...[
               Text(
                 [
                   result.verified.name,
                   result.verified.company,
                 ].where((v) => v.isNotEmpty).join(' · '),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               Text(
                 result.verified.domains.isEmpty
                     ? 'Domain resmi tidak tercatat pada snapshot.'
                     : 'Domain resmi: ${result.verified.domains.join(', ')}',
               ),
-              const Text(
-                'Cocokkan alamat resmi. Waspadai akun dan domain kloning.',
-              ),
+              const SizedBox(height: 6),
             ],
-            if (result.warning.isNotEmpty) Text(result.warning),
-            if (details.isNotEmpty && result.verdict != Verdict.unreported)
-              Text(details),
             if (text(result.json['merchant_notice']).isNotEmpty)
-              Text(text(result.json['merchant_notice'])),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(text(result.json['merchant_notice'])),
+              ),
             if (result.verifiedMerchant case final merchant?)
               Card(
                 color: const Color(0xffe7f4ec),
@@ -114,12 +170,13 @@ class CheckResultCard extends StatelessWidget {
                             if (await launchUrl(
                               merchant.profile,
                               mode: LaunchMode.externalApplication,
-                            ))
+                            )) {
                               return;
+                            }
                           } on PlatformException {
                             // The external browser may be unavailable.
                           }
-                          if (context.mounted)
+                          if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
@@ -127,6 +184,7 @@ class CheckResultCard extends StatelessWidget {
                                 ),
                               ),
                             );
+                          }
                         },
                         child: const Text('Lihat Profil Verifikasi'),
                       ),
@@ -135,22 +193,92 @@ class CheckResultCard extends StatelessWidget {
                 ),
               ),
             if (result.accountName.isNotEmpty)
-              Text('Nama rekening (tersamar): ${result.accountName}'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('Nama rekening (tersamar): ${result.accountName}'),
+              ),
             if (object(result.json['entity'])['type'] == 'BANK_ACCOUNT' &&
                 result.accountName.isEmpty)
-              const Text(
-                'Pengecekan ini tidak memvalidasi nama pemilik rekening.',
+              const Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'Pengecekan ini tidak memvalidasi nama pemilik rekening.',
+                ),
               ),
-            const Divider(),
+            Text(
+              'Alasan utama',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            for (final reason in result.concreteReasons.take(6))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text('• $reason'),
+              ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xfff5f1e3),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xffd7cdb0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.lightbulb_outline, size: 18),
+                      SizedBox(width: 6),
+                      Text(
+                        'Saran Langkah Berikutnya',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(result.nextStepAdvice),
+                ],
+              ),
+            ),
+            if (sources.isNotEmpty ||
+                freshness.isNotEmpty ||
+                updatedAt.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Sumber data',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              for (final entry in sources.entries) ...[
+                const SizedBox(height: 4),
+                Text(
+                  entry.key,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                for (final value in entry.value.take(8)) SelectableText(value),
+              ],
+              if (freshness.isNotEmpty) Text('Pembaruan data: $freshness'),
+              if (freshness.isEmpty && updatedAt.isNotEmpty)
+                Text('Pembaruan data: $updatedAt'),
+            ],
+            const Divider(height: 24),
             Text(
               'Transparansi skor · ${result.risk['score'] ?? '—'} / 100',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleSmall,
             ),
+            const SizedBox(height: 4),
             Wrap(
               spacing: 8,
+              runSpacing: 4,
               children: [
                 for (final e in breakdown.entries)
                   Chip(
+                    visualDensity: VisualDensity.compact,
                     label: Text(
                       '${e.value}: ${result.breakdown[e.key] ?? '—'}',
                     ),
@@ -158,32 +286,14 @@ class CheckResultCard extends StatelessWidget {
               ],
             ),
             const Text(
-              'Komponen adalah sinyal, bukan probabilitas. Skor akhir dapat memakai nilai tertinggi atau batas 0–100.',
+              'Skor hanya sinyal bantu, bukan keputusan mutlak. Nilai akhir bisa memakai batas 0–100.',
+              style: TextStyle(fontSize: 12),
             ),
             Text(
-              'Velocity 24 jam: ${result.velocity['reportsLast24h'] ?? 'tidak tersedia'}',
+              'Velocity 24 jam: ${result.velocity['reportsLast24h'] ?? 'tidak tersedia'} · Keyakinan komunitas: ${result.confidence['score'] ?? 'tidak tersedia'}',
+              style: const TextStyle(fontSize: 12),
             ),
-            Text(
-              'Keyakinan komunitas: ${result.confidence['score'] ?? 'tidak tersedia'}',
-            ),
-            for (final s in result.signals.take(10))
-              Text(
-                '• ${text(s['explanation'], text(s['code']))}${s['weight'] is num ? ' (${s['weight']})' : ''}',
-              ),
-            for (final entry in sources.entries) ...[
-              const SizedBox(height: 8),
-              Text(
-                entry.key,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              for (final value in entry.value.take(8)) SelectableText(value),
-            ],
-            if (text(result.json['dataFreshness']).isNotEmpty)
-              Text('Tanggal data: ${result.json['dataFreshness']}'),
             const SizedBox(height: 8),
-            const Text(
-              'Jangan transfer atau berikan OTP. Jika sudah transfer, segera hubungi bank Anda lewat kanal resmi dan simpan bukti.',
-            ),
             TextButton.icon(
               icon: const Icon(Icons.share_outlined),
               label: const Text('Bagikan kartu (WhatsApp, dll.)'),
@@ -196,14 +306,15 @@ class CheckResultCard extends StatelessWidget {
                     'SELIDIKI • ${result.title}\nPeriksa kanal resmi sebelum transfer atau memberikan OTP.\nhttps://selidiki.id/check',
                   );
                 } on PlatformException {
-                  if (context.mounted)
+                  if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Tidak dapat membuka menu berbagi.'),
                       ),
                     );
+                  }
                 } on MissingPluginException {
-                  if (context.mounted)
+                  if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text(
@@ -211,6 +322,7 @@ class CheckResultCard extends StatelessWidget {
                         ),
                       ),
                     );
+                  }
                 }
               },
             ),

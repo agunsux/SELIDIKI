@@ -10,16 +10,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/api/v1_client.dart';
+import 'core/services/shield_bridge_service.dart';
 import 'core/storage/mobile_store.dart';
-import 'features/check_result_card.dart';
 import 'features/account_report.dart';
+import 'features/check_result_card.dart';
 import 'features/delete_account.dart';
+import 'features/onboarding_cards.dart';
+import 'features/shield_center.dart';
 import 'models/mobile_models.dart';
 import 'models/v1_models.dart';
 
 const native = MethodChannel('id.selidiki.selidiki/native');
 const vault = FlutterSecureStorage();
 const sessionKey = 'selidiki_session_v19';
+const onboardingKey = 'onboarding_done';
 void main() => runApp(const ProviderScope(child: SelidikiApp()));
 
 Future<void> openOfficial(BuildContext context, String path) async {
@@ -62,6 +66,8 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
   final query = TextEditingController();
   final filter = TextEditingController();
   final number = TextEditingController();
+  Map protection = {};
+  String localDetail = '';
   DirectorySnapshot? snapshot;
   MobileStore? store;
   PublicStats? stats;
@@ -73,9 +79,18 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
       directoryError = '',
       radarError = '';
   int tab = 0, request = 0;
-  bool busy = false, fetching = false, bankMode = false, keepHistory = true;
+  bool busy = false,
+      fetching = false,
+      bankMode = false,
+      keepHistory = true,
+      onboardingDone = true;
   Timer? refreshTimer;
   V1Client get api => ref.read(v1ClientProvider);
+
+  Future<void> shieldStatus() async {
+    final data = await ShieldBridgeService.call<Map>('status');
+    if (mounted) setState(() => protection = data ?? {});
+  }
 
   @override
   void initState() {
@@ -83,8 +98,21 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     native.setMethodCallHandler((call) async {
       if (call.method == 'sharedText') receive(call.arguments);
+      if (mounted && call.method == 'localDetail') {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        setState(() {
+          tab = 0;
+          bankMode = false;
+          request++;
+          busy = false;
+          result = null;
+          error = '';
+          localDetail = (call.arguments as List).whereType<String>().join(' · ');
+        });
+      }
     });
     unawaited(start());
+    unawaited(shieldStatus());
     refreshTimer = Timer.periodic(
       const Duration(hours: 1),
       (_) => unawaited(refresh()),
@@ -98,6 +126,7 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
       store = MobileStore(prefs);
       snapshot = store!.read();
       keepHistory = prefs.getBool('keep_scan_history') ?? true;
+      onboardingDone = prefs.getBool(onboardingKey) ?? false;
     });
     unawaited(refresh());
     unawaited(restoreSession());
@@ -106,6 +135,43 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
     } on MissingPluginException {
       /* Tests and non-Android previews. */
     }
+  }
+
+  Future<void> completeOnboarding() async {
+    if (mounted) setState(() => onboardingDone = true);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(onboardingKey, true);
+  }
+
+  Future<void> openShieldCenter() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const ShieldCenterScreen()),
+    );
+    await shieldStatus();
+  }
+
+  void openGuideSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: OnboardingCards(
+            onDone: () {
+              Navigator.pop(sheetContext);
+              unawaited(completeOnboarding());
+            },
+            onOpenShield: () {
+              Navigator.pop(sheetContext);
+              unawaited(completeOnboarding());
+              unawaited(openShieldCenter());
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> restoreSession() async {
@@ -127,7 +193,10 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(refresh());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(refresh());
+      unawaited(shieldStatus());
+    }
   }
 
   @override
@@ -145,10 +214,12 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
     if (!mounted) return;
     final value = parseSharedText(raw);
     if (value == null) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() {
       tab = 0;
       bankMode = false;
       query.text = value;
+      localDetail = '';
     });
     unawaited(check());
   }
@@ -171,6 +242,7 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
     try {
       final next = await store!.refresh(client, force: force);
       if (mounted) setState(() => snapshot = next);
+      if (next != null) unawaited(ShieldBridgeService.sync(next));
     } on ApiFailure catch (e) {
       if (mounted) setState(() => directoryError = e.message);
     } finally {
@@ -218,24 +290,27 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
       final speech = await native.invokeMethod<String>('dictate');
       if (mounted && speech != null) query.text = speech;
     } on PlatformException catch (e) {
-      if (mounted)
-        setState(() => error = e.message ?? 'Dikte lokal tidak tersedia.');
+      if (mounted) {
+        setState(() => error = e.message ?? 'Dikte suara tidak tersedia.');
+      }
     } on MissingPluginException {
-      if (mounted)
+      if (mounted) {
         setState(
-          () => error = 'Dikte lokal tersedia pada Android yang mendukungnya.',
+          () => error = 'Dikte suara tersedia pada Android yang mendukungnya.',
         );
+      }
     }
   }
 
   Future<void> loadRadar() async {
     try {
       final data = await api.publicGet('radar');
-      if (mounted)
+      if (mounted) {
         setState(() {
           radar = data;
           radarError = '';
         });
+      }
     } on ApiFailure catch (e) {
       if (mounted) setState(() => radarError = e.message);
     }
@@ -286,6 +361,11 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
         style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2),
       ),
       actions: [
+        IconButton(
+          tooltip: 'Panduan cepat',
+          onPressed: openGuideSheet,
+          icon: const Icon(Icons.help_outline),
+        ),
         TextButton.icon(
           onPressed: account,
           icon: const Icon(Icons.person_outline),
@@ -331,6 +411,25 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
   Widget home() => ListView(
     padding: const EdgeInsets.all(18),
     children: [
+      if (!onboardingDone)
+        OnboardingCards(
+          onDone: () => unawaited(completeOnboarding()),
+          onOpenShield: () {
+            unawaited(completeOnboarding());
+            unawaited(openShieldCenter());
+          },
+        ),
+      if (localDetail.isNotEmpty)
+        Card(
+          color: const Color(0xfffdecef),
+          margin: const EdgeInsets.only(bottom: 10),
+          child: ListTile(
+            leading: const Icon(Icons.warning_amber, color: Color(0xff981f30)),
+            title: const Text('Detail peringatan lokal'),
+            subtitle: Text(localDetail),
+          ),
+        ),
+      if (tab == 0) SmartClipboardBanner(onCheck: receive),
       Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -358,15 +457,38 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            SizedBox(height: 12),
+            SizedBox(height: 10),
+            Text(
+              'Ada pesan, link, nomor, atau rekening yang bikin ragu? Cek dulu di SELIDIKI sebelum bertindak.',
+              style: TextStyle(color: Colors.white),
+            ),
+            SizedBox(height: 6),
             Text(
               'Cek sebagai tamu, tanpa membuat akun.',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: Color(0xffd7ebe2)),
             ),
           ],
         ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 14),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.shield_outlined),
+          title: Text(
+            'Perisai Notifikasi (Opsional) · ${protection['chat'] == true && protection['alerts'] != false
+                ? 'Aktif'
+                : protection['chat'] == true && protection['alerts'] == false
+                ? 'Perlu Izin Notifikasi'
+                : 'Mati'}',
+          ),
+          subtitle: Text(
+            '${protection['count'] ?? 0} peringatan lokal · 100% di HP\nSinkron: ${snapshot?.syncedAt == null ? 'belum tersedia' : formatStamp(snapshot!.syncedAt!)}',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: openShieldCenter,
+        ),
+      ),
+      const SizedBox(height: 14),
       SegmentedButton<bool>(
         segments: const [
           ButtonSegment(value: false, label: Text('Cek universal')),
@@ -421,7 +543,7 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
             TextButton.icon(
               onPressed: speech,
               icon: const Icon(Icons.mic_none),
-              label: const Text('Dikte lokal'),
+              label: const Text('Dikte suara'),
             ),
           ],
         ),
@@ -468,11 +590,12 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
       context: context,
       delegate: BankSearch(snapshot?.entries('bank_id') ?? []),
     );
-    if (mounted && selected != null)
+    if (mounted && selected != null) {
       setState(() {
         bank = selected;
         error = '';
       });
+    }
   }
 
   Widget directory() {
@@ -595,8 +718,13 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
     padding: const EdgeInsets.all(18),
     children: [
       Text('Pusat privasi', style: Theme.of(context).textTheme.headlineMedium),
+      const SizedBox(height: 8),
       const Text(
-        'Riwayat lokal berisi status, waktu, dan label terbatas. Teks chat dan nomor utuh tidak disimpan di riwayat. Mikrofon hanya diminta saat dikte lokal dipilih.',
+        'Riwayat lokal berisi status, waktu, dan label terbatas. Teks chat dan nomor utuh tidak disimpan di riwayat.',
+      ),
+      const SizedBox(height: 6),
+      const Text(
+        'Dikte suara menggunakan layanan pengenal suara bawaan perangkat Android Anda. SELIDIKI tidak mengunggah atau menyimpan rekaman audio ke server SELIDIKI.',
       ),
       SwitchListTile(
         title: const Text('Simpan riwayat pada perangkat'),
@@ -610,6 +738,16 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
         },
       ),
       ListTile(
+        leading: const Icon(Icons.help_outline),
+        title: const Text('Buka panduan cepat (2 kartu)'),
+        onTap: openGuideSheet,
+      ),
+      ListTile(
+        leading: const Icon(Icons.shield_outlined),
+        title: const Text('Atur Perisai Notifikasi (Opsional)'),
+        onTap: openShieldCenter,
+      ),
+      ListTile(
         title: const Text('Cari riwayat lokal'),
         onTap: () => showSearch<void>(
           context: context,
@@ -620,10 +758,11 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
         title: const Text('Hapus riwayat lokal'),
         onTap: () async {
           await store?.clearHistory();
-          if (mounted)
+          if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Riwayat lokal dihapus.')),
             );
+          }
         },
       ),
       ListTile(
