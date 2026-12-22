@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { BotStrip } from '@/components/bot-strip';
 import { CheckDesk } from '@/components/check-desk';
+import { WaitlistForm } from '@/components/waitlist-form';
 import { PwaInstallTrigger } from '@/components/pwa-install-banner';
 import { getBotLinks } from '@/lib/bot-links';
 
@@ -56,6 +57,7 @@ export default async function Page({
         shareText={shareText}
         shareUrl={shareUrl}
       />
+      <WaitlistForm field />
     </>
   );
 }

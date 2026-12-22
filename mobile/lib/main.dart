@@ -66,6 +66,8 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
   final query = TextEditingController();
   final filter = TextEditingController();
   final number = TextEditingController();
+  final feedbackKey = GlobalKey();
+  bool retryCheck = false;
   Map protection = {};
   String localDetail = '';
   DirectorySnapshot? snapshot;
@@ -107,7 +109,9 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
           busy = false;
           result = null;
           error = '';
-          localDetail = (call.arguments as List).whereType<String>().join(' · ');
+          localDetail = (call.arguments as List).whereType<String>().join(
+            ' · ',
+          );
         });
       }
     });
@@ -251,25 +255,40 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
   }
 
   Future<void> check() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final id = ++request;
+    void reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+      final anchor = feedbackKey.currentContext;
+      if (mounted && tab == 0 && id == request && anchor != null) {
+        Scrollable.ensureVisible(anchor, alignment: 0.12);
+      }
+    });
     final value = (bankMode ? number.text : query.text).trim();
     final code = bank?.lookupBankCode ?? '';
     if (value.isEmpty ||
         value.length > 10000 ||
         (bankMode &&
             (code.isEmpty || !RegExp(r'^\d{6,20}$').hasMatch(value)))) {
-      setState(
-        () => error = bankMode
+      setState(() {
+        busy = false;
+        retryCheck = false;
+        result = null;
+        error = bankMode && code.isEmpty
+            ? 'Pilih nama bank terlebih dahulu'
+            : bankMode
             ? 'Pilih bank dan masukkan nomor rekening (6–20 digit).'
-            : 'Isi kueri hingga 10.000 karakter.',
-      );
+            : 'Isi kueri hingga 10.000 karakter.';
+      });
+      reveal();
       return;
     }
-    final id = ++request;
     setState(() {
+      retryCheck = false;
       busy = true;
       error = '';
       result = null;
     });
+    reveal();
     try {
       final data = bankMode
           ? await api.bankLookup(code, value)
@@ -279,9 +298,14 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
       setState(() => result = next);
       if (keepHistory) await store?.remember(next);
     } on ApiFailure catch (e) {
-      if (mounted && id == request) setState(() => error = e.message);
+      if (mounted && id == request)
+        setState(() {
+          error = e.message;
+          retryCheck = true;
+        });
     } finally {
       if (mounted && id == request) setState(() => busy = false);
+      reveal();
     }
   }
 
@@ -555,15 +579,19 @@ class _DeskState extends ConsumerState<Desk> with WidgetsBindingObserver {
       FilledButton.icon(
         onPressed: busy ? null : check,
         icon: const Icon(Icons.search),
-        label: const Text('Periksa sekarang'),
+        label: Text(busy ? 'Sedang memeriksa…' : 'Periksa sekarang'),
       ),
-      if (busy) const LinearProgressIndicator(),
+      SizedBox(key: feedbackKey, height: 1),
+      if (busy)
+        const LinearProgressIndicator(semanticsLabel: 'Sedang memeriksa'),
       if (error.isNotEmpty)
         Text(
           error,
           style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
       if (result case final found?) CheckResultCard(result: found),
+      if (error.isNotEmpty && retryCheck)
+        OutlinedButton(onPressed: check, child: const Text('Coba Lagi')),
       const SizedBox(height: 20),
       Text('CAKUPAN DATA', style: Theme.of(context).textTheme.labelLarge),
       ListTile(

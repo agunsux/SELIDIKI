@@ -8,12 +8,16 @@ const EntityNormalizer = require('../utils/entityNormalizer');
 const { ValidationError } = require('../utils/errors');
 
 const EMAIL_REGEX = /^[^\s@]{1,64}@[^\s@]{1,180}\.[^\s@]{2,}$/;
-const ALLOWED_PLANS = new Set(['pro_umkm', 'pro', 'verified_umkm', 'api_b2b', 'android_beta']);
+const { randomUUID } = require('node:crypto');
+const FIELD_PLANS = new Set(['personal_early', 'family_early']);
+const ALLOWED_PLANS = new Set(['pro_umkm', 'pro', 'verified_umkm', 'api_b2b', 'android_beta', ...FIELD_PLANS]);
 
 class WaitlistService {
   static async register({ email, planInterest = 'pro_umkm', note = null } = {}) {
     const cleanEmail = String(email || '').trim().toLowerCase();
-    if (!cleanEmail || cleanEmail.length > 254 || !EMAIL_REGEX.test(cleanEmail)) {
+    const field = FIELD_PLANS.has(planInterest);
+    const phone = field && /^(?:08|\+?628)\d{7,11}$/.test(cleanEmail) ? cleanEmail.replace(/^(?:0|\+?62)/, '62') : null;
+    if (!(field && !cleanEmail) && !phone && (cleanEmail.length > 254 || !EMAIL_REGEX.test(cleanEmail))) {
       throw new ValidationError('Masukkan alamat email yang valid.', 'INVALID_EMAIL');
     }
 
@@ -21,7 +25,7 @@ class WaitlistService {
     const normalizedPlan = ALLOWED_PLANS.has(rawPlan) ? rawPlan : 'pro_umkm';
     const cleanNote = note ? String(note).trim().slice(0, 300) : null;
 
-    const emailHash = EntityNormalizer.computeScopedHash('waitlist_email', cleanEmail);
+    const emailHash = EntityNormalizer.computeScopedHash(phone ? 'waitlist_phone' : cleanEmail ? 'waitlist_email' : 'waitlist_anonymous', phone || cleanEmail || randomUUID());
     const { created, entry } = await waitlistRepo.upsert({
       emailHash,
       planInterest: normalizedPlan,
@@ -33,7 +37,7 @@ class WaitlistService {
       status: created ? 'REGISTERED' : 'ALREADY_REGISTERED',
       planInterest: entry.planInterest,
       monetizationEnabled: process.env.MONETIZATION_ENABLED === 'true',
-      message: created
+      message: field ? 'Terima kasih. Minat Anda sudah tercatat.' : created
         ? 'Anda terdaftar dalam daftar tunggu Paket Pro & Verified UMKM (100% gratis selama Public Beta).'
         : 'Email Anda sudah tercatat dalam daftar tunggu Public Beta SELIDIKI.',
     };

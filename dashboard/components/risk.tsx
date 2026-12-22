@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { disclaimer, riskNames, type Risk, type RiskLabel } from '@/lib/contracts';
+import { disclaimer, type Risk, type RiskLabel } from '@/lib/contracts';
 
 export const stateClass = (label: RiskLabel) => ({ BELUM_ADA_LAPORAN: '', PERLU_DIWASPADAI: 'amber', INDIKASI_RISIKO: 'orange', RISIKO_TINGGI: 'red' }[label] || '');
 export const levels: Record<string, string> = { NORMAL: 'Normal', ELEVATED: 'Meningkat', HIGH: 'Tinggi', CRITICAL: 'Kritis', STABLE: 'Stabil', ACCELERATING: 'Meningkat cepat', INCREASING: 'Naik', DECREASING: 'Turun', LOW: 'Rendah', NONE: 'Belum tersedia', MEDIUM: 'Sedang', VERY_HIGH: 'Sangat tinggi' };
@@ -15,13 +15,19 @@ export function Bar({ name, value }: { name: string; value: number }) {
 }
 
 export function RiskSummary({ risk }: { risk: Risk }) {
+  const badge = risk.label === 'BELUM_ADA_LAPORAN' ? 'Belum Ada Informasi Cukup — Tetap Waspada' : risk.label === 'RISIKO_TINGGI' ? 'RISIKO TINGGI' : 'PERLU HATI-HATI';
+  const advice = 'Tunda transfer. Jangan bagikan OTP atau PIN. Hubungi pihak terkait lewat kanal resmi yang Anda cari sendiri.';
   return (
     <div className={`stack state ${stateClass(risk.label)}`}>
       <div className="inline">
         <strong className="score">{risk.score}<small> / 100</small></strong>
-        <span className="pill">{riskNames[risk.label]}</span>
+        <span className="pill">{badge}</span>
       </div>
+      <strong>Alasan Utama</strong>
       <p>{risk.displayMessage}</p>
+      <strong>Saran Langkah Berikutnya</strong>
+      <p>{advice}</p>
+      <a className="btn secondary" href={`https://wa.me/?text=${encodeURIComponent(`SELIDIKI: ${badge}. ${advice} https://selidiki.id/check`)}`} target="_blank" rel="noopener noreferrer">Bagikan Hasil ke WhatsApp</a>
       {risk.label === 'BELUM_ADA_LAPORAN' && (
         <p className="note warning">
           <strong>Belum ada laporan tercatat — tetap waspada.</strong> Tidak adanya laporan bukan jaminan aman. Selalu verifikasi identitas pihak terkait melalui kanal resmi sebelum transfer.

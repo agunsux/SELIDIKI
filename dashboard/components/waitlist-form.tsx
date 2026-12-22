@@ -10,9 +10,11 @@ const PLANS = [
   ['android_beta', 'Akses Awal Android Beta'],
 ] as const;
 
-export function WaitlistForm() {
+const FIELD_PLANS = [['personal_early', 'Pribadi (Android/Web)'], ['family_early', 'SELIDIKI Keluarga (Lindungi HP Orang Tua)']] as const;
+
+export function WaitlistForm({ field = false }: { field?: boolean }) {
   const [email, setEmail] = useState('');
-  const [planInterest, setPlanInterest] = useState<string>('pro_umkm');
+  const [planInterest, setPlanInterest] = useState<string>(field ? 'personal_early' : 'pro_umkm');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<WaitlistResult>();
@@ -43,17 +45,17 @@ export function WaitlistForm() {
     <form className="paper-card stack" onSubmit={onSubmit}>
       <div>
         <p className="eyebrow">Daftar Tunggu Public Beta</p>
-        <h2>Dapatkan kabar saat Paket Pro &amp; Verified UMKM dibuka</h2>
+        <h2>{field ? 'SELIDIKI Keluarga & Akses Awal Android' : 'Dapatkan kabar saat Paket Pro & Verified UMKM dibuka'}</h2>
         <p className="muted">
-          Tidak ada pembayaran atau kartu kredit selama Public Beta. Sesuai prinsip UU PDP, alamat email disimpan sebagai hash HMAC-SHA256 terenkripsi satu arah pada basis data daftar tunggu.
+          {field ? 'Anda boleh mengisi tanpa kontak. Jika diberikan, kontak hanya dipakai untuk mengenali pendaftaran ganda, bukan untuk menghubungi Anda. Komentar disimpan: jangan tulis nama, nomor rekening, atau data pribadi.' : 'Tidak ada pembayaran atau kartu kredit selama Public Beta. Alamat email disimpan sebagai hash satu arah.'}
         </p>
       </div>
 
       <label className="field">
-        Alamat email
+        {field ? 'Email atau nomor WhatsApp (opsional)' : 'Alamat email'}
         <input
-          type="email"
-          required
+          type={field ? 'text' : 'email'}
+          required={!field}
           maxLength={254}
           autoComplete="email"
           value={email}
@@ -65,20 +67,20 @@ export function WaitlistForm() {
       <label className="field">
         Minat fitur
         <select value={planInterest} onChange={(e) => setPlanInterest(e.target.value)}>
-          {PLANS.map(([value, label]) => (
+          {(field ? FIELD_PLANS : PLANS).map(([value, label]) => (
             <option key={value} value={value}>{label}</option>
           ))}
         </select>
       </label>
 
       <label className="field">
-        Catatan kebutuhan (opsional, jangan kirim data sensitif/OTP)
+        {field ? 'Fitur apa yang paling Anda butuhkan? (opsional)' : 'Catatan kebutuhan (opsional, jangan kirim data sensitif/OTP)'}
         <input
           type="text"
           maxLength={300}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Contoh: Toko online ingin lencana Verified UMKM"
+          placeholder={field ? 'Misalnya, bantu orang tua mengenali pesan palsu' : 'Contoh: Toko online ingin lencana Verified UMKM'}
         />
       </label>
 
