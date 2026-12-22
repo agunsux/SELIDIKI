@@ -638,14 +638,21 @@ export function QuickCheck({ stats = null, liveStatsReady = false }: QuickCheckP
             </div>
           )}
 
-          {result.sourceAttribution.length > 0 && (
-            <div className="inline divider">
-              <span className="eyebrow">Sumber Pemeriksaan:</span>
-              {result.sourceAttribution.map((src) => (
-                <span key={src.source} className="source-chip">
-                  {src.label}
-                </span>
-              ))}
+          {(result.sourceAttribution.length > 0 || result.dataFreshness) && (
+            <div className="stack divider">
+              {result.sourceAttribution.length > 0 && (
+                <div className="inline">
+                  <span className="eyebrow">Sumber data:</span>
+                  {result.sourceAttribution.map((src) => (
+                    <span key={src.source} className="source-chip">
+                      {src.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {result.dataFreshness && (
+                <p className="muted text-sm">Pembaruan data: {result.dataFreshness}</p>
+              )}
             </div>
           )}
 

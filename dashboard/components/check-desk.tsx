@@ -835,14 +835,21 @@ export function CheckDesk({
               </ul>
             </div>
           )}
-          {universalResult.sourceAttribution.length > 0 && (
-            <div className="inline divider">
-              <span className="eyebrow">Sumber:</span>
-              {universalResult.sourceAttribution.map((src) => (
-                <span key={src.source} className="pill">
-                  {src.label}
-                </span>
-              ))}
+          {(universalResult.sourceAttribution.length > 0 || universalResult.dataFreshness) && (
+            <div className="stack divider">
+              {universalResult.sourceAttribution.length > 0 && (
+                <div className="inline">
+                  <span className="eyebrow">Sumber data:</span>
+                  {universalResult.sourceAttribution.map((src) => (
+                    <span key={src.source} className="pill">
+                      {src.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {universalResult.dataFreshness && (
+                <p className="muted text-sm">Pembaruan data: {universalResult.dataFreshness}</p>
+              )}
             </div>
           )}
           <RiskNotice />
