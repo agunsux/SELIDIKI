@@ -44,8 +44,9 @@ export async function GET() {
     ...(globalScope?.sources?.map(
       (src) => `- ${src.label} (\`${src.source}\`): ${src.count.toLocaleString('en-US')} indikator (${src.status})`
     ) ?? [
-      '- URLhaus (abuse.ch), OpenPhish Community, PhishTank Verified, ThreatFox / Malware-Filter, Phishing.Database Active, Crypto & Web3 Scam Blocklist.',
+      '- PhishTank Verified (Cisco Talos) & CERT.PL Warning List (NASK) — commercial-safe dengan atribusi.',
     ]),
+    '- Real-Time URL Shield: SSRF-safe unshorten redirect resolver, RDAP domain age (`rdap.pandi.id` & `rdap.org`), dan adapter opsional Google Web Risk (advisory) / URLScan.io domain-only.',
     '',
     '## 2. Metodologi Skor Risiko & Kepatuhan Hukum',
     '- **Risk Accumulation:** Skor akhir (0–100) berasal dari moderasi laporan terverifikasi, rilis resmi regulator OJK Satgas PASTI, serta pencocokan feed threat-intel.',

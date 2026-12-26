@@ -4,7 +4,8 @@
 /**
  * SELIDIKI v1.4 — Free Threat-Intel Sync CLI (`npm run sync:feeds`)
  *
- * Syncs URLhaus (abuse.ch), OpenPhish, PhishTank, and OJK Satgas PASTI into local SQLite WAL.
+ * Syncs commercial-safe free sources (OJK Satgas PASTI, Bappebti, PhishTank, CERT.PL)
+ * into local SQLite WAL. Non-commercial feeds are skipped unless ALLOW_NONCOMMERCIAL_FEEDS=true.
  * Safe to run on-demand on VPS or via CI without touching PM2 processes or printing secrets.
  *
  * Usage:

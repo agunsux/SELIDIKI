@@ -38,20 +38,15 @@ const EMBEDDED_BARE_DOMAIN_REGEX =
   /\b([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:xyz|top|site|shop|click|cfd|icu|buzz|info|online|live|vip|club|tk|ml|ga|cf|id|com|net|org)(?:\/[^\s<>"']*)?)\b/gi;
 
 const SOURCE_LABELS = Object.freeze({
-  urlhaus_abuse_ch: 'URLhaus (abuse.ch)',
-  openphish: 'OpenPhish Community',
   phishtank: 'PhishTank Verified',
-  threatfox_abuse_ch: 'ThreatFox / Malware-Filter',
-  phishing_database: 'Phishing.Database Active',
-  crypto_scam_domains: 'Crypto & Web3 Scam Blocklist',
   cert_pl_phishing: 'CERT.PL Warning List',
-  phishing_army: 'Phishing Army',
   ojk_satgas_pasti: 'OJK Satgas PASTI',
   bappebti_illegal: 'Bappebti / Kemendag',
-  hagezi_tif: 'HaGeZi TIF Mini',
   social_public_x: 'Laporan Publik Media Sosial (Belum Terverifikasi)',
   curated_seed: 'Kurasi Publik',
   community: 'Laporan Komunitas',
+  google_web_risk: 'Google Web Risk',
+  urlscan_public: 'URLScan.io Public (Domain Search)',
 });
 
 const SOURCE_TYPE_LABELS = Object.freeze({
@@ -100,10 +95,7 @@ function buildSourceAttributedMessage(detectedType, matches, fallbackScore, disp
     if (detectedType === 'URL_DOMAIN') return `Alamat yang diperiksa cocok dengan indikator dalam lampiran OJK Satgas PASTI (${primary.categoryLabel}). Temuan ini tidak menetapkan legalitas platform secara keseluruhan.`;
     return `Terindikasi cocok dengan entitas tanpa izin pada daftar OJK Satgas PASTI (${primary.categoryLabel}). Informasi ini bersumber dari rilis pengawasan publik OJK, bukan putusan pengadilan — konfirmasi legalitas resmi melalui Kontak OJK 157 atau ojk.go.id.`;
   }
-  if (primary.source === 'urlhaus_abuse_ch') {
-    return 'Terdeteksi kecocokan pada umpan publik URLhaus (abuse.ch) untuk distribusi malware/.APK. Jangan mengunduh berkas atau memasukkan data rahasia pada tautan ini.';
-  }
-  if (['phishtank', 'openphish', 'cert_pl_phishing', 'phishing_army', 'phishing_database'].includes(primary.source)) {
+  if (['phishtank', 'cert_pl_phishing'].includes(primary.source)) {
     return `Terdeteksi kecocokan pada umpan intelijen phishing publik aktif (${primary.sourceLabel}). Hindari membuka tautan atau memasukkan OTP, PIN, maupun kata sandi.`;
   }
   return buildDisplayMessage(scoreToRiskLabel(Math.max(fallbackScore, primary.riskScore)), disputeStatus);
@@ -310,10 +302,11 @@ class UniversalSearchService {
             domainAgeDays: null,
             registeredAt: null,
             realtimeFlags: [],
+            advisoryNotice: null,
             cacheHits: {
               unshorten: Boolean(resolved.cacheHit),
               rdap: false,
-              gsb: false,
+              webRisk: false,
               urlscan: false,
             },
           };
@@ -370,8 +363,9 @@ class UniversalSearchService {
               shieldMeta.domainAgeDays = external.rdap.domainAgeDays;
               shieldMeta.registeredAt = external.rdap.registeredAt;
               shieldMeta.realtimeFlags = external.realtimeFlags;
+              shieldMeta.advisoryNotice = external.advisoryNotice || null;
               shieldMeta.cacheHits.rdap = Boolean(external.rdap.cacheHit);
-              shieldMeta.cacheHits.gsb = Boolean(external.gsb.cacheHit);
+              shieldMeta.cacheHits.webRisk = Boolean(external.webRisk.cacheHit);
               shieldMeta.cacheHits.urlscan = Boolean(external.urlscan.cacheHit);
               shieldSignals = shieldSignals.concat(external.signals);
             }
@@ -413,7 +407,7 @@ class UniversalSearchService {
         const label = scoreToRiskLabel(totalScore);
         const displayMessage = shieldMeta?.ssrfBlocked
           ? 'Tautan mengarah ke alamat lokal/privat yang diblokir otomatis demi keamanan. Tidak ada pemeriksaan jaringan dilakukan.'
-          : (warning || externalWarning || buildSourceAttributedMessage('URL_DOMAIN', formattedMatches, totalScore));
+          : (warning || (shieldMeta?.advisoryNotice ? `${externalWarning} ${shieldMeta.advisoryNotice}` : externalWarning) || buildSourceAttributedMessage('URL_DOMAIN', formattedMatches, totalScore));
 
         const sourceAttributionMap = new Map();
         if (formattedMatches.length > 0) {
@@ -439,10 +433,10 @@ class UniversalSearchService {
             sourceType: 'rdap_public',
           });
         }
-        if (allRealtimeFlags.includes('google_safe_browsing')) {
-          sourceAttributionMap.set('google_safe_browsing', {
-            source: 'google_safe_browsing',
-            label: 'Google Safe Browsing',
+        if (allRealtimeFlags.includes('google_web_risk')) {
+          sourceAttributionMap.set('google_web_risk', {
+            source: 'google_web_risk',
+            label: 'Google Web Risk',
             sourceType: 'realtime_api',
           });
         }

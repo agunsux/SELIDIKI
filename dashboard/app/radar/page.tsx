@@ -218,7 +218,7 @@ export default async function RadarPage() {
           <p className="eyebrow">Indikator Ancaman Global</p>
           <h3>{globalTotal.toLocaleString('id-ID')} URL &amp; domain terbuka</h3>
           <p className="muted">
-            Berasal dari feed threat-intel global berlisensi publik (URLhaus, OpenPhish, PhishTank, Malware-Filter, Phishing.Database, dan Web3 blocklist).
+            Berasal dari feed threat-intel global commercial-safe (PhishTank Verified dan CERT.PL Warning List) serta pemeriksaan real-time URL Shield (Unshorten anti-SSRF, RDAP, dan Google Web Risk opsional).
           </p>
         </article>
       </section>

@@ -33,6 +33,62 @@ const PHISHING_ARMY_URLS = [
   'https://phishing.army/download/phishing_army_blocklist.txt',
 ];
 const PHISHING_ARMY_CAP = 6_000;
+const FEED_LICENSE_REGISTRY = Object.freeze({
+  ojk_satgas_pasti: {
+    commercialAllowed: true,
+    licenseNote: 'Rilis resmi publik OJK Satgas PASTI (pengawasan publik RI).',
+  },
+  bappebti_illegal: {
+    commercialAllowed: true,
+    licenseNote: 'Rilis resmi publik Bappebti / Kementerian Perdagangan RI.',
+  },
+  phishtank: {
+    commercialAllowed: true,
+    licenseNote: 'PhishTank (Cisco Talos) mengizinkan penggunaan komersial gratis as-is dengan atribusi.',
+  },
+  cert_pl_phishing: {
+    commercialAllowed: true,
+    licenseNote: 'CERT Polska (NASK) Warning List mengizinkan penggunaan gratis termasuk komersial as-is dengan atribusi.',
+  },
+  openphish: {
+    commercialAllowed: false,
+    licenseNote: 'OpenPhish Community Feed khusus non-komersial; dinonaktifkan pada produksi komersial.',
+  },
+  urlhaus_abuse_ch: {
+    commercialAllowed: false,
+    licenseNote: 'URLhaus (abuse.ch / Spamhaus) memiliki pembatasan lisensi komersial; dinonaktifkan pada produksi komersial.',
+  },
+  threatfox_abuse_ch: {
+    commercialAllowed: false,
+    licenseNote: 'ThreatFox (abuse.ch / Spamhaus) memiliki pembatasan lisensi komersial; dinonaktifkan pada produksi komersial.',
+  },
+  hagezi_tif: {
+    commercialAllowed: false,
+    licenseNote: 'Agregator komunitas berisiko memuat upstream OpenPhish/URLhaus; dinonaktifkan pada produksi komersial.',
+  },
+  phishing_army: {
+    commercialAllowed: false,
+    licenseNote: 'Agregator komunitas memuat daftar upstream non-komersial; dinonaktifkan pada produksi komersial.',
+  },
+  phishing_database: {
+    commercialAllowed: false,
+    licenseNote: 'Agregator komunitas berisiko memuat upstream non-komersial; dinonaktifkan pada produksi komersial.',
+  },
+  crypto_scam_domains: {
+    commercialAllowed: false,
+    licenseNote: 'Agregator komunitas berisiko lisensi/provenansi komersial; dinonaktifkan pada produksi komersial.',
+  },
+});
+const COMMERCIAL_SAFE_SOURCES = Object.freeze(
+  Object.entries(FEED_LICENSE_REGISTRY)
+    .filter(([, meta]) => meta.commercialAllowed)
+    .map(([name]) => name)
+);
+const NON_COMMERCIAL_SOURCES = Object.freeze(
+  Object.entries(FEED_LICENSE_REGISTRY)
+    .filter(([, meta]) => !meta.commercialAllowed)
+    .map(([name]) => name)
+);
 const STRICT_DOMAIN_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*$/;
 const ID_PRIORITY_DOMAIN_REGEX = /\.(?:id|my\.id|biz\.id|co\.id|web\.id|or\.id)$|(?:bca|bri|bni|mandiri|bsi|dana|gopay|ovo|shopee|linkaja|tokopedia|lazada|ojk|pajak|bpjs|pln|telkomsel|indosat|jne|jnt|bank|klaim|hadiah|undian|verifikasi|bantuan|cair|pinjam)/i;
 
@@ -1480,33 +1536,40 @@ class ThreatFeedSyncService {
   }
 
   /**
-   * Run all free threat-intel feeds sequentially (keeps peak memory low on 2 GB VPS).
-   * Graceful per-source fault isolation: failure or rate-limit on one feed never aborts others.
+   * Run commercial-safe threat-intel feeds sequentially (keeps peak memory low on 2 GB VPS).
+   * Non-commercial sources (`commercialAllowed: false`) are blocked unless explicitly opted in
+   * via `allowNonCommercial: true` or `ALLOW_NONCOMMERCIAL_FEEDS=true` in non-commercial research.
    */
   static async syncAllFeeds({
-    sources = [
-      'ojk_satgas_pasti',
-      'bappebti_illegal',
-      'hagezi_tif',
-      'openphish',
-      'urlhaus_abuse_ch',
-      'phishtank',
-      'threatfox_abuse_ch',
-      'phishing_database',
-      'crypto_scam_domains',
-      'cert_pl_phishing',
-      'phishing_army',
-    ],
+    sources = [...COMMERCIAL_SAFE_SOURCES],
     fetchImpl = global.fetch,
     ojkFilePath = null,
     limits = {},
     seedWhitelist = sources.includes('ojk_satgas_pasti'),
+    allowNonCommercial = process.env.ALLOW_NONCOMMERCIAL_FEEDS === 'true',
   } = {}) {
     const startedAt = new Date().toISOString();
     const results = [];
     if (seedWhitelist) await verifiedService.seed();
 
     for (const src of sources) {
+      const licenseMeta = FEED_LICENSE_REGISTRY[src];
+      if (licenseMeta && !licenseMeta.commercialAllowed && !allowNonCommercial) {
+        results.push({
+          source: src,
+          label: src,
+          status: 'SKIPPED_LICENSE',
+          feedUrl: null,
+          recordsFetched: 0,
+          recordsIngested: 0,
+          recordsUpdated: 0,
+          recordsSkipped: 0,
+          durationMs: 0,
+          errorMessage: licenseMeta.licenseNote,
+        });
+        continue;
+      }
+
       if (src === 'ojk_satgas_pasti') {
         results.push(await ThreatFeedSyncService.syncOjkSatgasPasti({ filePath: ojkFilePath }));
       } else if (src === 'bappebti_illegal' || src === 'hagezi_tif') {
@@ -1545,6 +1608,10 @@ class ThreatFeedSyncService {
     };
   }
 }
+
+ThreatFeedSyncService.FEED_LICENSE_REGISTRY = FEED_LICENSE_REGISTRY;
+ThreatFeedSyncService.COMMERCIAL_SAFE_SOURCES = COMMERCIAL_SAFE_SOURCES;
+ThreatFeedSyncService.NON_COMMERCIAL_SOURCES = NON_COMMERCIAL_SOURCES;
 
 ThreatFeedSyncService.parseCsvLine = parseCsvLine;
 ThreatFeedSyncService.parseUrlhausText = parseUrlhausText;

@@ -72,7 +72,7 @@ const SIGNAL_LABELS: Record<string, string> = {
   DOMAIN_VERY_NEW: 'Domain sangat baru didaftarkan',
   DOMAIN_NEW: 'Domain baru didaftarkan (≤ 30 hari)',
   DOMAIN_RECENT: 'Domain relatif baru (31–90 hari)',
-  GSB_V4_THREAT: 'Sinyal Google Safe Browsing (real-time)',
+  GOOGLE_WEB_RISK_THREAT: 'Sinyal Google Web Risk (advisory real-time)',
   URLSCAN_PUBLIC_MALICIOUS: 'Verdict berbahaya pada URLScan.io (domain search)',
   SHORTENER_REDIRECT_TARGET: 'Pengalihan tautan pendek terungkap',
   SSRF_BLOCKED_TARGET: 'Alamat lokal/privat diblokir otomatis',
@@ -610,10 +610,13 @@ export function QuickCheck({ stats = null, liveStatsReady = false }: QuickCheckP
                 )}
                 {result.urlShield.realtimeFlags.map((flag) => (
                   <span key={flag} className="source-chip">
-                    {flag === 'google_safe_browsing' ? 'Google Safe Browsing' : flag === 'urlscan_public' ? 'URLScan.io Public' : flag}
+                    {flag === 'google_web_risk' ? 'Google Web Risk' : flag === 'urlscan_public' ? 'URLScan.io Public' : flag}
                   </span>
                 ))}
               </div>
+              {result.urlShield.advisoryNotice && (
+                <p className="muted text-sm">{result.urlShield.advisoryNotice}</p>
+              )}
               {result.urlShield.registeredAt && result.urlShield.domainAgeDays !== null && (
                 <p className="muted text-sm">
                   Data registrasi domain ({result.urlShield.rdapSource || 'RDAP publik'}): {result.urlShield.registeredAt.slice(0, 10)}.

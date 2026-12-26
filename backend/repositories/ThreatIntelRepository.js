@@ -15,20 +15,23 @@ const sqliteDb = require('./sqliteDb');
 const CHUNK_SIZE = 400;
 
 const SOURCE_CATALOG = Object.freeze([
-  { source: 'ojk_satgas_pasti', label: 'OJK Satgas PASTI', sourceType: 'regulatory_list', scope: 'indonesia_local' },
-  { source: 'bappebti_illegal', label: 'Bappebti / Kemendag', sourceType: 'regulatory_list', scope: 'indonesia_local' },
-  { source: 'hagezi_tif', label: 'HaGeZi TIF Mini', sourceType: 'threat_feed', scope: 'global_threat_intel' },
-  { source: 'community', label: 'Laporan Komunitas', sourceType: 'community', scope: 'indonesia_local' },
-  { source: 'social_public_x', label: 'Laporan Publik X (≥3 Akun Unik)', sourceType: 'auto_extracted', scope: 'indonesia_local' },
-  { source: 'curated_seed', label: 'Kurasi Publik', sourceType: 'curated_seed', scope: 'indonesia_local' },
-  { source: 'urlhaus_abuse_ch', label: 'URLhaus (abuse.ch)', sourceType: 'threat_feed', scope: 'global_threat_intel' },
-  { source: 'openphish', label: 'OpenPhish Community', sourceType: 'threat_feed', scope: 'global_threat_intel' },
-  { source: 'phishtank', label: 'PhishTank Verified', sourceType: 'threat_feed', scope: 'global_threat_intel' },
-  { source: 'threatfox_abuse_ch', label: 'ThreatFox / Malware-Filter', sourceType: 'threat_feed', scope: 'global_threat_intel' },
-  { source: 'phishing_database', label: 'Phishing.Database Active', sourceType: 'threat_feed', scope: 'global_threat_intel' },
-  { source: 'crypto_scam_domains', label: 'Crypto & Web3 Scam Blocklist', sourceType: 'threat_feed', scope: 'global_threat_intel' },
-  { source: 'cert_pl_phishing', label: 'CERT.PL Warning List', sourceType: 'threat_feed', scope: 'global_threat_intel' },
-  { source: 'phishing_army', label: 'Phishing Army', sourceType: 'threat_feed', scope: 'global_threat_intel' },
+  { source: 'ojk_satgas_pasti', label: 'OJK Satgas PASTI', sourceType: 'regulatory_list', scope: 'indonesia_local', commercialAllowed: true },
+  { source: 'bappebti_illegal', label: 'Bappebti / Kemendag', sourceType: 'regulatory_list', scope: 'indonesia_local', commercialAllowed: true },
+  { source: 'community', label: 'Laporan Komunitas', sourceType: 'community', scope: 'indonesia_local', commercialAllowed: true },
+  { source: 'social_public_x', label: 'Laporan Publik X (≥3 Akun Unik)', sourceType: 'auto_extracted', scope: 'indonesia_local', commercialAllowed: true },
+  { source: 'curated_seed', label: 'Kurasi Publik', sourceType: 'curated_seed', scope: 'indonesia_local', commercialAllowed: true },
+  { source: 'phishtank', label: 'PhishTank Verified', sourceType: 'threat_feed', scope: 'global_threat_intel', commercialAllowed: true },
+  { source: 'cert_pl_phishing', label: 'CERT.PL Warning List', sourceType: 'threat_feed', scope: 'global_threat_intel', commercialAllowed: true },
+]);
+
+const PROTECTED_COMMERCIAL_SOURCES = new Set([
+  'ojk_satgas_pasti',
+  'bappebti_illegal',
+  'phishtank',
+  'cert_pl_phishing',
+  'community',
+  'curated_seed',
+  'social_public_x',
 ]);
 
 const CATEGORY_LABELS = Object.freeze({
@@ -191,6 +194,110 @@ class ThreatIntelRepository {
       deleted += await db('entities').whereIn('id', ids.slice(i, i + 400)).del();
     }
     return deleted;
+  }
+
+  async getSourceCounts() {
+    const db = await sqliteDb.ensureReady();
+    const rows = await db('entities')
+      .select(db.raw("COALESCE(source_name, 'community') as source_name"))
+      .count('* as cnt')
+      .groupBy('source_name')
+      .orderBy('cnt', 'desc');
+    return Object.fromEntries(rows.map((r) => [String(r.source_name), Number(r.cnt || 0)]));
+  }
+
+  /**
+   * Idempotently purge non-commercial threat-feed rows while strictly protecting
+   * regulatory lists, community records, reports, and verified entities.
+   */
+  async purgeNonCommercialSources(sourceNames = [], { dryRun = false } = {}) {
+    const targets = [...new Set(sourceNames.map((s) => String(s || '').trim()).filter(Boolean))];
+    for (const s of targets) {
+      if (PROTECTED_COMMERCIAL_SOURCES.has(s)) {
+        throw new Error(`Refusing to purge protected commercial-safe source: ${s}`);
+      }
+    }
+    if (targets.length === 0) {
+      return { dryRun, purgedEntities: 0, purgedSyncRuns: 0, purgedRiskRows: 0, beforeCounts: {}, afterCounts: {} };
+    }
+
+    const db = await sqliteDb.ensureReady();
+    const beforeCounts = await this.getSourceCounts();
+
+    const entityIdsRows = await db('entities')
+      .select('id', 'source_name')
+      .whereIn('source_name', targets)
+      .andWhere('approved_reports_count', 0)
+      .whereNot('source_type', 'regulatory_list');
+
+    // Double safety: never remove any entity referenced by fraud_reports or disputes
+    let protectedRefIds = new Set();
+    const candidateIds = entityIdsRows.map((r) => r.id);
+    if (candidateIds.length > 0) {
+      const reportRefs = [];
+      for (let i = 0; i < candidateIds.length; i += 400) {
+        const slice = candidateIds.slice(i, i + 400);
+        const rRows = await db('fraud_reports').select('entity_id').whereIn('entity_id', slice).catch(() => []);
+        const dRows = await db('disputes').select('entity_id').whereIn('entity_id', slice).catch(() => []);
+        for (const x of [...rRows, ...dRows]) {
+          if (x?.entity_id) reportRefs.push(x.entity_id);
+        }
+      }
+      protectedRefIds = new Set(reportRefs);
+    }
+
+    const deletableIds = candidateIds.filter((id) => !protectedRefIds.has(id));
+    const syncRunCountRow = await db('sync_runs').whereIn('source_name', targets).count('* as cnt').first();
+    const plannedSyncRuns = Number(syncRunCountRow?.cnt || 0);
+
+    if (dryRun) {
+      const targetCounts = {};
+      for (const t of targets) targetCounts[t] = beforeCounts[t] || 0;
+      return {
+        dryRun: true,
+        targets,
+        plannedEntitiesToDelete: deletableIds.length,
+        protectedReferencedSkipped: protectedRefIds.size,
+        plannedSyncRunsToDelete: plannedSyncRuns,
+        beforeCounts,
+        targetCounts,
+        afterCounts: beforeCounts,
+      };
+    }
+
+    let purgedRiskRows = 0;
+    let purgedEntities = 0;
+    let purgedSyncRuns = 0;
+
+    await db.transaction(async (trx) => {
+      for (let i = 0; i < deletableIds.length; i += 400) {
+        const slice = deletableIds.slice(i, i + 400);
+        purgedRiskRows += await trx('risk_scores').whereIn('entity_id', slice).del().catch(() => 0);
+        purgedRiskRows += await trx('risk_score_history').whereIn('entity_id', slice).del().catch(() => 0);
+        purgedEntities += await trx('entities').whereIn('id', slice).del();
+      }
+      purgedSyncRuns = await trx('sync_runs').whereIn('source_name', targets).del();
+    });
+
+    const afterCounts = await this.getSourceCounts();
+    return {
+      dryRun: false,
+      targets,
+      purgedEntities,
+      protectedReferencedSkipped: protectedRefIds.size,
+      purgedRiskRows,
+      purgedSyncRuns,
+      beforeCounts,
+      afterCounts,
+    };
+  }
+
+  async vacuumAndCheckpoint() {
+    const db = await sqliteDb.ensureReady();
+    await db.raw('PRAGMA wal_checkpoint(TRUNCATE);');
+    await db.raw('VACUUM;');
+    const qc = await db.raw('PRAGMA quick_check;');
+    return { quickCheck: Array.isArray(qc) ? qc[0] : qc };
   }
 
   async recordSyncRun({
@@ -463,9 +570,8 @@ class ThreatIntelRepository {
       global_threat_intel: {
         label: 'Indikator Ancaman Global',
         total: globalThreatSources.reduce((sum, s) => sum + s.count, 0),
-        hagezi_tif: sourceCountMap.get('hagezi_tif') || 0,
+        phishtank: sourceCountMap.get('phishtank') || 0,
         cert_pl_phishing: sourceCountMap.get('cert_pl_phishing') || 0,
-        phishing_army: sourceCountMap.get('phishing_army') || 0,
         sources: globalThreatSources,
       },
     };

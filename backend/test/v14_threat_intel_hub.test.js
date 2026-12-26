@@ -130,7 +130,7 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
   test('ingests URLhaus, OpenPhish, PhishTank (gzipped CSV), and OJK Satgas PASTI idempotently with deduplication and sync_runs logs', async () => {
     const mockFetch = createMockFetch();
     const v14Sources = ['ojk_satgas_pasti', 'openphish', 'urlhaus_abuse_ch', 'phishtank'];
-    const firstRun = await ThreatFeedSyncService.syncAllFeeds({ sources: v14Sources, fetchImpl: mockFetch });
+    const firstRun = await ThreatFeedSyncService.syncAllFeeds({ sources: v14Sources, fetchImpl: mockFetch, allowNonCommercial: true });
 
     expect(firstRun.sourcesAttempted).toBe(4);
     expect(firstRun.sourcesSucceeded).toBe(4);
@@ -149,7 +149,7 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
     const countAfterFirst = Number((await testDb('entities').count('* as cnt').first()).cnt);
 
     // Second run must deduplicate cleanly: 0 new rows, all updates
-    const secondRun = await ThreatFeedSyncService.syncAllFeeds({ sources: v14Sources, fetchImpl: mockFetch });
+    const secondRun = await ThreatFeedSyncService.syncAllFeeds({ sources: v14Sources, fetchImpl: mockFetch, allowNonCommercial: true });
     const countAfterSecond = Number((await testDb('entities').count('* as cnt').first()).cnt);
     expect(secondRun.totalIngested).toBe(0);
     expect(secondRun.totalUpdated).toBe(countAfterFirst);
@@ -165,6 +165,7 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
     const outcome = await ThreatFeedSyncService.syncAllFeeds({
       sources: ['ojk_satgas_pasti', 'openphish', 'urlhaus_abuse_ch', 'phishtank'],
       fetchImpl: mockFetch,
+      allowNonCommercial: true,
     });
 
     expect(outcome.sourcesAttempted).toBe(4);
@@ -183,6 +184,7 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
     await ThreatFeedSyncService.syncAllFeeds({
       sources: ['ojk_satgas_pasti', 'openphish', 'urlhaus_abuse_ch', 'phishtank'],
       fetchImpl: createMockFetch(),
+      allowNonCommercial: true,
     });
     PublicStatsService.clearCache();
 
@@ -206,6 +208,7 @@ describe('SELIDIKI v1.4 — Free Threat-Intel Hub & Universal Search', () => {
     await ThreatFeedSyncService.syncAllFeeds({
       sources: ['ojk_satgas_pasti', 'openphish', 'urlhaus_abuse_ch', 'phishtank'],
       fetchImpl: createMockFetch(),
+      allowNonCommercial: true,
     });
 
     const search = (query) =>

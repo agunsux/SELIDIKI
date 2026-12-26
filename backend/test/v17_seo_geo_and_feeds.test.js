@@ -131,7 +131,11 @@ describe('SELIDIKI v1.7 — Compliant Threat-Intel Feeds, OJK Directory, Stats S
 
   test('syncs all 11 compliant sources idempotently with deduplication and separates Indonesia vs global stats', async () => {
     const mockFetch = createMockFeedFetch();
-    const outcome = await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: mockFetch });
+    const allLegacySources = [
+      'ojk_satgas_pasti', 'bappebti_illegal', 'hagezi_tif', 'openphish', 'urlhaus_abuse_ch',
+      'phishtank', 'threatfox_abuse_ch', 'phishing_database', 'crypto_scam_domains', 'cert_pl_phishing', 'phishing_army',
+    ];
+    const outcome = await ThreatFeedSyncService.syncAllFeeds({ sources: allLegacySources, fetchImpl: mockFetch, allowNonCommercial: true });
 
     expect(outcome.sourcesAttempted).toBe(11);
     expect(outcome.sourcesSucceeded).toBe(11);
@@ -152,7 +156,7 @@ describe('SELIDIKI v1.7 — Compliant Threat-Intel Feeds, OJK Directory, Stats S
 
     // Second run deduplicates cleanly
     const totalAfterFirst = Number((await db('entities').count('* as cnt').first()).cnt);
-    const secondRun = await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: mockFetch });
+    const secondRun = await ThreatFeedSyncService.syncAllFeeds({ sources: allLegacySources, fetchImpl: mockFetch, allowNonCommercial: true });
     const totalAfterSecond = Number((await db('entities').count('* as cnt').first()).cnt);
     expect(secondRun.totalIngested).toBe(0);
     expect(totalAfterSecond).toBe(totalAfterFirst);
@@ -171,7 +175,11 @@ describe('SELIDIKI v1.7 — Compliant Threat-Intel Feeds, OJK Directory, Stats S
 
   test('gracefully skips a failing new feed without breaking remaining feeds and passes compliance source check', async () => {
     const mockFetch = createMockFeedFetch({ failPhishingDb: true });
-    const outcome = await ThreatFeedSyncService.syncAllFeeds({ fetchImpl: mockFetch });
+    const allLegacySources = [
+      'ojk_satgas_pasti', 'bappebti_illegal', 'hagezi_tif', 'openphish', 'urlhaus_abuse_ch',
+      'phishtank', 'threatfox_abuse_ch', 'phishing_database', 'crypto_scam_domains', 'cert_pl_phishing', 'phishing_army',
+    ];
+    const outcome = await ThreatFeedSyncService.syncAllFeeds({ sources: allLegacySources, fetchImpl: mockFetch, allowNonCommercial: true });
 
     expect(outcome.sourcesAttempted).toBe(11);
     expect(outcome.sourcesSucceeded).toBe(10);

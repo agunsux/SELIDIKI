@@ -137,6 +137,7 @@ export type UrlShieldInfo = {
   domainAgeDays: number | null;
   registeredAt: string | null;
   realtimeFlags: string[];
+  advisoryNotice?: string | null;
   cacheHits?: Record<string, boolean>;
 };
 export type UniversalSearchResult = MerchantLookup & {

@@ -74,10 +74,10 @@ test('HaGeZi cap applies after deduplication', () => {
   expect(new Set(records.map((record) => record.lookupHash)).size).toBe(12000);
 });
 
-test('optional verifier sends origin only; disabled, sensitive and failed requests give no signal', async () => {
+test('optional verifier sends origin only via X-Goog-Api-Key; disabled, sensitive and failed requests give no signal', async () => {
   const repo = { get: jest.fn().mockResolvedValue(null), put: jest.fn().mockResolvedValue(null) };
   const fetchImpl = jest.fn().mockRejectedValue(new Error('provider unavailable'));
-  const env = { GOOGLE_SAFE_BROWSING_API_KEY: 'test-key' };
+  const env = { GOOGLE_WEB_RISK_API_KEY: 'test-key' };
   const verify = createVerifier({ repo, fetchImpl, env });
   expect(await verify('https://provider-fixture.example.net/private')).toEqual([]);
   expect(fetchImpl).not.toHaveBeenCalled();
@@ -85,6 +85,8 @@ test('optional verifier sends origin only; disabled, sensitive and failed reques
   expect(await verify('https://provider-fixture.example.net/private?token=secret')).toEqual([]);
   expect(fetchImpl).not.toHaveBeenCalled();
   expect(await verify('https://provider-fixture.example.net/private')).toEqual([]);
-  expect(fetchImpl.mock.calls[0][0].searchParams.get('urls')).toBe('https://provider-fixture.example.net/');
+  expect(fetchImpl.mock.calls[0][0].searchParams.get('uri')).toBe('https://provider-fixture.example.net/');
+  expect(fetchImpl.mock.calls[0][1].headers['X-Goog-Api-Key']).toBe('test-key');
+  expect(String(fetchImpl.mock.calls[0][0])).not.toContain('test-key');
   expect(repo.put).not.toHaveBeenCalled();
 });

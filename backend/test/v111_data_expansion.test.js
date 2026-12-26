@@ -113,8 +113,8 @@ describe('SELIDIKI v1.11 — Legal Data Expansion, Whitelist Impersonation & Low
     expect(bySource.ojk_satgas_pasti.status).toBe('SUCCESS');
     expect(bySource.bappebti_illegal.status).toBe('SUCCESS');
     expect(bySource.cert_pl_phishing.status).toBe('SUCCESS');
-    expect(bySource.phishing_army.status).toBe('SKIPPED');
-    expect(bySource.phishing_army.errorMessage).toContain('503');
+    expect(bySource.phishing_army.status).toBe('SKIPPED_LICENSE');
+    expect(bySource.phishing_army.errorMessage).toMatch(/non-komersial/i);
 
     const certRow = await db('entities').where({ normalized_domain: 'cert-hit.v111-test.invalid' }).first();
     expect(certRow).toMatchObject({
@@ -154,7 +154,7 @@ describe('SELIDIKI v1.11 — Legal Data Expansion, Whitelist Impersonation & Low
       localOnly: true,
     });
     expect(armyLookup.status).toBe('high_risk');
-    expect(armyLookup.matches[0].sourceLabel).toBe('Phishing Army');
+    expect(armyLookup.matches[0].sourceLabel).toBe('phishing_army');
     expect(globalFetchSpy).not.toHaveBeenCalled();
   });
 
@@ -245,7 +245,7 @@ describe('SELIDIKI v1.11 — Legal Data Expansion, Whitelist Impersonation & Low
     });
     expect(statsRes.body.verified_whitelist_total).toBe(267);
     expect(statsRes.body.by_source.some((s) => s.source === 'cert_pl_phishing' && s.scope === 'global_threat_intel')).toBe(true);
-    expect(statsRes.body.by_source.some((s) => s.source === 'phishing_army' && s.scope === 'global_threat_intel')).toBe(true);
+    expect(statsRes.body.by_source.some((s) => s.source === 'phishing_army')).toBe(false);
     expect(statsRes.body.by_scope.indonesia_local.ojk_satgas_pasti).toBeGreaterThanOrEqual(190);
     expect(statsRes.body.by_scope.indonesia_local.bappebti_illegal).toBeGreaterThanOrEqual(128);
     expect(globalFetchSpy).not.toHaveBeenCalled();

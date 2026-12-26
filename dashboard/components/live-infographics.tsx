@@ -6,15 +6,8 @@ const SOURCE_COLORS: Record<string, string> = {
   bappebti_illegal: '#a85a1c',
   community: '#9b4429',
   curated_seed: '#5c7c89',
-  urlhaus_abuse_ch: '#12342d',
   phishtank: '#3b7a57',
-  openphish: '#74a03a',
-  threatfox_abuse_ch: '#24594d',
-  phishing_database: '#4e8a42',
-  crypto_scam_domains: '#7a6328',
-  hagezi_tif: '#2d6a62',
   cert_pl_phishing: '#336b87',
-  phishing_army: '#6a4c93',
   social_public_x: '#8b5e34',
 };
 
@@ -116,7 +109,7 @@ export function LiveInfographics({ stats, live, whatsappUrl }: LiveInfographicsP
         <article className="kpi-card kpi-card-url">
           <span className="eyebrow">Link Phishing &amp; Malware</span>
           <strong className="kpi-value">{urlDomainCount.toLocaleString('id-ID')}</strong>
-          <span className="kpi-sub">URL &amp; domain aktif (URLhaus, PhishTank, OpenPhish)</span>
+          <span className="kpi-sub">URL &amp; domain aktif (PhishTank, CERT.PL, OJK/Bappebti)</span>
         </article>
         <article className="kpi-card kpi-card-ojk">
           <span className="eyebrow">Entitas Ilegal (OJK)</span>
@@ -150,7 +143,7 @@ export function LiveInfographics({ stats, live, whatsappUrl }: LiveInfographicsP
           <p className="eyebrow">Cakupan 02 · Indikator Ancaman Global</p>
           <h3>{globalTotal.toLocaleString('id-ID')} URL &amp; domain siber terbuka</h3>
           <p className="muted">
-            Diambil dari open threat-intel feeds publik (URLhaus, OpenPhish, PhishTank, CERT.PL Warning List, Phishing Army, HaGeZi TIF, Malware-Filter, Phishing.Database, dan Web3 blocklist) sebagai peringatan dini tautan berbahaya — bukan data pelaporan lokal Indonesia.
+            Diambil dari feed phishing global commercial-safe (<strong>PhishTank Verified</strong> &amp; <strong>CERT.PL Warning List</strong>) serta didukung <strong>Real-Time URL Shield</strong> (pengurai tautan pendek anti-SSRF, umur domain RDAP, &amp; Google Web Risk opsional) — bukan data pelaporan lokal Indonesia.
           </p>
         </article>
       </div>

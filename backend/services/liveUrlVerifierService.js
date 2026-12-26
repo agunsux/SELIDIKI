@@ -8,7 +8,7 @@ function createVerifier({ repo = liveUrlVerifierRepo, fetchImpl = (...args) => g
   const lastCall = new Map();
   return async function verify(raw) {
     if (env.ENABLE_NONCOMMERCIAL_URL_VERIFIERS !== 'true' || env.MONETIZATION_ENABLED === 'true') return [];
-    const keys = [env.GOOGLE_SAFE_BROWSING_API_KEY, env.VIRUSTOTAL_API_KEY];
+    const keys = [env.GOOGLE_WEB_RISK_API_KEY, env.VIRUSTOTAL_API_KEY];
     if (!keys.some(Boolean)) return [];
     // Origin-only: do not share credentials, paths, query strings or private hosts.
     let origin;
@@ -18,7 +18,7 @@ function createVerifier({ repo = liveUrlVerifierRepo, fetchImpl = (...args) => g
           parsed.search || parsed.hash || isIP(parsed.hostname) || /\.(local|internal|test|example|invalid|localhost)$/.test(parsed.hostname)) return [];
       origin = parsed.origin + '/';
     } catch { return []; }
-    const results = await Promise.all(['google_safe_browsing', 'virustotal'].map(async (provider, index) => {
+    const results = await Promise.all(['google_web_risk', 'virustotal'].map(async (provider, index) => {
       const apiKey = keys[index];
       if (!apiKey) return null;
       const now = clock();
@@ -29,22 +29,23 @@ function createVerifier({ repo = liveUrlVerifierRepo, fetchImpl = (...args) => g
         if (now - (lastCall.get(provider) ?? -Infinity) < 20_000) return null;
         lastCall.set(provider, now);
         const google = index === 0;
-        const url = google ? new URL('https://safebrowsing.googleapis.com/v5alpha1/urls:search')
+        const url = google ? new URL('https://webrisk.googleapis.com/v1/uris:search')
           : new URL(`https://www.virustotal.com/api/v3/urls/${Buffer.from(origin).toString('base64url')}`);
         if (google) {
-          url.searchParams.set('key', apiKey);
-          url.searchParams.set('urls', origin);
+          url.searchParams.set('uri', origin);
+          url.searchParams.append('threatTypes', 'MALWARE');
+          url.searchParams.append('threatTypes', 'SOCIAL_ENGINEERING');
+          url.searchParams.append('threatTypes', 'UNWANTED_SOFTWARE');
         }
         const response = await fetchImpl(url, {
-          headers: google ? { Accept: 'application/json' } : { 'x-apikey': apiKey },
+          headers: google ? { Accept: 'application/json', 'X-Goog-Api-Key': apiKey } : { 'x-apikey': apiKey },
           redirect: 'error', signal: AbortSignal.timeout(1800),
         });
         if (!response.ok) return null;
         const body = await response.json();
-        const flagged = google ? Array.isArray(body.threats) && body.threats.length > 0
+        const flagged = google ? Array.isArray(body.threat?.threatTypes) && body.threat.threatTypes.length > 0
           : Number(body.data?.attributes?.last_analysis_stats?.malicious) >= 2;
-        const upstreamTtl = Number.parseFloat(body.cacheDuration) * 1000;
-        const ttl = google ? Math.min(29 * 60_000, upstreamTtl || 0) : 24 * 60 * 60_000;
+        const ttl = google ? 12 * 60 * 60_000 : 24 * 60 * 60_000;
         if (ttl > 0) await repo.put(cacheKey, flagged, now, ttl).catch(() => {});
         return flagged ? provider : null;
       } catch { return null; }

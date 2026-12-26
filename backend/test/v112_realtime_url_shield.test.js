@@ -52,9 +52,9 @@ beforeAll(async () => {
       riskScore: 95,
       primaryCategory: 'phishing_url',
       sourceType: 'threat_feed',
-      sourceName: 'openphish',
+      sourceName: 'phishtank',
       normalizedDomain: evilNorm.domain,
-      externalRef: 'https://openphish.example/feed',
+      externalRef: 'https://phishtank.org/',
     },
   ]);
 });
@@ -69,7 +69,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db('live_url_verifier_cache').del();
   delete process.env.ENABLE_REALTIME_URL_SHIELD;
-  delete process.env.GOOGLE_SAFE_BROWSING_API_KEY;
+  delete process.env.GOOGLE_WEB_RISK_API_KEY;
   delete process.env.URLSCAN_API_KEY;
   delete process.env.ENABLE_URLSCAN_DOMAIN_SEARCH;
 });
@@ -186,7 +186,7 @@ test('unshortens bit.ly -> local phishing domain in SQLite and flags RISIKO_TING
     expect(result.urlShield.isShortener).toBe(true);
     expect(result.urlShield.finalDomain).toBe('evil-phish-target.xyz');
     expect(result.urlShield.redirectHops.length).toBe(2);
-    expect(result.matches.some((m) => m.source === 'openphish')).toBe(true);
+    expect(result.matches.some((m) => m.source === 'phishtank')).toBe(true);
   } finally {
     dnsSpy.mockRestore();
     globalFetchSpy.mockClear();
@@ -253,7 +253,7 @@ test('RDAP .id (rdap.pandi.id) & global (rdap.org) age scoring, neutral old doma
   expect(failRes.domainAgeDays).toBeNull();
 });
 
-test('Google Safe Browsing v4 & URLScan.io gracefully skip when unset, and URLScan sends hostname only', async () => {
+test('Google Web Risk & URLScan.io gracefully skip when unset, Web Risk uses X-Goog-Api-Key + advisoryNotice, and URLScan sends hostname only', async () => {
   const fetchNoKey = jest.fn();
   const skipShield = createUrlShield({
     repo: repositories.liveUrlVerifierRepo,
@@ -263,16 +263,18 @@ test('Google Safe Browsing v4 & URLScan.io gracefully skip when unset, and URLSc
     clock: () => FIXED_NOW,
   });
 
-  const skipGsb = await skipShield.checkGoogleSafeBrowsingV4('https://clean-site.example.com');
+  const skipWr = await skipShield.checkGoogleWebRisk('https://clean-site.example.com');
   const skipUs = await skipShield.checkUrlscanPublicDomain('clean-site.example.com');
-  expect(skipGsb.status).toBe('skipped_no_key');
+  expect(skipWr.status).toBe('skipped_no_key');
   expect(skipUs.status).toBe('skipped_disabled');
   expect(fetchNoKey).not.toHaveBeenCalled();
 
-  const fetchActive = jest.fn(async (url) => {
+  const fetchActive = jest.fn(async (url, opts) => {
     const u = String(url);
-    if (u.startsWith('https://safebrowsing.googleapis.com/v4/threatMatches:find')) {
-      return jsonRes({ matches: [{ threatType: 'SOCIAL_ENGINEERING' }] }, 200);
+    if (u.startsWith('https://webrisk.googleapis.com/v1/uris:search')) {
+      expect(u).not.toContain('synthetic-webrisk-key');
+      expect(opts?.headers?.['X-Goog-Api-Key']).toBe('synthetic-webrisk-key');
+      return jsonRes({ threat: { threatTypes: ['SOCIAL_ENGINEERING'] } }, 200);
     }
     if (u.startsWith('https://urlscan.io/api/v1/search/')) {
       // Assert read-only domain-only query (no path, no secret token!)
@@ -292,7 +294,7 @@ test('Google Safe Browsing v4 & URLScan.io gracefully skip when unset, and URLSc
     dnsLookup: PUBLIC_DNS,
     env: {
       NODE_ENV: 'production',
-      GOOGLE_SAFE_BROWSING_API_KEY: 'synthetic-gsb-key',
+      GOOGLE_WEB_RISK_API_KEY: 'synthetic-webrisk-key',
       URLSCAN_API_KEY: 'synthetic-urlscan-key',
     },
     clock: () => FIXED_NOW,
@@ -302,17 +304,19 @@ test('Google Safe Browsing v4 & URLScan.io gracefully skip when unset, and URLSc
     targetUrl: 'https://suspect-portal.example.org/reset?token=secret-token',
     targetDomain: 'suspect-portal.example.org',
   });
-  expect(ext.realtimeFlags).toEqual(['google_safe_browsing', 'urlscan_public']);
+  expect(ext.realtimeFlags).toEqual(['google_web_risk', 'urlscan_public']);
+  expect(ext.advisoryNotice).toMatch(/Google Web Risk/i);
   expect(ext.signals.map((s) => s.code)).toEqual(
-    expect.arrayContaining(['GSB_V4_THREAT', 'URLSCAN_PUBLIC_MALICIOUS'])
+    expect.arrayContaining(['GOOGLE_WEB_RISK_THREAT', 'URLSCAN_PUBLIC_MALICIOUS'])
   );
 
   // Verify cache hit on second call (0 extra network calls)
   const callsBefore = fetchActive.mock.calls.length;
-  const gsbCached = await activeShield.checkGoogleSafeBrowsingV4('https://suspect-portal.example.org/reset?token=other');
+  const wrCached = await activeShield.checkGoogleWebRisk('https://suspect-portal.example.org/reset?token=other');
   const usCached = await activeShield.checkUrlscanPublicDomain('suspect-portal.example.org');
-  expect(gsbCached.cacheHit).toBe(true);
-  expect(gsbCached.flagged).toBe(true);
+  expect(wrCached.cacheHit).toBe(true);
+  expect(wrCached.flagged).toBe(true);
+  expect(wrCached.advisoryNotice).toMatch(/Google Web Risk/i);
   expect(usCached.cacheHit).toBe(true);
   expect(usCached.flagged).toBe(true);
   expect(fetchActive.mock.calls.length).toBe(callsBefore);

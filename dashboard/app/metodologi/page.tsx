@@ -32,7 +32,7 @@ const METHODOLOGY_FAQS = [
   {
     question: 'Mengapa SELIDIKI memisahkan Data Lokal Indonesia dan Indikator Ancaman Global?',
     answer:
-      'Agar publik dan analis mendapat konteks yang jujur: daftar OJK Satgas PASTI dan laporan terverifikasi mencerminkan konteks Indonesia, sedangkan feed seperti URLhaus, PhishTank, OpenPhish, Phishing.Database, dan blocklist Web3 merupakan indikator ancaman siber global.',
+      'Agar publik dan analis mendapat konteks yang jujur: daftar OJK Satgas PASTI, Bappebti/Kemendag, 267 whitelist resmi BI/OJK, dan laporan komunitas mencerminkan konteks Indonesia, sedangkan feed commercial-safe seperti PhishTank dan CERT.PL Warning List merupakan indikator ancaman siber global.',
   },
   {
     question: 'Bagaimana jika pemilik nomor atau usaha merasa catatan skor tidak akurat?',
@@ -156,12 +156,14 @@ export default function MetodologiPage() {
           <ul className="modus-list">
             <li>
               <strong>Data Lokal &amp; Resmi Indonesia:</strong> Entitas ilegal dari rilis resmi{' '}
-              <Link href="/pinjol-ilegal" className="text-link">OJK Satgas PASTI</Link> (pinjol ilegal,
-              investasi ilegal, gadai ilegal) serta laporan komunitas terverifikasi.
+              <Link href="/pinjol-ilegal" className="text-link">OJK Satgas PASTI</Link>, rilis pemblokiran Bappebti/Kemendag,{' '}
+              <Link href="/pinjol-legal" className="text-link">267 Whitelist Resmi BI/OJK</Link> (deteksi kloning merek), serta laporan komunitas terverifikasi.
             </li>
             <li>
-              <strong>Indikator Ancaman Global:</strong> Umpan tautan dan domain terbuka berlisensi publik
-              (URLhaus abuse.ch, OpenPhish, PhishTank, Malware-Filter/ThreatFox, Phishing.Database, dan blocklist domain Web3/Crypto).
+              <strong>Indikator Ancaman Global (Commercial-Safe):</strong> Umpan phishing terbuka yang mengizinkan penggunaan komersial dengan atribusi — <strong>PhishTank Verified</strong> (Cisco Talos) dan <strong>CERT.PL Warning List</strong> (NASK).
+            </li>
+            <li>
+              <strong>Real-Time URL Shield:</strong> Pengurai tautan pendek anti-SSRF, pembaca umur domain RDAP (<code>rdap.pandi.id</code> &amp; <code>rdap.org</code>), serta adapter opsional <strong>Google Web Risk</strong> (advisory) dan pencarian domain read-only URLScan.io.
             </li>
           </ul>
           <p className="muted text-sm">

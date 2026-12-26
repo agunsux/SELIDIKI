@@ -6,7 +6,7 @@
  * Capabilities (Rp 0):
  *  1. SSRF-Safe Unshorten & Redirect Resolver (manual redirects, max 4 hops, DNS check on EVERY hop)
  *  2. RDAP Domain Age Lookup (`rdap.pandi.id` for `.id`, `rdap.org` global)
- *  3. Optional Google Safe Browsing v4 (`GOOGLE_SAFE_BROWSING_API_KEY`, graceful skip if unset)
+ *  3. Optional Google Web Risk Lookup API v1 (`GOOGLE_WEB_RISK_API_KEY`, header `X-Goog-Api-Key`, graceful skip if unset)
  *  4. Optional URLScan.io Public Read-Only Domain Search (`domain:<hostname>` ONLY — never raw URL submit!)
  *  5. Persistent SQLite caching via `liveUrlVerifierRepo` (`live_url_verifier_cache`)
  *
@@ -528,51 +528,69 @@ function createUrlShield({
     return okResult;
   }
 
-  async function checkGoogleSafeBrowsingV4(targetUrl) {
-    const apiKey = String(env.GOOGLE_SAFE_BROWSING_API_KEY || '').trim();
-    if (!apiKey) return { provider: 'google_safe_browsing', status: 'skipped_no_key', flagged: false, cacheHit: false };
+  const WEB_RISK_ADVISORY =
+    'Peringatan bersifat saran (advisory) yang disediakan oleh Google Web Risk; bukan jaminan mutlak dan tetap memerlukan verifikasi pengguna.';
+
+  async function checkGoogleWebRisk(targetUrl) {
+    const apiKey = String(env.GOOGLE_WEB_RISK_API_KEY || '').trim();
+    if (!apiKey) return { provider: 'google_web_risk', status: 'skipped_no_key', flagged: false, advisoryNotice: null, cacheHit: false };
 
     const parsed = parseHttpUrlSafe(targetUrl);
     if (!parsed || isIP(normalizeHost(parsed.hostname))) {
-      return { provider: 'google_safe_browsing', status: 'skipped_invalid', flagged: false, cacheHit: false };
+      return { provider: 'google_web_risk', status: 'skipped_invalid', flagged: false, advisoryNotice: null, cacheHit: false };
     }
     const cleanUrl = sanitizeDisplayUrl(parsed);
-    const cacheKey = `gsb4:${sha256Short(cleanUrl)}`;
+    const cacheKey = `webrisk:${sha256Short(cleanUrl)}`;
     const cached = await safeCacheGet(cacheKey);
     if (cached) {
-      return { provider: 'google_safe_browsing', status: 'ok', flagged: Boolean(cached.flagged), cacheHit: true };
+      const flagged = Boolean(cached.flagged);
+      return {
+        provider: 'google_web_risk',
+        status: 'ok',
+        flagged,
+        advisoryNotice: flagged ? WEB_RISK_ADVISORY : null,
+        cacheHit: true,
+      };
     }
 
     try {
-      const endpoint = `https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetchImpl(endpoint, {
-        method: 'POST',
+      const endpoint = new URL('https://webrisk.googleapis.com/v1/uris:search');
+      endpoint.searchParams.set('uri', cleanUrl);
+      endpoint.searchParams.append('threatTypes', 'MALWARE');
+      endpoint.searchParams.append('threatTypes', 'SOCIAL_ENGINEERING');
+      endpoint.searchParams.append('threatTypes', 'UNWANTED_SOFTWARE');
+      // Use X-Goog-Api-Key header so the API key never appears in URL logs.
+      const res = await fetchImpl(endpoint.toString(), {
+        method: 'GET',
         redirect: 'error',
         signal: AbortSignal.timeout(THREAT_API_TIMEOUT_MS),
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          client: { clientId: 'selidiki-id', clientVersion: '1.12.0' },
-          threatInfo: {
-            threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION'],
-            platformTypes: ['ANY_PLATFORM'],
-            threatEntryTypes: ['URL'],
-            threatEntries: [{ url: cleanUrl }],
-          },
-        }),
+        headers: {
+          Accept: 'application/json',
+          'X-Goog-Api-Key': apiKey,
+        },
       });
       if (!res?.ok) {
         res?.body?.cancel?.().catch?.(() => {});
         await safeCachePut(cacheKey, false, TTL_UNAVAILABLE_MS, { status: 'unavailable' });
-        return { provider: 'google_safe_browsing', status: 'unavailable', flagged: false, cacheHit: false };
+        return { provider: 'google_web_risk', status: 'unavailable', flagged: false, advisoryNotice: null, cacheHit: false };
       }
       const body = await res.json();
-      const flagged = Array.isArray(body?.matches) && body.matches.length > 0;
-      const threatTypes = flagged ? [...new Set(body.matches.map((m) => m.threatType).filter(Boolean))] : [];
+      const threatTypes = Array.isArray(body?.threat?.threatTypes)
+        ? [...new Set(body.threat.threatTypes.filter(Boolean))]
+        : [];
+      const flagged = threatTypes.length > 0;
       await safeCachePut(cacheKey, flagged, TTL_THREAT_OK_MS, { status: 'ok', threatTypes });
-      return { provider: 'google_safe_browsing', status: 'ok', flagged, threatTypes, cacheHit: false };
+      return {
+        provider: 'google_web_risk',
+        status: 'ok',
+        flagged,
+        threatTypes,
+        advisoryNotice: flagged ? WEB_RISK_ADVISORY : null,
+        cacheHit: false,
+      };
     } catch {
       await safeCachePut(cacheKey, false, TTL_UNAVAILABLE_MS, { status: 'unavailable' });
-      return { provider: 'google_safe_browsing', status: 'unavailable', flagged: false, cacheHit: false };
+      return { provider: 'google_web_risk', status: 'unavailable', flagged: false, advisoryNotice: null, cacheHit: false };
     }
   }
 
@@ -638,9 +656,9 @@ function createUrlShield({
    * Step 2: Check RDAP domain age + optional GSB v4 & URLScan.io public domain search.
    */
   async function inspectExternalSignals({ targetUrl, targetDomain, skipThreatApis = false }) {
-    const [rdap, gsb, urlscan] = await Promise.all([
+    const [rdap, webRisk, urlscan] = await Promise.all([
       lookupRdapDomainAge(targetDomain),
-      skipThreatApis ? Promise.resolve({ provider: 'google_safe_browsing', status: 'skipped_local_hit', flagged: false, cacheHit: false }) : checkGoogleSafeBrowsingV4(targetUrl),
+      skipThreatApis ? Promise.resolve({ provider: 'google_web_risk', status: 'skipped_local_hit', flagged: false, advisoryNotice: null, cacheHit: false }) : checkGoogleWebRisk(targetUrl),
       skipThreatApis ? Promise.resolve({ provider: 'urlscan_public', status: 'skipped_local_hit', flagged: false, cacheHit: false }) : checkUrlscanPublicDomain(targetDomain),
     ]);
 
@@ -648,13 +666,13 @@ function createUrlShield({
     const realtimeFlags = [];
     const rdapSignal = rdap.rdapStatus === 'ok' ? buildRdapSignal(rdap.domainAgeDays) : null;
     if (rdapSignal) signals.push(rdapSignal);
-    if (gsb.flagged) {
-      realtimeFlags.push('google_safe_browsing');
+    if (webRisk.flagged) {
+      realtimeFlags.push('google_web_risk');
       signals.push({
-        code: 'GSB_V4_THREAT',
+        code: 'GOOGLE_WEB_RISK_THREAT',
         category: 'phishing_url',
         weight: 75,
-        explanation: 'Tautan ditandai berisiko oleh Google Safe Browsing (verifikasi real-time). Hindari membuka tautan atau memasukkan data sensitif.',
+        explanation: WEB_RISK_ADVISORY,
       });
     }
     if (urlscan.flagged) {
@@ -669,8 +687,9 @@ function createUrlShield({
 
     return {
       rdap,
-      gsb,
+      webRisk,
       urlscan,
+      advisoryNotice: webRisk.flagged ? WEB_RISK_ADVISORY : null,
       realtimeFlags,
       signals,
     };
@@ -681,7 +700,7 @@ function createUrlShield({
     resolveTarget,
     unshortenUrl,
     lookupRdapDomainAge,
-    checkGoogleSafeBrowsingV4,
+    checkGoogleWebRisk,
     checkUrlscanPublicDomain,
     inspectExternalSignals,
   };
