@@ -21,6 +21,7 @@ const EntityCheckService = require('./entityCheckService');
 const ScamAnalyzerService = require('./scamAnalyzerService');
 const verifiedService = require('./verifiedEntityService');
 const liveVerifier = require('./liveUrlVerifierService');
+const urlShield = require('./urlShieldService');
 const { scoreToRiskLabel, buildDisplayMessage, getDisputeUrl } = require('../utils/riskLabels');
 const { ValidationError, UnprocessableEntityError } = require('../utils/errors');
 
@@ -272,17 +273,112 @@ class UniversalSearchService {
     if (!/\s/.test(raw) && raw.length <= 2048 && (DIRECT_URL_REGEX.test(raw) || (DIRECT_DOMAIN_OR_IP_REGEX.test(linkCandidate) && linkCandidate.includes('.')))) {
       try {
         const normUrl = EntityNormalizer.normalizeUrlOrDomain(raw);
-        const dbMatches = await threatIntelRepo.findByUrlOrDomain({
+        let dbMatches = await threatIntelRepo.findByUrlOrDomain({
           lookupHash: normUrl.lookupHash,
           domain: normUrl.domain,
           limit: 5,
         });
-        const { official, impersonates } = await verifiedService.inspectHost(normUrl.domain);
+        const initialInspect = await verifiedService.inspectHost(normUrl.domain);
         const parsedInput = new URL(/^https?:\/\//i.test(linkCandidate.replace(/^hxxp/i, 'http'))
           ? linkCandidate.replace(/^hxxp/i, 'http') : `https://${linkCandidate}`);
-        const untrustedSyntax = parsedInput.username || parsedInput.password || parsedInput.port;
-        if (official && !dbMatches.length && !untrustedSyntax) return legalResult(official, 'URL_DOMAIN', normUrl.maskedDisplay);
-        const externalMatches = (!localOnly && liveOptIn && !official && !impersonates && !dbMatches.length)
+        const untrustedSyntax = Boolean(parsedInput.username || parsedInput.password || parsedInput.port);
+        if (initialInspect.official && !dbMatches.length && !untrustedSyntax) {
+          return legalResult(initialInspect.official, 'URL_DOMAIN', normUrl.maskedDisplay);
+        }
+
+        // v1.12 Real-Time URL Shield (Rp 0): SSRF guard, unshorten, RDAP age, optional GSB v4 & URLScan domain search
+        const shieldActive = urlShield.isEnabled(localOnly);
+        let shieldMeta = null;
+        let shieldSignals = [];
+        let effectiveNorm = normUrl;
+        let effectiveOfficial = initialInspect.official || null;
+        let effectiveImpersonates = initialInspect.impersonates || null;
+        let resolvedFromShortener = false;
+
+        if (shieldActive) {
+          const resolved = await urlShield.resolveTarget(linkCandidate);
+          shieldMeta = {
+            isShortener: Boolean(resolved.isShortener),
+            originalUrl: resolved.originalUrl,
+            finalUrl: resolved.finalUrl,
+            finalDomain: resolved.finalDomain,
+            redirectHops: resolved.redirectHops || [],
+            ssrfBlocked: Boolean(resolved.ssrfBlocked),
+            blockReason: resolved.blockReason || null,
+            rdapStatus: 'skipped',
+            rdapSource: null,
+            domainAgeDays: null,
+            registeredAt: null,
+            realtimeFlags: [],
+            cacheHits: {
+              unshorten: Boolean(resolved.cacheHit),
+              rdap: false,
+              gsb: false,
+              urlscan: false,
+            },
+          };
+
+          if (resolved.ssrfBlocked) {
+            shieldSignals.push({
+              code: 'SSRF_BLOCKED_TARGET',
+              category: 'security_guard',
+              weight: 0,
+              explanation: 'Alamat ini mengarah ke jaringan lokal/privat atau skema tidak diizinkan sehingga pemeriksaan lanjutan diblokir otomatis demi keamanan.',
+            });
+          } else {
+            if (resolved.finalUrl && resolved.finalDomain && resolved.finalDomain !== normUrl.domain) {
+              try {
+                const finalNorm = EntityNormalizer.normalizeUrlOrDomain(resolved.finalUrl);
+                effectiveNorm = finalNorm;
+                resolvedFromShortener = true;
+                const finalDbMatches = await threatIntelRepo.findByUrlOrDomain({
+                  lookupHash: finalNorm.lookupHash,
+                  domain: finalNorm.domain,
+                  limit: 5,
+                });
+                const seenIds = new Set(dbMatches.map((m) => m.id));
+                for (const fm of finalDbMatches) {
+                  if (!seenIds.has(fm.id)) {
+                    seenIds.add(fm.id);
+                    dbMatches.push(fm);
+                  }
+                }
+                const finalInspect = await verifiedService.inspectHost(finalNorm.domain);
+                effectiveOfficial = finalInspect.official || effectiveOfficial;
+                effectiveImpersonates = finalInspect.impersonates || effectiveImpersonates;
+                shieldSignals.push({
+                  code: 'SHORTENER_REDIRECT_TARGET',
+                  category: 'redirect',
+                  weight: 0,
+                  explanation: `Tautan mengarah ke domain tujuan akhir: ${finalNorm.domain}.`,
+                });
+              } catch {
+                // Keep original normalized URL if redirect display URL fails normalization
+              }
+            }
+
+            if (!effectiveOfficial) {
+              const targetUrlForShield = resolved.finalUrl || parsedInput.toString();
+              const targetDomainForShield = effectiveNorm.domain;
+              const external = await urlShield.inspectExternalSignals({
+                targetUrl: targetUrlForShield,
+                targetDomain: targetDomainForShield,
+                skipThreatApis: dbMatches.length > 0,
+              });
+              shieldMeta.rdapStatus = external.rdap.rdapStatus;
+              shieldMeta.rdapSource = external.rdap.rdapSource || null;
+              shieldMeta.domainAgeDays = external.rdap.domainAgeDays;
+              shieldMeta.registeredAt = external.rdap.registeredAt;
+              shieldMeta.realtimeFlags = external.realtimeFlags;
+              shieldMeta.cacheHits.rdap = Boolean(external.rdap.cacheHit);
+              shieldMeta.cacheHits.gsb = Boolean(external.gsb.cacheHit);
+              shieldMeta.cacheHits.urlscan = Boolean(external.urlscan.cacheHit);
+              shieldSignals = shieldSignals.concat(external.signals);
+            }
+          }
+        }
+
+        const externalMatches = (!localOnly && liveOptIn && !effectiveOfficial && !effectiveImpersonates && !dbMatches.length && !shieldMeta?.ssrfBlocked)
           ? await liveVerifier.verify(linkCandidate) : [];
 
         const localScan = await ScamAnalyzerService.analyzeText({
@@ -293,38 +389,84 @@ class UniversalSearchService {
 
         const formattedMatches = dbMatches.map(formatMatchItem);
         const threatScore = formattedMatches.reduce((max, m) => Math.max(max, m.riskScore), 0);
-        const officialCsHint = impersonates?.official_cs?.length
-          ? ` Kanal CS resmi: ${impersonates.official_cs[0]}.`
+        const officialCsHint = effectiveImpersonates?.official_cs?.length
+          ? ` Kanal CS resmi: ${effectiveImpersonates.official_cs[0]}.`
           : '';
-        const warning = impersonates ? `Domain ini MENYERUPAI ${impersonates.name}, namun BUKAN domain resmi (${impersonates.official_domains.join(', ')}).${officialCsHint} Ini sinyal impersonation, bukan penetapan regulator.` : null;
-        const externalWarning = externalMatches.length ? `Reputasi origin ditandai oleh ${externalMatches.join(', ')}. Jangan masukkan data rahasia.` : null;
-        const contentScore = Math.max(localScan.risk?.breakdown?.content || 0, warning ? 80 : 0, externalWarning ? 75 : 0);
+        const warning = effectiveImpersonates
+          ? `Domain ${resolvedFromShortener ? `tujuan akhir (${effectiveNorm.domain}) ` : ''}MENYERUPAI ${effectiveImpersonates.name}, namun BUKAN domain resmi (${effectiveImpersonates.official_domains.join(', ')}).${officialCsHint} Ini sinyal impersonation, bukan penetapan regulator.`
+          : null;
+        const allRealtimeFlags = Array.from(new Set([...(externalMatches || []), ...(shieldMeta?.realtimeFlags || [])]));
+        const externalWarning = allRealtimeFlags.length
+          ? `Reputasi tautan ditandai oleh ${allRealtimeFlags.join(', ')}. Jangan masukkan data rahasia.`
+          : null;
+        const shieldSignalScore = shieldSignals.reduce((sum, s) => sum + (Number(s.weight) || 0), 0);
+        const contentScore = Math.min(
+          100,
+          Math.max(
+            (localScan.risk?.breakdown?.content || 0) + Math.min(35, shieldSignals.filter((s) => s.category === 'domain_age').reduce((sum, s) => sum + (s.weight || 0), 0)),
+            warning ? 80 : 0,
+            externalWarning ? 75 : 0,
+            shieldSignalScore >= 70 ? shieldSignalScore : 0
+          )
+        );
         const totalScore = Math.max(0, Math.min(100, Math.max(threatScore, contentScore)));
         const label = scoreToRiskLabel(totalScore);
-        const displayMessage = warning || externalWarning || buildSourceAttributedMessage('URL_DOMAIN', formattedMatches, totalScore);
+        const displayMessage = shieldMeta?.ssrfBlocked
+          ? 'Tautan mengarah ke alamat lokal/privat yang diblokir otomatis demi keamanan. Tidak ada pemeriksaan jaringan dilakukan.'
+          : (warning || externalWarning || buildSourceAttributedMessage('URL_DOMAIN', formattedMatches, totalScore));
 
-        const sourceAttribution = formattedMatches.length > 0
-          ? Array.from(
-              new Map(
-                formattedMatches.map((m) => [
-                  m.source,
-                  { source: m.source, label: m.sourceLabel, sourceType: m.sourceType, externalRef: m.externalRef },
-                ])
-              ).values()
-            )
-          : [{ source: 'local_rule_engine', label: 'Mesin Aturan Lokal & Indeks SELIDIKI', sourceType: 'local_engine' }];
+        const sourceAttributionMap = new Map();
+        if (formattedMatches.length > 0) {
+          for (const m of formattedMatches) {
+            sourceAttributionMap.set(m.source, {
+              source: m.source,
+              label: m.sourceLabel,
+              sourceType: m.sourceType,
+              externalRef: m.externalRef,
+            });
+          }
+        } else {
+          sourceAttributionMap.set('local_rule_engine', {
+            source: 'local_rule_engine',
+            label: 'Mesin Aturan Lokal & Indeks SELIDIKI',
+            sourceType: 'local_engine',
+          });
+        }
+        if (shieldMeta?.rdapStatus === 'ok' && shieldMeta.rdapSource) {
+          sourceAttributionMap.set(shieldMeta.rdapSource, {
+            source: shieldMeta.rdapSource,
+            label: `RDAP (${shieldMeta.rdapSource})`,
+            sourceType: 'rdap_public',
+          });
+        }
+        if (allRealtimeFlags.includes('google_safe_browsing')) {
+          sourceAttributionMap.set('google_safe_browsing', {
+            source: 'google_safe_browsing',
+            label: 'Google Safe Browsing',
+            sourceType: 'realtime_api',
+          });
+        }
+        if (allRealtimeFlags.includes('urlscan_public')) {
+          sourceAttributionMap.set('urlscan_public', {
+            source: 'urlscan_public',
+            label: 'URLScan.io Public (Domain Search)',
+            sourceType: 'realtime_api',
+          });
+        }
+        const sourceAttribution = Array.from(sourceAttributionMap.values());
 
         return {
           queryId: resolvedQueryId,
           detectedType: 'URL_DOMAIN',
           matched: formattedMatches.length > 0 || Boolean(warning || externalWarning),
-          ...(impersonates ? { impersonation: { entity: impersonates, warning } } : {}),
+          ...(effectiveImpersonates ? { impersonation: { entity: effectiveImpersonates, warning } } : {}),
+          ...(shieldMeta ? { urlShield: shieldMeta } : {}),
           queryDisplay: normUrl.maskedDisplay,
           entity: {
             type: 'URL_DOMAIN',
             bankCode: null,
             maskedDisplay: normUrl.maskedDisplay,
-            domain: normUrl.domain,
+            domain: effectiveNorm.domain,
             accountHolderName: null,
             nameValidated: false,
           },
@@ -340,8 +482,12 @@ class UniversalSearchService {
             },
           },
           matches: formattedMatches,
-          signals: [...(localScan.signals || []), ...(warning ? [{ code: 'BRAND_IMPERSONATION', weight: 80, explanation: warning }] : []),
-            ...(externalWarning ? [{ code: 'EXTERNAL_URL_REPUTATION', weight: 75, explanation: externalWarning }] : [])],
+          signals: [
+            ...(localScan.signals || []),
+            ...shieldSignals,
+            ...(warning ? [{ code: 'BRAND_IMPERSONATION', weight: 80, explanation: warning }] : []),
+            ...(externalMatches.length ? [{ code: 'EXTERNAL_URL_REPUTATION', weight: 75, explanation: `Reputasi origin ditandai oleh ${externalMatches.join(', ')}. Jangan masukkan data rahasia.` }] : []),
+          ],
           extractedEntities: localScan.extractedEntities || [],
           sourceAttribution,
           dataFreshness: nowIso,

@@ -44,6 +44,13 @@ const signalNames: Record<string, string> = {
   URGENCY_IMPERSONATION: 'Tekanan waktu atau penyamaran',
   BRAND_IMPERSONATION: 'Penyamaran domain merek resmi (Impersonation)',
   EXTERNAL_URL_REPUTATION: 'Reputasi tautan eksternal',
+  DOMAIN_VERY_NEW: 'Domain sangat baru didaftarkan',
+  DOMAIN_NEW: 'Domain baru didaftarkan (≤ 30 hari)',
+  DOMAIN_RECENT: 'Domain relatif baru (31–90 hari)',
+  GSB_V4_THREAT: 'Sinyal Google Safe Browsing (real-time)',
+  URLSCAN_PUBLIC_MALICIOUS: 'Verdict berbahaya pada URLScan.io (domain search)',
+  SHORTENER_REDIRECT_TARGET: 'Pengalihan tautan pendek terungkap',
+  SSRF_BLOCKED_TARGET: 'Alamat lokal/privat diblokir otomatis',
 };
 
 const DETECTED_TYPE_LABELS: Record<UniversalSearchResult['detectedType'], string> = {
@@ -786,6 +793,36 @@ export function CheckDesk({
             <h2 className="mono">{universalResult.queryDisplay}</h2>
           </div>
           <RiskSummary risk={universalResult.risk} />
+          {universalResult.urlShield && (universalResult.urlShield.ssrfBlocked || universalResult.urlShield.finalDomain || universalResult.urlShield.domainAgeDays !== null || universalResult.urlShield.realtimeFlags.length > 0) && (
+            <aside className="note" aria-label="Sinyal verifikasi tautan real-time">
+              <div className="inline">
+                {universalResult.urlShield.ssrfBlocked && (
+                  <span className="pill">Diblokir SSRF Guard (Alamat Lokal/Privat)</span>
+                )}
+                {universalResult.urlShield.isShortener && universalResult.urlShield.finalDomain && (
+                  <span className="pill">
+                    Tautan pendek → <strong className="mono">{universalResult.urlShield.finalDomain}</strong>
+                  </span>
+                )}
+                {universalResult.urlShield.domainAgeDays !== null && (
+                  <span className="pill">
+                    Umur domain: {universalResult.urlShield.domainAgeDays.toLocaleString('id-ID')} hari
+                    {universalResult.urlShield.domainAgeDays <= 30 ? ' (baru — tingkatkan kewaspadaan)' : ''}
+                  </span>
+                )}
+                {universalResult.urlShield.realtimeFlags.map((flag) => (
+                  <span key={flag} className="source-chip">
+                    {flag === 'google_safe_browsing' ? 'Google Safe Browsing' : flag === 'urlscan_public' ? 'URLScan.io Public' : flag}
+                  </span>
+                ))}
+              </div>
+              {universalResult.urlShield.registeredAt && universalResult.urlShield.domainAgeDays !== null && (
+                <p className="muted text-sm">
+                  Data registrasi domain ({universalResult.urlShield.rdapSource || 'RDAP publik'}): {universalResult.urlShield.registeredAt.slice(0, 10)}.
+                </p>
+              )}
+            </aside>
+          )}
           {(universalResult.entity?.source === 'social_public_x' ||
             universalResult.sourceAttribution.some((src) => src.source === 'social_public_x')) && (
             <aside className="note warning" aria-label="Keterangan sumber laporan media sosial">

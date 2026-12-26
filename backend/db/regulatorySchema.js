@@ -59,6 +59,15 @@ module.exports = async function ensureRegulatorySchema(db, options = {}) {
   await ensureObject('CREATE INDEX IF NOT EXISTS verified_entities_name_idx ON verified_entities (normalized_name)');
   await ensureObject('CREATE INDEX IF NOT EXISTS verified_entities_category_idx ON verified_entities (category)');
   await ensureObject(`CREATE TABLE IF NOT EXISTS live_url_verifier_cache (
-    cache_key TEXT PRIMARY KEY NOT NULL, flagged INTEGER NOT NULL, expires_at INTEGER NOT NULL
+    cache_key TEXT PRIMARY KEY NOT NULL, flagged INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+    payload_json TEXT
   )`);
+  if (!readOnly) {
+    const cacheMeta = await db('sqlite_master')
+      .where({ type: 'table', name: 'live_url_verifier_cache' })
+      .first('sql');
+    if (cacheMeta?.sql && !String(cacheMeta.sql).includes('payload_json')) {
+      await db.raw('ALTER TABLE live_url_verifier_cache ADD COLUMN payload_json TEXT');
+    }
+  }
 };

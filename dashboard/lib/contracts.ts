@@ -124,9 +124,25 @@ export type UniversalSearchMatch = {
   lastSeenAt: string | null;
   matchQuality?: string;
 };
+export type UrlShieldInfo = {
+  isShortener: boolean;
+  originalUrl: string | null;
+  finalUrl: string | null;
+  finalDomain: string | null;
+  redirectHops: string[];
+  ssrfBlocked: boolean;
+  blockReason?: string | null;
+  rdapStatus: string;
+  rdapSource?: string | null;
+  domainAgeDays: number | null;
+  registeredAt: string | null;
+  realtimeFlags: string[];
+  cacheHits?: Record<string, boolean>;
+};
 export type UniversalSearchResult = MerchantLookup & {
   status?: string;
   impersonation?: object;
+  urlShield?: UrlShieldInfo;
   queryId: string;
   detectedType: 'PHONE' | 'BANK_ACCOUNT' | 'URL_DOMAIN' | 'ILLEGAL_ENTITY' | 'MESSAGE';
   matched: boolean;
