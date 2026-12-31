@@ -88,10 +88,11 @@ export default async function Home() {
           )}
 
           <p className="landing-footnote">
-            100% Gratis Public Beta <span aria-hidden>·</span> Tanpa unggah kontak{' '}
+            <Link href="/check?mode=qris"><strong>Scan QR / QRIS (Lokal) ↗</strong></Link>{' '}
+            <span aria-hidden>·</span> <Link href="/check?mode=pretransfer"><strong>Cek Pra-Transfer ↗</strong></Link>{' '}
+            <span aria-hidden>·</span> <Link href="/verifikasi-penjual">Verified Seller Pilot ↗</Link>{' '}
             <span aria-hidden>·</span> <Link href="/pinjol-ilegal">Direktori OJK ↗</Link>{' '}
             <span aria-hidden>·</span> <Link href="/modus">Ensiklopedia Modus ↗</Link>{' '}
-            <span aria-hidden>·</span> <Link href="/metodologi">Metodologi Skor ↗</Link>{' '}
             <span aria-hidden>·</span> <Link href="/radar">Radar Modus ↗</Link>{' '}
             <span aria-hidden>·</span> <Link href="/privacy">Privasi UU PDP ↗</Link>
           </p>

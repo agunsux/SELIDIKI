@@ -38,6 +38,8 @@ const VerifiedEntityService = require('../services/verifiedEntityService');
 const MobileBootstrapService = require('../services/mobileBootstrapService');
 const SocialSignalService = require('../services/socialSignalService');
 const MonthlyMaintenanceService = require('../services/monthlyMaintenanceService');
+const PreTransferCheckService = require('../services/preTransferCheckService');
+const VerifiedSellerService = require('../services/verifiedSellerService');
 const { isInternalSsrPublicRead } = require('../middleware/internalApiAuth');
 const { ValidationError } = require('../utils/errors');
 
@@ -143,6 +145,28 @@ const internalSyncLimiter = createLimiter(
   30,
   60 * 1000,
   'Terlalu banyak permintaan sinkronisasi internal.'
+);
+
+const preTransferLimiter = createLimiter(
+  'PRE_TRANSFER_RATE_LIMIT_MAX',
+  60,
+  60 * 1000,
+  'Terlalu banyak permintaan cek pra-transfer. Coba lagi dalam 1 menit.'
+);
+
+const sellerApplyLimiter = createLimiter(
+  'SELLER_APPLY_RATE_LIMIT_MAX',
+  10,
+  60 * 60 * 1000,
+  'Terlalu banyak pengajuan Verified Seller. Coba lagi dalam 1 jam.'
+);
+
+const sellerPublicLimiter = createLimiter(
+  'SELLER_PUBLIC_RATE_LIMIT_MAX',
+  120,
+  60 * 1000,
+  'Terlalu banyak permintaan profil penjual. Coba lagi dalam 1 menit.',
+  { skipInternalSsr: true }
 );
 
 const publicDailyQuotaGuard = QuotaGuardService.middleware('public_api');
@@ -289,10 +313,65 @@ router.post('/waitlist', publicWaitlistLimiter, publicDailyQuotaGuard, async (re
       email: body.email,
       planInterest: body.planInterest || body.plan,
       note: body.note || null,
+      deviceCount: body.deviceCount ?? body.device_count ?? null,
     });
     res.set('Cache-Control', 'no-store').status(result.created ? 201 : 200).json(result);
   } catch (err) {
     next(err);
+  }
+});
+
+/**
+ * POST /api/v1/check/pre-transfer
+ * Auth: Public (rate-limited + daily quota guard)
+ * Unified Indonesian pre-transfer shield: bank account + optional phone + sellerName + contextNote.
+ */
+router.post('/check/pre-transfer', preTransferLimiter, optionalAuth, publicDailyQuotaGuard, async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const result = await PreTransferCheckService.check({
+      bankCode: body.bankCode || body.bank_code || body.bank,
+      accountNumber: body.accountNumber ?? body.account_number ?? body.account,
+      phoneNumber: body.phoneNumber ?? body.phone_number ?? body.phone ?? null,
+      sellerName: body.sellerName ?? body.seller_name ?? null,
+      contextNote: body.contextNote ?? body.context_note ?? body.note ?? null,
+      actorId: req.user?.uid || req.user?.phoneHash || null,
+      queryId: req.headers['x-request-id'] || undefined,
+    });
+    return res.set('Cache-Control', 'no-store').status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/v1/public/sellers/:slug
+ * Auth: Public (rate-limited, cached 120s)
+ * Returns only verified sellers with 100% masked contact/account fields.
+ */
+router.get('/public/sellers/:slug', sellerPublicLimiter, async (req, res, next) => {
+  try {
+    const seller = await VerifiedSellerService.getPublicBySlug(req.params.slug);
+    return res
+      .set('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300')
+      .status(200)
+      .json(seller);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/v1/public/sellers/apply
+ * Auth: Public (rate-limited)
+ * Free pilot Verified Seller application — stores as pending, zero raw PII logged.
+ */
+router.post('/public/sellers/apply', sellerApplyLimiter, publicDailyQuotaGuard, async (req, res, next) => {
+  try {
+    const result = await VerifiedSellerService.apply(req.body || {});
+    return res.set('Cache-Control', 'no-store').status(201).json(result);
+  } catch (err) {
+    return next(err);
   }
 });
 
@@ -394,6 +473,34 @@ router.patch('/admin/merchants/:id/status', ...adminAuth, async (req, res, next)
   try {
     return res.set('Cache-Control', 'no-store').json(await MerchantService.moderate(req.params.id, req.body || {}));
   } catch (error) { return next(error); }
+});
+
+router.get('/admin/sellers', ...adminAuth, async (req, res, next) => {
+  try {
+    const items = await VerifiedSellerService.listForAdmin({
+      status: req.query.status || null,
+      limit: req.query.limit,
+    });
+    return res.set('Cache-Control', 'no-store').status(200).json({ items });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/admin/sellers/:id/status', ...adminAuth, async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const moderatorId = req.user?.uid || req.user?.phoneHash || 'admin';
+    const seller = await VerifiedSellerService.moderateStatus(req.params.id, {
+      status: body.status,
+      note: body.note || body.reason || '',
+      moderatorId,
+      notesPublic: body.notesPublic ?? body.notes_public,
+    });
+    return res.set('Cache-Control', 'no-store').status(200).json({ seller });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 router.get('/admin/reports', ...adminAuth, async (req, res, next) => {

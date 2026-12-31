@@ -7,9 +7,11 @@ const { v4: uuidv4 } = require('uuid');
 const sqliteDb = require('./sqliteDb');
 
 class WaitlistRepository {
-  async upsert({ emailHash, planInterest = 'pro_umkm', note = null }) {
+  async upsert({ emailHash, planInterest = 'pro_umkm', note = null, deviceCount = null }) {
     const db = await sqliteDb.ensureReady();
     const now = new Date().toISOString();
+    const safeDeviceCount =
+      Number.isInteger(deviceCount) && deviceCount >= 1 && deviceCount <= 20 ? deviceCount : null;
 
     const existing = await db('waitlist_entries').where({ email_hash: emailHash }).first();
     if (existing) {
@@ -17,6 +19,7 @@ class WaitlistRepository {
         .where({ id: existing.id })
         .update({
           plan_interest: planInterest,
+          device_count: safeDeviceCount !== null ? safeDeviceCount : existing.device_count ?? null,
           note: note ? String(note).slice(0, 300) : existing.note,
           updated_at: now,
         });
@@ -28,6 +31,7 @@ class WaitlistRepository {
       id: uuidv4(),
       email_hash: emailHash,
       plan_interest: planInterest,
+      device_count: safeDeviceCount,
       note: note ? String(note).slice(0, 300) : null,
       created_at: now,
       updated_at: now,
@@ -57,6 +61,7 @@ class WaitlistRepository {
       id: row.id,
       emailHash: row.email_hash,
       planInterest: row.plan_interest,
+      deviceCount: row.device_count ?? null,
       note: row.note || null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

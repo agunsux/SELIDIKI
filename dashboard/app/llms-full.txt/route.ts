@@ -47,6 +47,7 @@ export async function GET() {
       '- PhishTank Verified (Cisco Talos) & CERT.PL Warning List (NASK) — commercial-safe dengan atribusi.',
     ]),
     '- Real-Time URL Shield: SSRF-safe unshorten redirect resolver, RDAP domain age (`rdap.pandi.id` & `rdap.org`), dan adapter opsional Google Web Risk (advisory) / URLScan.io domain-only.',
+    '- Pre-Transaction & QRIS Inspector (v1.14): Parser EMVCo QRIS + verifier CRC-16/CCITT-FALSE 100% client-side di browser (0 upload gambar), Cek Pra-Transfer terpadu (`POST /api/v1/check/pre-transfer`), adapter validasi rekening netral, penjelasan 6 taktik rekayasa sosial + eskalasi resmi IASC OJK & CekRekening.id, serta Verified Seller Pilot Badge (`/verifikasi-penjual` & `/v/[slug]`).',
     '',
     '## 2. Metodologi Skor Risiko & Kepatuhan Hukum',
     '- **Risk Accumulation:** Skor akhir (0–100) berasal dari moderasi laporan terverifikasi, rilis resmi regulator OJK Satgas PASTI, serta pencocokan feed threat-intel.',

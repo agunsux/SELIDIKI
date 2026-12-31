@@ -19,6 +19,7 @@ const { threatIntelRepo } = require('../repositories');
 const EntityNormalizer = require('../utils/entityNormalizer');
 const EntityCheckService = require('./entityCheckService');
 const ScamAnalyzerService = require('./scamAnalyzerService');
+const SocialEngineeringService = require('./socialEngineeringService');
 const verifiedService = require('./verifiedEntityService');
 const liveVerifier = require('./liveUrlVerifierService');
 const urlShield = require('./urlShieldService');
@@ -449,6 +450,18 @@ class UniversalSearchService {
         }
         const sourceAttribution = Array.from(sourceAttributionMap.values());
 
+        const urlSignals = [
+          ...(localScan.signals || []),
+          ...shieldSignals,
+          ...(warning ? [{ code: 'BRAND_IMPERSONATION', weight: 80, explanation: warning }] : []),
+          ...(externalMatches.length ? [{ code: 'EXTERNAL_URL_REPUTATION', weight: 75, explanation: `Reputasi origin ditandai oleh ${externalMatches.join(', ')}. Jangan masukkan data rahasia.` }] : []),
+        ];
+        const urlSe = SocialEngineeringService.analyze({
+          text: raw,
+          signals: urlSignals,
+          riskScore: totalScore,
+        });
+
         return {
           queryId: resolvedQueryId,
           detectedType: 'URL_DOMAIN',
@@ -476,12 +489,10 @@ class UniversalSearchService {
             },
           },
           matches: formattedMatches,
-          signals: [
-            ...(localScan.signals || []),
-            ...shieldSignals,
-            ...(warning ? [{ code: 'BRAND_IMPERSONATION', weight: 80, explanation: warning }] : []),
-            ...(externalMatches.length ? [{ code: 'EXTERNAL_URL_REPUTATION', weight: 75, explanation: `Reputasi origin ditandai oleh ${externalMatches.join(', ')}. Jangan masukkan data rahasia.` }] : []),
-          ],
+          signals: urlSignals,
+          tactics: urlSe.tactics,
+          nextSteps: urlSe.nextSteps,
+          officialEscalationLinks: urlSe.officialEscalationLinks,
           extractedEntities: localScan.extractedEntities || [],
           sourceAttribution,
           dataFreshness: nowIso,
@@ -667,6 +678,12 @@ class UniversalSearchService {
       ),
     ];
 
+    const msgSe = SocialEngineeringService.analyze({
+      text: raw,
+      signals: analysis.signals || [],
+      riskScore: combinedScore,
+    });
+
     return {
       queryId: resolvedQueryId,
       detectedType: 'MESSAGE',
@@ -686,6 +703,9 @@ class UniversalSearchService {
       },
       matches,
       signals: analysis.signals || [],
+      tactics: msgSe.tactics,
+      nextSteps: msgSe.nextSteps,
+      officialEscalationLinks: msgSe.officialEscalationLinks,
       extractedEntities: analysis.extractedEntities || [],
       sourceAttribution,
       dataFreshness: nowIso,

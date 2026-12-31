@@ -17,6 +17,7 @@ class RadarService {
       topCategories: summary.topCategories,
       topSignals: summary.topSignals,
       topProvinces: summary.topProvinces,
+      weeklyTrends: summary.weeklyTrends,
       privacyNotice:
         'Seluruh angka pada Radar Modus merupakan statistik agregat anonim tanpa nomor telepon, rekening, atau data pribadi pengguna.',
     };

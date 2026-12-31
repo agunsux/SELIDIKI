@@ -1701,6 +1701,35 @@
               }
             }
           },
+          "tactics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "label", "explanation"],
+              "properties": {
+                "code": { "type": "string" },
+                "label": { "type": "string" },
+                "explanation": { "type": "string" }
+              }
+            }
+          },
+          "nextSteps": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "officialEscalationLinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "label", "url", "description"],
+              "properties": {
+                "id": { "type": "string" },
+                "label": { "type": "string" },
+                "url": { "type": "string" },
+                "description": { "type": "string" }
+              }
+            }
+          },
           "dataFreshness": {
             "type": "string",
             "format": "date-time"
@@ -2835,6 +2864,37 @@
                 "knownRiskLabel": {
                   "$ref": "#/components/schemas/RiskLabel"
                 }
+              }
+            }
+          },
+          "tactics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "label", "explanation"],
+              "properties": {
+                "code": { "type": "string" },
+                "label": { "type": "string" },
+                "explanation": { "type": "string" }
+              }
+            }
+          },
+          "nextSteps": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "officialEscalationLinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "label", "url", "description"],
+              "properties": {
+                "id": { "type": "string" },
+                "label": { "type": "string" },
+                "url": { "type": "string" },
+                "description": { "type": "string" }
               }
             }
           },

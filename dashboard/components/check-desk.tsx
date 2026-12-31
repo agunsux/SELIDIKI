@@ -25,8 +25,11 @@ import {
 } from '@/lib/pwa-install';
 import { takeQuickCheck } from '@/lib/quick-check';
 import { BankPicker } from './bank-picker';
+import { PreTransferPanel } from './pre-transfer-panel';
+import { QrisScannerPanel } from './qris-scanner-panel';
 import { RecentChecks } from './recent-checks';
 import { Bar, disputeNames, levels, RiskNotice, RiskSummary, stateClass } from './risk';
+import { SocialEngineeringCard } from './social-engineering-card';
 import { LookupExtras } from './support-tip-banner';
 
 const demos = [
@@ -69,6 +72,8 @@ type CheckDeskProps = {
   shareUrl?: string;
 };
 
+type DeskTab = QuickCheckMode | 'pretransfer' | 'qris';
+
 export function CheckDesk({
   initialQuery = '',
   initialMode = '',
@@ -76,7 +81,7 @@ export function CheckDesk({
   shareText = '',
   shareUrl = '',
 }: CheckDeskProps = {}) {
-  const [mode, setMode] = useState<QuickCheckMode>('auto');
+  const [mode, setMode] = useState<DeskTab>('auto');
   const [universalInput, setUniversalInput] = useState('');
   const [bankCode, setBankCode] = useState('BCA');
   const [accountNumber, setAccountNumber] = useState('');
@@ -141,7 +146,7 @@ export function CheckDesk({
     }
   }
 
-  async function runUniversal(rawQuery: string, usedMode: QuickCheckMode = mode) {
+  async function runUniversal(rawQuery: string, usedMode: QuickCheckMode = mode === 'qris' || mode === 'pretransfer' ? 'auto' : mode) {
     const clean = rawQuery.trim();
     if (!clean) return;
     setBusy(true);
@@ -235,6 +240,18 @@ export function CheckDesk({
         }
         if (draft.autoCheck) void checkEntity(draft.entity);
       }
+      return;
+    }
+
+    const normalizedInitialMode = initialMode.trim().toLowerCase();
+    if (normalizedInitialMode === 'qris' || normalizedInitialMode === 'qr') {
+      setMode('qris');
+      setShareBanner('');
+      return;
+    }
+    if (normalizedInitialMode === 'pretransfer' || normalizedInitialMode === 'pra-transfer') {
+      setMode('pretransfer');
+      setShareBanner('');
       return;
     }
 
@@ -414,7 +431,41 @@ export function CheckDesk({
           >
             Link / Pindai Teks Chat
           </button>
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={mode === 'pretransfer'}
+            onClick={() => {
+              setMode('pretransfer');
+              setError('');
+              setPasteStatus('');
+              setChecked(undefined);
+              setAnalysis(undefined);
+              setUniversalResult(undefined);
+            }}
+          >
+            Cek Pra-Transfer
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={mode === 'qris'}
+            onClick={() => {
+              setMode('qris');
+              setError('');
+              setPasteStatus('');
+              setChecked(undefined);
+              setAnalysis(undefined);
+              setUniversalResult(undefined);
+            }}
+          >
+            Scan QR / QRIS
+          </button>
         </div>
+
+        {mode === 'pretransfer' && <PreTransferPanel />}
+
+        {mode === 'qris' && <QrisScannerPanel />}
 
         {mode === 'auto' && (
           <form className="stack" onSubmit={submitAuto}>
@@ -724,6 +775,12 @@ export function CheckDesk({
             <h2>Indikasi dari isi pesan</h2>
           </div>
           <RiskSummary risk={analysis.result.risk} />
+          <SocialEngineeringCard
+            tactics={analysis.result.tactics}
+            nextSteps={analysis.result.nextSteps}
+            officialEscalationLinks={analysis.result.officialEscalationLinks}
+            showDisputeLink
+          />
           <LookupExtras result={analysis.result} />
           <div className="divider">
             <h3>Tanda yang terdeteksi</h3>
@@ -843,6 +900,12 @@ export function CheckDesk({
             </aside>
           )}
           <LookupExtras result={universalResult} />
+          <SocialEngineeringCard
+            tactics={universalResult.tactics}
+            nextSteps={universalResult.nextSteps}
+            officialEscalationLinks={universalResult.officialEscalationLinks}
+            showDisputeLink
+          />
           {universalResult.matches.length > 0 && (
             <div className="stack divider">
               <h3>Kecocokan Indikator ({universalResult.matches.length})</h3>

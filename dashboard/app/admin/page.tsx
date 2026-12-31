@@ -6,6 +6,7 @@ import { AdminUsersPanel } from '@/components/admin-users-panel';
 import { BlogLogin } from '@/components/blog-editor';
 import { Moderation } from '@/components/moderation';
 import { SellerModeration } from '@/components/seller-moderation';
+import { VerifiedSellerModeration } from '@/components/verified-seller-moderation';
 import { WhatsAppMonitor } from '@/components/whatsapp-monitor';
 import { getAdminIdentity } from '@/lib/admin-session';
 import { blogApi } from '@/lib/blog-api';
@@ -115,7 +116,7 @@ export default async function AdminPage() {
   const modusPagesCount = modusCatalog.length;
   const blogPublishedCount = blogSummary?.counts?.published ?? 0;
   const blogScheduledCount = blogSummary?.counts?.scheduled ?? 0;
-  const corePublicCount = 16;
+  const corePublicCount = 17;
   const totalSitemapUrls = corePublicCount + ojkPagesCount + modusPagesCount + blogPublishedCount;
   const indexNowConfigured = Boolean(process.env.INDEXNOW_KEY?.trim());
 
@@ -142,6 +143,7 @@ export default async function AdminPage() {
       </section>
 
       {admin.source === 'account' && <AdminPasswordCard />}
+      <VerifiedSellerModeration />
       <SellerModeration />
 
       <section className="stack" aria-label="Ringkasan sistem">

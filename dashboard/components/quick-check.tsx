@@ -17,6 +17,7 @@ import {
 import { BankPicker } from './bank-picker';
 import { RecentChecks } from './recent-checks';
 import { RiskNotice, RiskSummary, stateClass } from './risk';
+import { SocialEngineeringCard } from './social-engineering-card';
 import { LookupExtras } from './support-tip-banner';
 
 type SpeechRecognitionEventLike = {
@@ -640,6 +641,12 @@ export function QuickCheck({ stats = null, liveStatsReady = false }: QuickCheckP
             </aside>
           )}
           <LookupExtras result={result} />
+          <SocialEngineeringCard
+            tactics={result.tactics}
+            nextSteps={result.nextSteps}
+            officialEscalationLinks={result.officialEscalationLinks}
+            showDisputeLink
+          />
 
           {result.matches.length > 0 && (
             <div className="stack divider">

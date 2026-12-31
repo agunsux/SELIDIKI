@@ -58,6 +58,7 @@ module.exports = {
   liveUrlVerifierRepo: require('./LiveUrlVerifierRepository'),
   blogRepo,
   authRepo,
+  verifiedSellerRepo: require('./VerifiedSellerRepository'),
 
   // Preserved legacy/unified repositories
   phoneRepo,

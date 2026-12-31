@@ -23,6 +23,7 @@ const {
   buildDisplayMessage,
   getDisputeUrl,
 } = require('../utils/riskLabels');
+const SocialEngineeringService = require('./socialEngineeringService');
 const { ValidationError, UnprocessableEntityError } = require('../utils/errors');
 
 const MAX_TEXT_LENGTH = 10000;
@@ -81,6 +82,18 @@ const SCAM_RULES = [
       /\bdana\s+kaget\b.*\b(klik|klaim|transfer)\b/i,
     ],
     explanation: 'Terdeteksi pola klaim hadiah atau undian tidak terverifikasi yang sering digunakan dalam modus penipuan.',
+  },
+  {
+    code: 'PAID_TASK_COMMISSION_SCAM',
+    category: 'fake_investment',
+    weight: 25,
+    patterns: [
+      /\b(tugas\s+(berbayar|harian|online|like|subscribe|follow)|misi\s+(top\s*-?up|deposit|komisi))\b/i,
+      /\b(like\s*(?:&|dan|\/)\s*subscribe|komisi\s+(harian|instan|cair|besar)|gaji\s+harian)\b/i,
+      /\b(profit|untung|cuan)\s+(pasti|dijamin|tetap|instan|\d+%)\b/i,
+      /\b(investasi\s+titip\s+dana|robot\s+trading|gandakan\s+uang)\b/i,
+    ],
+    explanation: 'Terdeteksi pola tawaran komisi mudah, tugas like/subscribe berbayar, misi top-up, atau janji profit pasti yang umum dipakai dalam skema penipuan bertahap.',
   },
   {
     code: 'NON_ESCROW_DP_PRESSURE_COD_REFUSAL',
@@ -268,6 +281,11 @@ class ScamAnalyzerService {
     );
     const label = scoreToRiskLabel(totalScore);
     const displayMessage = buildDisplayMessage(label, 'NONE');
+    const seExplanation = SocialEngineeringService.analyze({
+      text: rawText,
+      signals,
+      riskScore: totalScore,
+    });
     const nowIso = new Date().toISOString();
 
     // Non-blocking append-only fraud signal logging (store text hash only, never raw PII text)
@@ -301,6 +319,9 @@ class ScamAnalyzerService {
         },
       },
       signals,
+      tactics: seExplanation.tactics,
+      nextSteps: seExplanation.nextSteps,
+      officialEscalationLinks: seExplanation.officialEscalationLinks,
       extractedEntities,
       dataFreshness: nowIso,
       actions: {

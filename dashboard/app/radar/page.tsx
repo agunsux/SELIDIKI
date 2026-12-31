@@ -70,6 +70,20 @@ export default async function RadarPage() {
   ]);
   const maxCat = Math.max(1, ...data.topCategories.map((c) => c.count));
   const maxSig = Math.max(1, ...data.topSignals.map((s) => s.count));
+  const weekly = data.weeklyTrends;
+  const maxDaily = weekly
+    ? Math.max(1, ...weekly.dailySeries.map((d) => d.reports + d.lookups + d.scans))
+    : 1;
+  const categoryModusLinks: Record<string, string> = {
+    apk_malware: '/modus/file-apk-undangan-kurir-tilang',
+    phishing: '/modus/phishing-mobile-banking-tarif-transfer',
+    fake_cs: '/modus/social-engineering-mengaku-keluarga-polisi-pajak',
+    illegal_loan: '/modus/pinjol-ilegal-teror-dc',
+    fake_investment: '/modus/investasi-bodong-trading-crypto-scam',
+    marketplace_scam: '/modus/penipuan-segitiga-jual-beli-rekening-mencurigakan',
+    dp_scam: '/modus/penipuan-segitiga-jual-beli-rekening-mencurigakan',
+    social_engineering: '/modus/pengambilalihan-whatsapp-otp-call-forwarding',
+  };
 
   const localTotal = publicStats?.by_scope?.indonesia_local.total ?? publicStats?.by_type.illegal_entity ?? 0;
   const globalTotal = publicStats?.by_scope?.global_threat_intel.total ?? publicStats?.by_type.url_domain ?? 0;
@@ -137,6 +151,51 @@ export default async function RadarPage() {
           </span>
         </article>
       </section>
+
+      {weekly && (
+        <section className="paper-card stack" aria-labelledby="radar-weekly-title">
+          <div className="inline" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <div>
+              <p className="eyebrow">Tren 7 Hari Terakhir · Agregat Anonim</p>
+              <h2 id="radar-weekly-title">Aktivitas &amp; Modus Mingguan</h2>
+            </div>
+            <Link href="/sanggah" className="text-link">Ajukan Sanggahan ↗</Link>
+          </div>
+
+          {weekly.hasLowVolume ? (
+            <p className="note" style={{ margin: 0 }}>
+              Volume 7 hari terakhir masih bertumbuh ({weekly.totalReports} laporan · {weekly.totalLookups} cek entitas · {weekly.totalScans} pindai teks). Grafik tren akan semakin informatif seiring masuknya laporan komunitas.
+            </p>
+          ) : (
+            <div className="stack">
+              {weekly.dailySeries.map((day) => {
+                const total = day.reports + day.lookups + day.scans;
+                return (
+                  <Bar
+                    key={day.date}
+                    name={`${day.date} (${day.reports} lapor · ${day.lookups} cek · ${day.scans} pindai)`}
+                    value={Math.round((total / maxDaily) * 100)}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          {weekly.byCategory.length > 0 && (
+            <div className="inline">
+              {weekly.byCategory.map((item) => {
+                const label = `${categories[item.category] || item.category}: ${item.count}`;
+                const href = categoryModusLinks[item.category] || '/modus';
+                return (
+                  <Link key={item.category} href={href} className="pill">
+                    {label} ↗
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="pair">
         <section className="paper-card stack" aria-labelledby="radar-cat-title">

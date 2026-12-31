@@ -5,20 +5,38 @@ import { api, errorText } from '@/lib/client';
 import type { WaitlistResult } from '@/lib/contracts';
 
 const PLANS = [
+  ['keluarga_tahunan', 'SELIDIKI Keluarga (Uji Minat Pre-Order)'],
+  ['pro_individu', 'Paket Pro Individu'],
+  ['verified_seller_pro', 'Verified Seller Pro'],
   ['pro_umkm', 'Paket Pro & Verified UMKM'],
   ['api_b2b', 'Integrasi API B2B & Fintech'],
   ['android_beta', 'Akses Awal Android Beta'],
 ] as const;
 
-const FIELD_PLANS = [['personal_early', 'Pribadi (Android/Web)'], ['family_early', 'SELIDIKI Keluarga (Lindungi HP Orang Tua)']] as const;
+const FIELD_PLANS = [
+  ['personal_early', 'Pribadi (Android/Web)'],
+  ['family_early', 'SELIDIKI Keluarga (Lindungi HP Orang Tua)'],
+  ['keluarga_tahunan', 'SELIDIKI Keluarga Tahunan (Uji Minat)'],
+] as const;
 
-export function WaitlistForm({ field = false }: { field?: boolean }) {
+export function WaitlistForm({
+  field = false,
+  defaultPlan,
+}: {
+  field?: boolean;
+  defaultPlan?: string;
+}) {
   const [email, setEmail] = useState('');
-  const [planInterest, setPlanInterest] = useState<string>(field ? 'personal_early' : 'pro_umkm');
+  const [planInterest, setPlanInterest] = useState<string>(
+    defaultPlan || (field ? 'personal_early' : 'keluarga_tahunan')
+  );
+  const [deviceCount, setDeviceCount] = useState('3');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<WaitlistResult>();
   const [error, setError] = useState('');
+
+  const showDeviceCount = planInterest === 'keluarga_tahunan' || planInterest === 'family_early';
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,9 +44,11 @@ export function WaitlistForm({ field = false }: { field?: boolean }) {
     setError('');
     setResult(undefined);
     try {
+      const parsedDevices = showDeviceCount ? Number.parseInt(deviceCount, 10) : undefined;
       const res = await api<WaitlistResult>('waitlist', 'POST', {
         email: email.trim(),
         planInterest,
+        deviceCount: parsedDevices && parsedDevices >= 1 && parsedDevices <= 20 ? parsedDevices : undefined,
         note: note.trim() || undefined,
       });
       setResult(res);
@@ -52,10 +72,10 @@ export function WaitlistForm({ field = false }: { field?: boolean }) {
       </div>
 
       <label className="field">
-        {field ? 'Email atau nomor WhatsApp (opsional)' : 'Alamat email'}
+        {field || planInterest === 'keluarga_tahunan' ? 'Email atau nomor WhatsApp (opsional)' : 'Alamat email'}
         <input
-          type={field ? 'text' : 'email'}
-          required={!field}
+          type={field || planInterest === 'keluarga_tahunan' ? 'text' : 'email'}
+          required={!field && planInterest !== 'keluarga_tahunan'}
           maxLength={254}
           autoComplete="email"
           value={email}
@@ -72,6 +92,19 @@ export function WaitlistForm({ field = false }: { field?: boolean }) {
           ))}
         </select>
       </label>
+
+      {showDeviceCount && (
+        <label className="field">
+          Perkiraan jumlah HP keluarga yang dilindungi (opsional)
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={deviceCount}
+            onChange={(e) => setDeviceCount(e.target.value)}
+          />
+        </label>
+      )}
 
       <label className="field">
         {field ? 'Fitur apa yang paling Anda butuhkan? (opsional)' : 'Catatan kebutuhan (opsional, jangan kirim data sensitif/OTP)'}

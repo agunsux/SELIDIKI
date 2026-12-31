@@ -1,7 +1,7 @@
 module.exports = [
   { ignores: ['coverage/**', 'data/**/db.sqlite*'] },
   {
-    files: ['services/verifiedEntityService.js', 'services/liveUrlVerifierService.js', 'services/urlShieldService.js', 'services/mobileBootstrapService.js'],
+    files: ['services/verifiedEntityService.js', 'services/liveUrlVerifierService.js', 'services/urlShieldService.js', 'services/mobileBootstrapService.js', 'services/socialEngineeringService.js', 'services/verifiedSellerService.js', 'services/preTransferCheckService.js'],
     rules: {
       'no-restricted-modules': ['error', { paths: ['knex', 'sqlite3', 'pg', 'firebase-admin', '../utils/db'], patterns: ['../db/**', '../providers/**', '../routes/**', '../repositories/**'] }],
     },

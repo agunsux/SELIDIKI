@@ -368,10 +368,15 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
       table.string('id', 64).primary();
       table.string('email_hash', 128).unique().notNullable();
       table.string('plan_interest', 64).notNullable().defaultTo('pro_umkm');
+      table.integer('device_count');
       table.text('note');
       table.string('created_at', 64).notNullable();
       table.string('updated_at', 64).notNullable();
       table.index(['plan_interest', 'created_at']);
+    });
+  } else if (!(await knex.schema.hasColumn('waitlist_entries', 'device_count'))) {
+    await alterTable('waitlist_entries', (table) => {
+      table.integer('device_count');
     });
   }
 
@@ -437,6 +442,32 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
     notes TEXT
   )`);
   await ensureObject('CREATE INDEX IF NOT EXISTS idx_monthly_maintenance_run_at ON monthly_maintenance_runs (run_at)');
+
+  // 20. Verified Sellers (v1.14 /v/[slug] Pilot Badge — zero raw PII / KTP / NIK)
+  await ensureObject(`CREATE TABLE IF NOT EXISTS verified_sellers (
+    id TEXT PRIMARY KEY NOT NULL,
+    slug TEXT UNIQUE NOT NULL,
+    business_name TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('umkm','jastip','gadget','otomotif','jasa','lainnya')),
+    city TEXT,
+    platform_links_json TEXT,
+    masked_phone TEXT NOT NULL,
+    phone_hmac TEXT NOT NULL,
+    bank_code TEXT NOT NULL,
+    masked_account TEXT NOT NULL,
+    account_hmac TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','verified','suspended','revoked')),
+    verification_tier TEXT NOT NULL DEFAULT 'pilot_basic' CHECK (verification_tier IN ('pilot_basic','verified_business')),
+    verified_at TEXT,
+    notes_public TEXT,
+    moderation_note TEXT,
+    applicant_contact_hash TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`);
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_verified_sellers_status ON verified_sellers (status, created_at)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_verified_sellers_account_hmac ON verified_sellers (account_hmac)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_verified_sellers_phone_hmac ON verified_sellers (phone_hmac)');
 
   await require('./blogSchema').ensureBlogSchema(knex, { readOnly });
   await require('./authSchema').ensureAuthSchema(knex, { readOnly });

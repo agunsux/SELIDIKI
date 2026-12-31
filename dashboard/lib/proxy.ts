@@ -7,7 +7,17 @@ const radarCache = { 'Cache-Control': 'public, s-maxage=60, stale-while-revalida
 export const proxyError = (status: number, error: string) => Response.json({ error }, { status, headers: noStore });
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const idPattern = /^(?:\d{1,15}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i;
-const consumer = new Set(['entity/check', 'scam/analyze', 'reports', 'disputes', 'waitlist', 'search/universal', 'merchants/apply']);
+const consumer = new Set([
+  'entity/check',
+  'scam/analyze',
+  'reports',
+  'disputes',
+  'waitlist',
+  'search/universal',
+  'merchants/apply',
+  'check/pre-transfer',
+  'public/sellers/apply',
+]);
 const MAX_BODY = 64 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const upstreamErrors: Record<number, string> = {
@@ -66,7 +76,11 @@ async function upstream(
 ) {
   const key = internalApiKey();
   const base = process.env.SELIDIKI_API_BASE_URL?.trim();
-  const publicReadOnly = method === 'GET' && (['openapi.json', 'radar', 'stats/public', 'public/config', 'public/banks'].includes(path) || path.startsWith('public/merchants/'));
+  const publicReadOnly =
+    method === 'GET' &&
+    (['openapi.json', 'radar', 'stats/public', 'public/config', 'public/banks'].includes(path) ||
+      path.startsWith('public/merchants/') ||
+      path.startsWith('public/sellers/'));
   if (!base || (!admin && !publicReadOnly && !key) || (useInternalAdminKey && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
   let origin: URL;
   try { origin = new URL(base); }
@@ -104,6 +118,11 @@ export function readMerchant(slug: string, bearer?: string) {
   return upstream(`public/merchants/${slug}`, 'GET', false, bearer);
 }
 
+export function readVerifiedSeller(slug: string) {
+  if (slug.length > 64 || !slugPattern.test(slug)) return proxyError(404, 'TIDAK_DITEMUKAN');
+  return upstream(`public/sellers/${slug}`, 'GET', false, undefined, undefined, undefined, radarCache);
+}
+
 export function readPublicConfig() { return upstream('public/config', 'GET', false); }
 
 export async function readRadarSummary() {
@@ -134,10 +153,15 @@ export async function dispatch(req: Request, segments: string[]) {
     return topic.length <= 100 && slugPattern.test(topic) ? upstream(`merchants/${topic}`, 'GET', false, bearer, undefined, clientIp) : proxyError(404, 'TIDAK_DITEMUKAN');
   }
   if (method === 'GET' && segments.length === 2 && first === 'public' && ['config', 'banks'].includes(topic)) return upstream(`public/${topic}`, 'GET', false, undefined, undefined, clientIp);
-  const queue = admin && (topic === 'reports' || topic === 'disputes' || topic === 'merchants');
+  if (method === 'GET' && segments.length === 3 && first === 'public' && topic === 'sellers') {
+    return id && id.length <= 64 && slugPattern.test(id)
+      ? upstream(`public/sellers/${id}`, 'GET', false, undefined, undefined, clientIp, radarCache)
+      : proxyError(404, 'TIDAK_DITEMUKAN');
+  }
+  const queue = admin && (topic === 'reports' || topic === 'disputes' || topic === 'merchants' || topic === 'sellers');
   const readQueue = method === 'GET' && queue && segments.length === 2;
   const readAdminData = method === 'GET' && admin && segments.length === 2 && (topic === 'metrics' || topic === 'api-keys');
-  const patchQueue = method === 'PATCH' && admin && idPattern.test(id || '') && ((['reports', 'disputes', 'api-keys'].includes(topic) && segments.length === 3) || (topic === 'merchants' && segments.length === 4 && segments[3] === 'status'));
+  const patchQueue = method === 'PATCH' && admin && idPattern.test(id || '') && ((['reports', 'disputes', 'api-keys'].includes(topic) && segments.length === 3) || ((topic === 'merchants' || topic === 'sellers') && segments.length === 4 && segments[3] === 'status'));
   const write = method === 'POST' && (consumer.has(segments.join('/')) || (admin && segments.length === 2 && (topic === 'merchants' || topic === 'api-keys')));
   if (!readQueue && !readAdminData && !patchQueue && !write) return proxyError(404, 'TIDAK_DITEMUKAN');
   let useInternalAdminKey = false;

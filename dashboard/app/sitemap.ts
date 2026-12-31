@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}/sanggah`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${origin}/pricing`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${origin}/verify`, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${origin}/verifikasi-penjual`, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${origin}/developers`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${origin}/privacy`, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${origin}/hapus-akun`, changeFrequency: 'monthly', priority: 0.5 },

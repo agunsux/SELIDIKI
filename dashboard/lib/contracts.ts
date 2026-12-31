@@ -22,7 +22,96 @@ export type CheckResult = MerchantLookup & {
   disputeStatus: DisputeStatus;
 };
 export type Extracted = { type: EntityType; bankCode: string | null; maskedDisplay: string; knownRiskScore: number };
-export type Analysis = { risk: Risk; signals: { code: string; weight: number; explanation: string }[]; extractedEntities: Extracted[] };
+export type SocialEngineeringTactic = {
+  code: string;
+  label: string;
+  explanation: string;
+};
+export type OfficialEscalationLink = {
+  id: string;
+  label: string;
+  url: string;
+  description: string;
+};
+export type Analysis = {
+  risk: Risk;
+  signals: { code: string; weight: number; explanation: string }[];
+  tactics?: SocialEngineeringTactic[];
+  nextSteps?: string[];
+  officialEscalationLinks?: OfficialEscalationLink[];
+  extractedEntities: Extracted[];
+};
+export type AccountValidationResult = {
+  status: string;
+  configured: boolean;
+  provider: string | null;
+  accountHolderName: string | null;
+  nameValidated: boolean;
+  accountNameMatch: 'match' | 'partial' | 'mismatch' | null;
+  cached: boolean;
+  neutralNote: string;
+};
+export type VerifiedSellerPublic = {
+  slug: string;
+  businessName: string;
+  category: string;
+  categoryLabel: string;
+  city: string | null;
+  platformLinks: string[];
+  maskedPhone: string;
+  bankCode: string;
+  maskedAccount: string;
+  status: 'pending' | 'verified' | 'suspended' | 'revoked';
+  verificationTier: 'pilot_basic' | 'verified_business';
+  verificationLabel: string;
+  verifiedAt: string | null;
+  notesPublic: string | null;
+  profileUrl: string;
+  disclaimer: string;
+};
+export type PreTransferResult = {
+  queryId: string;
+  checkedAt: string;
+  risk: Risk;
+  bankAccount: {
+    bankCode: string;
+    maskedDisplay: string;
+    riskScore: number;
+    riskLabel: RiskLabel;
+    velocity: CheckResult['velocity'];
+    confidence: CheckResult['confidence'];
+    disputeStatus: DisputeStatus;
+  };
+  phone: {
+    maskedDisplay: string;
+    riskScore: number;
+    riskLabel: RiskLabel;
+    velocity: CheckResult['velocity'];
+    confidence: CheckResult['confidence'];
+    disputeStatus: DisputeStatus;
+  } | null;
+  accountValidation: AccountValidationResult;
+  verifiedSeller: {
+    slug: string;
+    businessName: string;
+    category: string;
+    categoryLabel: string;
+    city: string | null;
+    verificationTier: string;
+    verifiedAt: string | null;
+    maskedPhone: string;
+    bankCode: string;
+    maskedAccount: string;
+    profileUrl: string;
+  } | null;
+  legacyMerchant: VerifiedMerchant | null;
+  contextSignals: { code: string; weight: number; explanation: string }[];
+  tactics: SocialEngineeringTactic[];
+  nextSteps: string[];
+  officialEscalationLinks: OfficialEscalationLink[];
+  actions: { canReport: boolean; disputeUrl: string };
+  disclaimer: string;
+};
 export type Merchant = {
   slug: string; name: string; category: string; city: string | null; verified: boolean; status: string; risk: Pick<Risk, 'score' | 'label'>;
   officialChannels: { phoneMasked: string | null; bankCode: string | null; bankName: string | null; accountMasked: string | null };
@@ -43,6 +132,19 @@ export type RadarSummary = {
   topCategories: { category: string; count: number }[];
   topSignals: { signalType: string; count: number }[];
   topProvinces: { province: string; count: number }[];
+  weeklyTrends?: {
+    windowDays: number;
+    since: string;
+    totalReports: number;
+    totalLookups: number;
+    totalScans: number;
+    totalActivity: number;
+    hasLowVolume: boolean;
+    byCategory: { category: string; count: number }[];
+    byEntityType: { entityType: string; count: number }[];
+    bySignal: { signalType: string; count: number }[];
+    dailySeries: { date: string; reports: number; lookups: number; scans: number }[];
+  };
   privacyNotice: string;
 };
 export type WaitlistResult = {
@@ -161,6 +263,9 @@ export type UniversalSearchResult = MerchantLookup & {
   risk: Risk;
   matches: UniversalSearchMatch[];
   signals: { code: string; weight: number; explanation: string }[];
+  tactics?: SocialEngineeringTactic[];
+  nextSteps?: string[];
+  officialEscalationLinks?: OfficialEscalationLink[];
   extractedEntities: Extracted[];
   sourceAttribution: { source: string; label: string; sourceType: string; externalRef?: string | null }[];
   disputeStatus?: DisputeStatus;
