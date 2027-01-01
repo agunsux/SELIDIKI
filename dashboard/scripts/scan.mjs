@@ -7,8 +7,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const sources = ['app', 'components', 'lib'];
 const forbidden = new RegExp(`\\b${['PEN', 'IPU'].join('')}\\b|${['CONFIRMED', 'SCAMMER'].join('_')}`, 'gi');
 const secret = ['SELIDIKI', 'INTERNAL', 'API', 'KEY'].join('_');
-// Only NEXT_PUBLIC_WA_BOT_NUMBER (public WhatsApp bot phone CTA) is explicitly allowlisted.
-const ALLOWED_PUBLIC_ENVS = new Set(['NEXT_PUBLIC_WA_BOT_NUMBER']);
+// Only NEXT_PUBLIC_WA_BOT_NUMBER and NEXT_PUBLIC_TELEGRAM_BOT_USERNAME (public bot CTAs) are allowlisted.
+const ALLOWED_PUBLIC_ENVS = new Set(['NEXT_PUBLIC_WA_BOT_NUMBER', 'NEXT_PUBLIC_TELEGRAM_BOT_USERNAME']);
 const publicEnvPattern = /\bNEXT_PUBLIC_[A-Z0-9_]+\b/gi;
 const canary = process.env[secret]?.trim();
 const geminiCanary = process.env.GEMINI_API_KEY?.trim();

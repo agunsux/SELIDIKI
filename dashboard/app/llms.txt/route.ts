@@ -34,6 +34,8 @@ export async function GET() {
     '',
     '## Rujukan Utama',
     `- [Alat Pemeriksaan Universal, Cek Pra-Transfer & QR/QRIS Inspector](${origin}/check): Cek nomor telepon, rekening bank BI-FAST, kombinasi pra-transfer, pindai QR/QRIS 100% lokal di browser, tautan, file .APK, entitas OJK, atau teks chat dengan penjelasan taktik rekayasa sosial.`,
+    `- [Direktori Laporan Scam Terkurasi (Tersamar UU PDP)](${origin}/laporan-terbaru): Daftar filterable laporan terverifikasi moderasi & rilis resmi regulator (Rekening Bank, WhatsApp/HP, Link/Domain, Entitas Ilegal OJK/Bappebti) dengan format tersamar aman UU PDP, pencarian hash HMAC-SHA256, dan tombol Ajukan Sanggahan.`,
+    `- [Kanal Gratis Web PWA & Telegram Bot Rp 0]: Seluruh pengecekan tersedia gratis melalui Web PWA (${origin}/check) dan Telegram Bot webhook Rp 0 tanpa kuota 1.000 pesan per bulan.`,
     `- [Verified Seller Pilot Badge](${origin}/verifikasi-penjual): Pendaftaran gratis lencana verifikasi penjual online non-rekber dengan halaman publik /v/[slug], QR Code lokal, dan data tersamar UU PDP.`,
     `- [Direktori Pinjol & Investasi Ilegal OJK Satgas PASTI](${origin}/pinjol-ilegal): Daftar resmi entitas tidak berizin (${ojk?.total ?? 80} entitas terkurasi).`,
     `- [Ensiklopedia Modus Penipuan Indonesia](${origin}/modus): Panduan ${modusCatalog.length} pola modus teratas beserta tanda bahaya & langkah darurat.`,

@@ -286,6 +286,7 @@ export default async function RadarPage() {
         <p>{data.privacyNotice}</p>
         <div className="form-actions" style={{ marginTop: '0.65rem' }}>
           <Link className="btn" href="/check">Cek Nomor / Pesan Sekarang</Link>
+          <Link className="btn secondary" href="/laporan-terbaru">Direktori Laporan Terbaru</Link>
           <Link className="btn secondary" href="/pinjol-ilegal">Direktori Pinjol Ilegal OJK</Link>
           <Link className="btn secondary" href="/pinjol-legal">Direktori Pindar Berizin OJK</Link>
           <Link className="btn secondary" href="/modus">Baca Panduan Modus</Link>

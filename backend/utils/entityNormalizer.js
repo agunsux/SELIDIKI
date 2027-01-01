@@ -418,6 +418,39 @@ function normalizeEntity({ type, entityType, value, bankCode } = {}) {
 }
 
 /**
+ * Format a safe public directory mask (UU PDP No. 27/2022).
+ * PHONE -> "0812-••••-8890", BANK_ACCOUNT -> "BCA •••• 4821", URL_DOMAIN/ILLEGAL_ENTITY -> safe non-PII display.
+ */
+function formatDirectoryMask(entityType, valueOrMasked, bankCode = null) {
+  const type = String(entityType || '').toUpperCase();
+  const raw = String(valueOrMasked || '').trim();
+  if (type === 'PHONE') {
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length >= 8) {
+      const local = digits.startsWith('62') ? `0${digits.slice(2)}` : digits.startsWith('0') ? digits : `0${digits}`;
+      return `${local.slice(0, 4)}-••••-${local.slice(-4)}`;
+    }
+    const last4 = raw.replace(/[^0-9]/g, '').slice(-4);
+    if (raw.startsWith('+62') && last4.length === 4) {
+      const prefix = raw.slice(3, 6).replace(/[^0-9]/g, '');
+      return `0${prefix || '8xx'}-••••-${last4}`;
+    }
+    return last4 ? `08xx-••••-${last4}` : '08xx-••••-••••';
+  }
+  if (type === 'BANK_ACCOUNT') {
+    const resolvedBank = String(bankCode || raw.split(/[\s:]+/)[0] || 'BANK').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'BANK';
+    const digits = raw.replace(/\D/g, '');
+    const last4 = digits.slice(-4);
+    return last4 ? `${resolvedBank} •••• ${last4}` : `${resolvedBank} ••••`;
+  }
+  // URL_DOMAIN / ILLEGAL_ENTITY: defensively strip any accidental 10+ digit phone/account runs
+  return raw
+    .replace(/(?:\+62|62|0)8\d{7,12}/g, '[tersamar]')
+    .replace(/\b\d{10,20}\b/g, '[tersamar]')
+    .slice(0, 180);
+}
+
+/**
  * Redact raw PII (phone numbers and long account numbers) from log metadata objects.
  * @param {any} input
  * @returns {any}
@@ -461,6 +494,7 @@ module.exports = {
   computeScopedHash,
   maskPhone,
   maskBankAccount,
+  formatDirectoryMask,
   redactForLogs,
   getHmacSecret,
 };

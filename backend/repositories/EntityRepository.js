@@ -24,12 +24,22 @@ class EntityRepository {
     lookupHash,
     bankCode = null,
     maskedDisplay,
+    maskedValue = null,
+    caseGroupId = null,
     accountHolderName = null,
     nameValidated = false,
   }, trx = null) {
     const db = trx || (await sqliteDb.ensureReady());
     const existing = await db('entities').where({ lookup_hash: lookupHash }).first();
     if (existing) {
+      const patch = {};
+      if (maskedValue && !existing.masked_value) patch.masked_value = maskedValue;
+      if (caseGroupId && !existing.case_group_id) patch.case_group_id = caseGroupId;
+      if (Object.keys(patch).length > 0) {
+        patch.updated_at = new Date().toISOString();
+        await db('entities').where({ id: existing.id }).update(patch);
+        return this._mapEntity({ ...existing, ...patch });
+      }
       return this._mapEntity(existing);
     }
 
@@ -40,11 +50,14 @@ class EntityRepository {
       lookup_hash: lookupHash,
       bank_code: bankCode || null,
       masked_display: maskedDisplay,
+      masked_value: maskedValue || maskedDisplay,
+      case_group_id: caseGroupId || null,
       account_holder_name: accountHolderName || null,
       name_validated: nameValidated ? 1 : 0,
       risk_score: 0,
       approved_reports_count: 0,
       primary_category: null,
+      moderation_status: 'pending',
       first_reported_at: null,
       last_reported_at: null,
       created_at: now,
@@ -115,11 +128,21 @@ class EntityRepository {
       if (metadata.incrementApprovedReports) {
         updateFields.approved_reports_count = (Number(entity.approved_reports_count) || 0) + 1;
         updateFields.last_reported_at = metadata.reportedAt || now;
+        updateFields.moderation_status = 'approved';
         if (!entity.first_reported_at) {
           updateFields.first_reported_at = metadata.reportedAt || now;
         }
         if (metadata.category) {
           updateFields.primary_category = metadata.category;
+        }
+        if (metadata.maskedValue) {
+          updateFields.masked_value = metadata.maskedValue;
+        }
+        if (metadata.caseGroupId && !entity.case_group_id) {
+          updateFields.case_group_id = metadata.caseGroupId;
+        }
+        if (metadata.curatedLabel) {
+          updateFields.curated_label = metadata.curatedLabel;
         }
       }
 
@@ -186,6 +209,10 @@ class EntityRepository {
       lookupHash: row.lookup_hash,
       bankCode: row.bank_code || null,
       maskedDisplay: row.masked_display,
+      maskedValue: row.masked_value || row.masked_display,
+      caseGroupId: row.case_group_id || null,
+      moderationStatus: row.moderation_status || 'pending',
+      curatedLabel: row.curated_label || null,
       accountHolderName: row.account_holder_name || null,
       nameValidated: Boolean(row.name_validated),
       riskScore: Number(row.risk_score) || 0,

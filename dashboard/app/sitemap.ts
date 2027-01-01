@@ -12,6 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const coreRoutes: MetadataRoute.Sitemap = [
     { url: `${origin}`, changeFrequency: 'daily', priority: 1.0 },
     { url: `${origin}/check`, changeFrequency: 'daily', priority: 0.95 },
+    { url: `${origin}/laporan-terbaru`, changeFrequency: 'daily', priority: 0.95 },
     { url: `${origin}/pinjol-ilegal`, changeFrequency: 'daily', priority: 0.95 },
     { url: `${origin}/pinjol-legal`, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${origin}/modus`, changeFrequency: 'weekly', priority: 0.9 },

@@ -46,6 +46,19 @@ function getChannelMonthlyLimit(channel) {
 }
 
 /**
+ * Global Meta 2026 safety cap across ALL WhatsApp senders combined.
+ * Hard-clamped to <= 950 so Meta's 1,000 free monthly service messages are never exceeded.
+ */
+function getWhatsAppGlobalHardCap(env = process.env) {
+  const raw = env.WHATSAPP_GLOBAL_MONTHLY_LIMIT;
+  if (raw !== undefined && String(raw).trim() !== '') {
+    return Math.min(parsePositiveInt(raw, 950), 950);
+  }
+  const freeLimit = parsePositiveInt(env.WHATSAPP_FREE_MONTHLY_LIMIT, 950);
+  return freeLimit >= 100 ? Math.min(freeLimit, 950) : 950;
+}
+
+/**
  * Detect whether a single short user message is a direct bank/e-wallet or phone lookup.
  * Returns null if the message should be routed to free-form scam text analysis.
  * @param {string} trimmedText
@@ -99,8 +112,24 @@ class BotAssistantService {
     return EntityNormalizer.computeScopedHash(normalizedChannel, String(senderId));
   }
 
-  static reserveWhatsAppSend(senderId, now = new Date()) {
-    return botRepo.reserveWhatsAppSend({ senderHash: this.computeSenderHash('WHATSAPP', senderId), billingPeriod: ApiKeyService.getCurrentBillingPeriod(now), now });
+  static getWhatsAppGlobalHardCap(env = process.env) {
+    return getWhatsAppGlobalHardCap(env);
+  }
+
+  static async reserveWhatsAppSend(senderId, now = new Date()) {
+    const hardCap = getWhatsAppGlobalHardCap();
+    const senderHash = this.computeSenderHash('WHATSAPP', senderId);
+    const billingPeriod = ApiKeyService.getCurrentBillingPeriod(now);
+    const reserved = await botRepo.reserveWhatsAppSend({ senderHash, billingPeriod, now, hardCap });
+    if (!reserved) {
+      await botRepo.recordUsage({
+        channel: 'WHATSAPP',
+        senderHash,
+        actionType: 'QUOTA_HARD_CAP_REACHED',
+        billingPeriod,
+      });
+    }
+    return reserved;
   }
 
   /**
@@ -231,9 +260,73 @@ class BotAssistantService {
     const actorId = `bot:${normalizedChannel}:${senderHash}`;
     if (isWhatsApp) {
       const query = trimmed.slice(0, MAX_SCAN_TEXT_LENGTH);
+      const hardCap = getWhatsAppGlobalHardCap();
+      const softCapThreshold = Math.floor(hardCap * 0.8);
+      const globalUsed = await botRepo.countGlobalWhatsAppSends(now);
+      const softCapReached = globalUsed >= softCapThreshold;
+      const telegramUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || '';
+
+      // Hard cap guard: stop outbound API sends before hitting Meta's Rp 356,65/msg tier
+      if (globalUsed >= hardCap) {
+        await botRepo.recordUsage({
+          channel: normalizedChannel,
+          senderHash,
+          actionType: 'QUOTA_HARD_CAP_REACHED',
+          billingPeriod,
+        });
+        return {
+          handled: true,
+          duplicate: false,
+          actionType: 'QUOTA_HARD_CAP_REACHED',
+          replyText: null,
+        };
+      }
+
+      // Meta 2026 & UU PDP guard: never persist or echo NIK/KTP/card numbers
+      if (WhatsAppReply.detectSensitivePersonalData(query)) {
+        await botRepo.recordUsage({
+          channel: normalizedChannel,
+          senderHash,
+          actionType: 'SENSITIVE_BLOCKED',
+          billingPeriod,
+        });
+        return {
+          handled: true,
+          duplicate: false,
+          actionType: 'SENSITIVE_BLOCKED',
+          replyText: WhatsAppReply.withSoftCapFooter(WhatsAppReply.sensitiveDataReply(), {
+            softCapReached,
+            telegramUsername,
+          }),
+        };
+      }
+
+      // Meta Pasal 4.7 scope guard: polite refusal for general-purpose AI requests
+      if (WhatsAppReply.isOffTopicMeta47(query)) {
+        await botRepo.recordUsage({
+          channel: normalizedChannel,
+          senderHash,
+          actionType: 'OUT_OF_SCOPE',
+          billingPeriod,
+        });
+        return {
+          handled: true,
+          duplicate: false,
+          actionType: 'OUT_OF_SCOPE',
+          replyText: WhatsAppReply.withSoftCapFooter(WhatsAppReply.offTopicReply(), {
+            softCapReached,
+            telegramUsername,
+          }),
+        };
+      }
+
       const reporting = /^lapor(?:\s|$)/i.test(query);
       const actionType = reporting ? 'REPORT' : classifyDirectQuery(query) ? 'ENTITY_CHECK' : 'SCAM_ANALYZE';
-      const replyText = reporting ? await WhatsAppReply.report(query, senderHash) : await WhatsAppReply.lookup(query, actorId);
+      const rawReply = reporting ? await WhatsAppReply.report(query, senderHash) : await WhatsAppReply.lookup(query, actorId);
+      const replyText = WhatsAppReply.withSoftCapFooter(rawReply, {
+        softCapReached,
+        telegramUsername,
+      });
       await botRepo.recordUsage({ channel: normalizedChannel, senderHash, actionType, billingPeriod });
       return { handled: true, duplicate: false, actionType, replyText };
     }

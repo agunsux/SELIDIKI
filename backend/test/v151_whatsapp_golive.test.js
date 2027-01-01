@@ -163,9 +163,9 @@ test('LAPOR saves only hashes and category, deduplicates, and monitor requires i
 
 test('reserves final free slot atomically, counts help, and never sends past the cap', async () => {
   const row = { channel: 'WHATSAPP', sender_hash: 'existing', action_type: 'SEND_RESERVED', billing_period: 'test', created_at: new Date().toISOString() };
-  await db.batchInsert('bot_usage_logs', Array.from({ length: 999 }, () => row), 100);
+  await db.batchInsert('bot_usage_logs', Array.from({ length: 949 }, () => row), 100);
   expect((await send(payload([received('last', 'MENU'), received('over', 'HALO')]))).status).toBe(200);
   await queue.drain();
   expect(graph).toHaveBeenCalledTimes(1);
-  expect((await db('bot_usage_logs').where({ action_type: 'SEND_RESERVED' }).count('* as total').first()).total).toBe(1000);
+  expect((await db('bot_usage_logs').where({ action_type: 'SEND_RESERVED' }).count('* as total').first()).total).toBe(950);
 });

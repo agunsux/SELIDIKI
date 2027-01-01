@@ -40,7 +40,7 @@ const TACTIC_DEFINITIONS = Object.freeze([
   {
     code: 'CREDENTIAL_REQUEST',
     label: 'Permintaan Kredensial Sensitif',
-    signalCodes: ['OTP_PIN_REQUEST'],
+    signalCodes: ['OTP_PIN_REQUEST', 'CORPORATE_BANKING_OTP_PHISHING'],
     patterns: [
       /\bkode\s*otp\b/i,
       /\botp\b/i,
@@ -48,20 +48,22 @@ const TACTIC_DEFINITIONS = Object.freeze([
       /\b(cvv|cvc)\b/i,
       /\b(kode\s+)?(verifikasi|rahasia|password|kata\s+sandi)\s*(wa|whatsapp|akun|bank|login)?\b/i,
       /\b(call\s*forwarding|alihkan\s+panggilan|\*\*21\*|\*21\*|##002#)\b/i,
+      /\b(keybca\s*bisnis|token\s*bisnis|corporate\s*banking|appli\s*[12]|respon\s*token)\b/i,
     ],
     explanation:
-      'Ada permintaan OTP, PIN, CVV, kode verifikasi WhatsApp, atau pengalihan panggilan. Bank, dompet digital, dan instansi resmi tidak pernah meminta data rahasia tersebut.',
+      'Ada permintaan OTP, PIN, CVV, kode verifikasi WhatsApp, token corporate banking, atau pengalihan panggilan. Bank, dompet digital, dan instansi resmi tidak pernah meminta data rahasia tersebut.',
   },
   {
     code: 'AUTHORITY_IMPERSONATION',
     label: 'Pencatutan Otoritas / Kloning Merek',
-    signalCodes: ['BRAND_IMPERSONATION', 'PHISHING_LINK', 'THREAT_INTEL_URL_MATCH'],
+    signalCodes: ['BRAND_IMPERSONATION', 'PHISHING_LINK', 'THREAT_INTEL_URL_MATCH', 'FAKE_OJK_PROCESSING_CLAIM'],
     patterns: [
       /\b(cs\s+resmi|pihak\s+bank|petugas\s+ojk|satgas|polisi|polda|djp|pajak|bea\s*cukai|kurir|ekspedisi|admin\s+resmi|kementerian|komdigi|kominfo)\b/i,
       /\b(surat\s+panggilan|tunggakan\s+pajak|paket\s+tertahan|pembekuan\s+rekening)\b/i,
+      /\bizin\s+ojk\s+(?:sedang|dalam)\s+(?:di)?proses\b/i,
     ],
     explanation:
-      'Pesan mencatut nama institusi resmi (bank, OJK, polisi, pajak, atau kurir) untuk membangun rasa percaya palsu dan mengarahkan Anda ke kontak atau tautan tidak resmi.',
+      'Pesan mencatut nama institusi resmi (bank, OJK, polisi, pajak, atau kurir) atau mengklaim izin OJK sedang diproses untuk membangun rasa percaya palsu.',
   },
   {
     code: 'MALICIOUS_ATTACHMENT',
@@ -82,16 +84,23 @@ const TACTIC_DEFINITIONS = Object.freeze([
   {
     code: 'TOO_GOOD_TO_BE_TRUE',
     label: 'Iming-iming Komisi / Tugas Berbayar / Investasi Instan',
-    signalCodes: ['FAKE_PRIZE', 'PAID_TASK_COMMISSION_SCAM'],
+    signalCodes: [
+      'FAKE_PRIZE',
+      'PAID_TASK_COMMISSION_SCAM',
+      'TASK_DRAMA_WALK_TO_EARN',
+      'FAKE_IPO_SHARE_ALLOCATION',
+      'FAKE_COOP_SHARIA_FIXED_RETURN',
+    ],
     patterns: [
       /\b(tugas\s+(berbayar|harian|online|like|subscribe|follow)|misi\s+(top\s*-?up|deposit|komisi))\b/i,
       /\b(like\s*(?:&|dan|\/)\s*subscribe|komisi\s+(harian|instan|cair|besar)|gaji\s+harian)\b/i,
       /\b(profit|untung|cuan)\s+(pasti|dijamin|tetap|instan|\d+%)\b/i,
       /\b(investasi\s+titip\s+dana|robot\s+trading|gandakan\s+uang)\b/i,
       /\b(selamat\s+(anda\s+)?(menang|terpilih|mendapatkan)|pemenang\s+(undian|hadiah|giveaway)|klaim\s+hadiah|dana\s+kaget)\b/i,
+      /\b(drama\s+china|dracin|walk[\s\-]*to[\s\-]*earn|tebak\s+gambar|alokasi\s+saham|ipo\s+eksklusif)\b/i,
     ],
     explanation:
-      'Menjanjikan hadiah, komisi mudah (like/subscribe/misi top-up), atau keuntungan pasti tanpa risiko. Pola ini umum berujung pada permintaan deposit bertahap yang sulit ditarik kembali.',
+      'Menjanjikan hadiah, komisi mudah (like/subscribe/dracin/walk-to-earn), alokasi IPO fiktif, atau keuntungan pasti (mis. 20%–35%/10–15 hari). Pola ini umum berujung pada deposit bertahap yang sulit ditarik kembali.',
   },
   {
     code: 'NON_ESCROW_REDIRECT',

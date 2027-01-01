@@ -79,6 +79,7 @@ async function upstream(
   const publicReadOnly =
     method === 'GET' &&
     (['openapi.json', 'radar', 'stats/public', 'public/config', 'public/banks'].includes(path) ||
+      path.startsWith('public/scam-directory') ||
       path.startsWith('public/merchants/') ||
       path.startsWith('public/sellers/'));
   if (!base || (!admin && !publicReadOnly && !key) || (useInternalAdminKey && !key)) return proxyError(503, 'LAYANAN_BELUM_SIAP');
@@ -133,6 +134,15 @@ export async function readPublicStats() {
   return upstream('stats/public', 'GET', false, undefined, undefined, undefined, radarCache);
 }
 
+export async function readScamDirectory(params: Record<string, string | number | undefined> = {}) {
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && String(v).trim() !== '') query.set(k, String(v).trim());
+  }
+  const suffix = query.size ? `?${query}` : '';
+  return upstream(`public/scam-directory${suffix}`, 'GET', false, undefined, undefined, undefined, radarCache);
+}
+
 export async function readAdminMetrics() {
   if (!(await hasAdminSession())) return proxyError(401, 'MASUK_DIPERLUKAN');
   const sessionToken = await getSessionCookieValue();
@@ -153,6 +163,15 @@ export async function dispatch(req: Request, segments: string[]) {
     return topic.length <= 100 && slugPattern.test(topic) ? upstream(`merchants/${topic}`, 'GET', false, bearer, undefined, clientIp) : proxyError(404, 'TIDAK_DITEMUKAN');
   }
   if (method === 'GET' && segments.length === 2 && first === 'public' && ['config', 'banks'].includes(topic)) return upstream(`public/${topic}`, 'GET', false, undefined, undefined, clientIp);
+  if (method === 'GET' && segments.length === 2 && first === 'public' && topic === 'scam-directory') {
+    const allowed = new URLSearchParams();
+    const given = new URL(req.url).searchParams;
+    for (const key of ['type', 'category', 'q', 'limit', 'offset']) {
+      if (given.getAll(key).length > 1) return proxyError(400, 'DATA_TIDAK_VALID');
+      if (given.has(key)) allowed.set(key, given.get(key)!);
+    }
+    return upstream(`public/scam-directory${allowed.size ? `?${allowed}` : ''}`, 'GET', false, undefined, undefined, clientIp, radarCache);
+  }
   if (method === 'GET' && segments.length === 3 && first === 'public' && topic === 'sellers') {
     return id && id.length <= 64 && slugPattern.test(id)
       ? upstream(`public/sellers/${id}`, 'GET', false, undefined, undefined, clientIp, radarCache)
@@ -162,7 +181,11 @@ export async function dispatch(req: Request, segments: string[]) {
   const readQueue = method === 'GET' && queue && segments.length === 2;
   const readAdminData = method === 'GET' && admin && segments.length === 2 && (topic === 'metrics' || topic === 'api-keys');
   const patchQueue = method === 'PATCH' && admin && idPattern.test(id || '') && ((['reports', 'disputes', 'api-keys'].includes(topic) && segments.length === 3) || ((topic === 'merchants' || topic === 'sellers') && segments.length === 4 && segments[3] === 'status'));
-  const write = method === 'POST' && (consumer.has(segments.join('/')) || (admin && segments.length === 2 && (topic === 'merchants' || topic === 'api-keys')));
+  const write =
+    method === 'POST' &&
+    (consumer.has(segments.join('/')) ||
+      (admin && segments.length === 2 && (topic === 'merchants' || topic === 'api-keys')) ||
+      (admin && segments.length === 3 && topic === 'reports' && id === 'bulk-import'));
   if (!readQueue && !readAdminData && !patchQueue && !write) return proxyError(404, 'TIDAK_DITEMUKAN');
   let useInternalAdminKey = false;
   let cookieHeader: string | undefined;

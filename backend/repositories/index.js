@@ -26,6 +26,7 @@ const threatIntelRepo = require('./ThreatIntelRepository');
 const socialSignalRepo = require('./SocialSignalRepository');
 const blogRepo = require('./BlogRepository');
 const authRepo = require('./AuthRepository');
+const scamDirectoryRepo = require('./ScamDirectoryRepository');
 
 // ── Preserved Unified / Multi-Provider Repositories ──────────────────
 const phoneRepo = require('./PhoneRepository');
@@ -59,6 +60,7 @@ module.exports = {
   blogRepo,
   authRepo,
   verifiedSellerRepo: require('./VerifiedSellerRepository'),
+  scamDirectoryRepo,
 
   // Preserved legacy/unified repositories
   phoneRepo,

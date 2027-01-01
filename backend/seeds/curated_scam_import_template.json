@@ -1,0 +1,43 @@
+{
+  "_warning": "TEMPLATE CONTOH SAJA — JANGAN DI-AUTO-IMPORT KE PRODUKSI. Ganti seluruh nilai placeholder dengan laporan terverifikasi yang memiliki bukti sah.",
+  "items": [
+    {
+      "entityType": "PHONE",
+      "rawValue": "081100000099",
+      "bankCode": null,
+      "category": "marketplace_scam",
+      "sourceLabel": "community_verified",
+      "evidenceSummary": "Contoh ringkasan bukti terkurasi (tanpa NIK/KTP/data pribadi pelapor).",
+      "province": "DKI Jakarta",
+      "caseGroupId": "CONTOH-KASUS-001",
+      "linkedRole": "primary",
+      "reportedAt": "2026-12-28T10:00:00.000Z",
+      "autoApprove": false
+    },
+    {
+      "entityType": "BANK_ACCOUNT",
+      "rawValue": "0000000099",
+      "bankCode": "BCA",
+      "category": "marketplace_scam",
+      "sourceLabel": "community_verified",
+      "evidenceSummary": "Rekening tujuan terkait kasus CONTOH-KASUS-001 (placeholder).",
+      "province": "DKI Jakarta",
+      "caseGroupId": "CONTOH-KASUS-001",
+      "linkedRole": "linked",
+      "reportedAt": "2026-12-28T10:05:00.000Z",
+      "autoApprove": false
+    },
+    {
+      "entityType": "URL_DOMAIN",
+      "rawValue": "https://contoh-phishing.invalid",
+      "bankCode": null,
+      "category": "phishing",
+      "sourceLabel": "community_verified",
+      "evidenceSummary": "Tautan phishing terkait kasus CONTOH-KASUS-001 (placeholder).",
+      "caseGroupId": "CONTOH-KASUS-001",
+      "linkedRole": "linked",
+      "reportedAt": "2026-12-28T10:06:00.000Z",
+      "autoApprove": false
+    }
+  ]
+}

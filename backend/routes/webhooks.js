@@ -9,7 +9,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const BotAssistantService = require('../services/botAssistantService');
+const TelegramBotService = require('../services/telegramBotService');
 const BotTransportService = require('../services/botTransportService');
 const WhatsAppWebhook = require('../services/whatsappWebhookService');
 
@@ -110,8 +110,7 @@ router.post('/telegram', async (req, res, next) => {
     }
 
     const senderId = String(message.from?.id ?? message.chat.id);
-    const outcome = await BotAssistantService.handleIncoming({
-      channel: 'TELEGRAM',
+    const outcome = await TelegramBotService.handleIncoming({
       senderId,
       eventId,
       text: text || '',

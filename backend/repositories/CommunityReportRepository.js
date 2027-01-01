@@ -30,17 +30,29 @@ class CommunityReportRepository {
     const rows = await db('fraud_reports as r')
       .leftJoin('entities as e', 'e.id', 'r.entity_id')
       .select('r.id', 'r.tracking_id', 'r.entity_id', 'r.target_type', 'r.bank_code',
-        'e.masked_display', 'r.status', 'r.category', 'r.province', 'r.evidence', 'r.evidence_url', 'r.created_at')
+        'e.masked_display', 'r.masked_value', 'r.case_group_id', 'r.linked_role',
+        'r.status', 'r.category', 'r.province', 'r.evidence', 'r.evidence_url',
+        'r.evidence_summary', 'r.source_label', 'r.created_at')
       .where('r.status', status)
       .orderBy([{ column: 'r.created_at', order: 'desc' }, { column: 'r.id', order: 'desc' }])
       .limit(limit);
     return rows.map(row => ({
       id: row.id,
       trackingId: row.tracking_id,
-      entity: { id: row.entity_id, type: row.target_type, bankCode: row.bank_code, maskedDisplay: row.masked_display },
+      entity: {
+        id: row.entity_id,
+        type: row.target_type,
+        bankCode: row.bank_code,
+        maskedDisplay: row.masked_display || row.masked_value,
+        maskedValue: row.masked_value || row.masked_display,
+      },
+      caseGroupId: row.case_group_id || null,
+      linkedRole: row.linked_role || 'primary',
       status: row.status,
       category: row.category,
       province: row.province,
+      sourceLabel: row.source_label || null,
+      evidenceSummary: row.evidence_summary || null,
       evidenceMetadata: this._mapReport(row).evidence,
       evidenceRef: row.evidence_url,
       created_at: row.created_at,
@@ -70,6 +82,11 @@ class CommunityReportRepository {
     evidenceUrl = null,
     province = null,
     confidence = 50,
+    caseGroupId = null,
+    linkedRole = 'primary',
+    maskedValue = null,
+    evidenceSummary = null,
+    sourceLabel = null,
     createdAt = null,
   }, externalTrx = null) {
     const now = createdAt || new Date().toISOString();
@@ -102,6 +119,11 @@ class CommunityReportRepository {
         province: province ? String(province).trim() : null,
         status: 'PENDING',
         confidence,
+        case_group_id: caseGroupId || null,
+        linked_role: linkedRole === 'linked' ? 'linked' : 'primary',
+        masked_value: maskedValue || null,
+        evidence_summary: evidenceSummary ? String(evidenceSummary).slice(0, 500) : null,
+        source_label: sourceLabel || null,
         created_at: now,
         updated_at: now,
       };
@@ -214,6 +236,11 @@ class CommunityReportRepository {
             incrementApprovedReports: true,
             category: report.category,
             reportedAt: report.created_at,
+            maskedValue: report.masked_value || null,
+            caseGroupId: report.case_group_id || null,
+            curatedLabel: report.source_label === 'ojk_satgas_pasti'
+              ? 'Rilis Resmi Satgas PASTI OJK'
+              : 'Dilaporkan Komunitas — Terverifikasi Moderasi',
             onBeforeHistoryInsert,
           },
           trx
@@ -366,6 +393,11 @@ class CommunityReportRepository {
       moderationNote: row.moderation_note || null,
       moderatedAt: row.moderated_at || null,
       confidence: Number(row.confidence) || 50,
+      caseGroupId: row.case_group_id || null,
+      linkedRole: row.linked_role || 'primary',
+      maskedValue: row.masked_value || null,
+      evidenceSummary: row.evidence_summary || null,
+      sourceLabel: row.source_label || null,
       createdAt: row.created_at,
       updatedAt: row.updated_at || row.created_at,
     };

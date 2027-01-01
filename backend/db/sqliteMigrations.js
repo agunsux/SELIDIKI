@@ -79,6 +79,10 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
       table.string('external_ref', 255);
       table.string('last_seen_at', 64);
       table.integer('recency_decayed').notNullable().defaultTo(0);
+      table.string('masked_value', 255);
+      table.string('case_group_id', 64);
+      table.string('moderation_status', 32).notNullable().defaultTo('pending');
+      table.string('curated_label', 128);
       table.string('first_reported_at', 64);
       table.string('last_reported_at', 64);
       table.string('created_at', 64).notNullable();
@@ -95,6 +99,10 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
       ['external_ref', (t) => t.string('external_ref', 255)],
       ['last_seen_at', (t) => t.string('last_seen_at', 64)],
       ['recency_decayed', (t) => t.integer('recency_decayed').notNullable().defaultTo(0)],
+      ['masked_value', (t) => t.string('masked_value', 255)],
+      ['case_group_id', (t) => t.string('case_group_id', 64)],
+      ['moderation_status', (t) => t.string('moderation_status', 32).notNullable().defaultTo('pending')],
+      ['curated_label', (t) => t.string('curated_label', 128)],
     ];
     for (const [colName, addCol] of entityAdditiveColumns) {
       if (!(await knex.schema.hasColumn('entities', colName))) {
@@ -110,6 +118,7 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
   await ensureObject('CREATE INDEX IF NOT EXISTS idx_entities_source_name ON entities (source_name)');
   await ensureObject('CREATE INDEX IF NOT EXISTS idx_entities_primary_category ON entities (primary_category)');
   await ensureObject('CREATE INDEX IF NOT EXISTS idx_entities_type_source ON entities (entity_type, source_name)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_entities_case_group ON entities (case_group_id)');
 
   // 3. Fraud Reports table (additive columns if table already exists)
   if (!(await knex.schema.hasTable('fraud_reports'))) {
@@ -131,6 +140,11 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
       table.text('moderation_note');
       table.string('moderated_at', 64);
       table.integer('confidence').defaultTo(50);
+      table.string('case_group_id', 64);
+      table.string('linked_role', 16).notNullable().defaultTo('primary');
+      table.string('masked_value', 255);
+      table.text('evidence_summary');
+      table.string('source_label', 64);
       table.string('created_at', 64).notNullable();
       table.string('updated_at', 64);
       table.index(['target_hash', 'created_at']);
@@ -150,6 +164,11 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
       ['moderation_note', (t) => t.text('moderation_note')],
       ['moderated_at', (t) => t.string('moderated_at', 64)],
       ['confidence', (t) => t.integer('confidence').defaultTo(50)],
+      ['case_group_id', (t) => t.string('case_group_id', 64)],
+      ['linked_role', (t) => t.string('linked_role', 16).notNullable().defaultTo('primary')],
+      ['masked_value', (t) => t.string('masked_value', 255)],
+      ['evidence_summary', (t) => t.text('evidence_summary')],
+      ['source_label', (t) => t.string('source_label', 64)],
       ['updated_at', (t) => t.string('updated_at', 64)],
     ];
 
@@ -165,6 +184,7 @@ async function ensureHardeningSchema(knex, { readOnly = false } = {}) {
   }
   await ensureObject('CREATE INDEX IF NOT EXISTS idx_fraud_reports_entity_status_created ON fraud_reports (entity_id, status, created_at)');
   await ensureObject('CREATE INDEX IF NOT EXISTS idx_fraud_reports_dedup ON fraud_reports (entity_id, reporter_id, status)');
+  await ensureObject('CREATE INDEX IF NOT EXISTS idx_fraud_reports_case_group ON fraud_reports (case_group_id)');
   await ensureObject('CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_tracking_id ON fraud_reports (tracking_id)');
   await ensureObject("CREATE UNIQUE INDEX IF NOT EXISTS idx_fraud_reports_active_dedup ON fraud_reports (entity_id, reporter_id) WHERE status IN ('PENDING', 'APPROVED')");
 

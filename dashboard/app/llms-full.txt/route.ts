@@ -48,6 +48,7 @@ export async function GET() {
     ]),
     '- Real-Time URL Shield: SSRF-safe unshorten redirect resolver, RDAP domain age (`rdap.pandi.id` & `rdap.org`), dan adapter opsional Google Web Risk (advisory) / URLScan.io domain-only.',
     '- Pre-Transaction & QRIS Inspector (v1.14): Parser EMVCo QRIS + verifier CRC-16/CCITT-FALSE 100% client-side di browser (0 upload gambar), Cek Pra-Transfer terpadu (`POST /api/v1/check/pre-transfer`), adapter validasi rekening netral, penjelasan 6 taktik rekayasa sosial + eskalasi resmi IASC OJK & CekRekening.id, serta Verified Seller Pilot Badge (`/verifikasi-penjual` & `/v/[slug]`).',
+    `- Meta 2026 WA Shield, Telegram Rp 0 & Direktori Terkurasi (v1.15): Bot WhatsApp menerapkan One-Reply Funnel, guardrail Pasal 4.7, larangan pengumpulan NIK/KTP/kartu penuh, serta Soft Cap 80% / Hard Cap 950 pesan/bulan. Alternatif chat Rp 0 tanpa batas kuota 1.000 pesan tersedia via Telegram Bot webhook dan Web PWA (${origin}/check). Direktori publik laporan terkurasi tersamar UU PDP dapat diakses di ${origin}/laporan-terbaru.`,
     '',
     '## 2. Metodologi Skor Risiko & Kepatuhan Hukum',
     '- **Risk Accumulation:** Skor akhir (0–100) berasal dari moderasi laporan terverifikasi, rilis resmi regulator OJK Satgas PASTI, serta pencocokan feed threat-intel.',

@@ -3,7 +3,7 @@
   "authority": "Satgas Pemberantasan Aktivitas Keuangan Ilegal (Satgas PASTI) — Otoritas Jasa Keuangan (OJK)",
   "referenceUrl": "https://sipasti.ojk.go.id",
   "verificationChannels": "Kontak OJK 157 | WhatsApp 081-157-157-157 | satgaspasti@ojk.go.id",
-  "curatedRelease": "OJK Satgas PASTI 2024–2026 (Rilis Publik Terkurasi)",
+  "curatedRelease": "OJK Satgas PASTI 2024–Desember 2026 (Termasuk Rilis SP 20/21/22/STPASTI/XII/2026)",
   "items": [
     {"slug":"dana-siap","name":"Dana Siap","aliases":["Dana Siap - Pinjaman Uang Tunai Dana Cash"],"category":"pinjol_ilegal","authority":"OJK Satgas PASTI","status":"Ilegal / Dihentikan OJK","risk_summary":"Entitas pinjaman online tidak berizin OJK yang tercantum dalam daftar penertiban Satgas PASTI.","domains":[],"releasePeriod":"2024-2026","source_reference":"https://sipasti.ojk.go.id","sourceRef":"OJK Satgas PASTI — Daftar Pinjol Ilegal Dihentikan"},
     {"slug":"dana-aman","name":"Dana Aman","aliases":["Dana Aman - Pinjaman Online Uang Tunai Bunga Rendah"],"category":"pinjol_ilegal","authority":"OJK Satgas PASTI","status":"Ilegal / Dihentikan OJK","risk_summary":"Entitas pinjaman online tidak berizin OJK yang tercantum dalam daftar penertiban Satgas PASTI.","domains":[],"releasePeriod":"2024-2026","source_reference":"https://sipasti.ojk.go.id","sourceRef":"OJK Satgas PASTI — Daftar Pinjol Ilegal Dihentikan"},

@@ -42,8 +42,17 @@ function enqueue(jobs) {
           const fresh = () => job.timestamp > Math.floor(Date.now() / 1000) - windowSeconds;
           if (!fresh()) continue;
           const result = await Assistant.handleIncoming(job);
-          if (result.replyText && fresh() && await Assistant.reserveWhatsAppSend(job.senderId) && fresh()) {
-            await Transport.sendWhatsAppText(job.senderId, result.replyText);
+          if (result.actionType === 'QUOTA_HARD_CAP_REACHED') {
+            logger.warn('quota_hard_cap_reached', { channel: 'WHATSAPP' });
+            continue;
+          }
+          if (result.replyText && fresh()) {
+            const reserved = await Assistant.reserveWhatsAppSend(job.senderId);
+            if (!reserved) {
+              logger.warn('quota_hard_cap_reached', { channel: 'WHATSAPP' });
+              continue;
+            }
+            if (fresh()) await Transport.sendWhatsAppText(job.senderId, result.replyText);
           }
         } catch {
           // Never emit an exception message/stack: it may contain user data.

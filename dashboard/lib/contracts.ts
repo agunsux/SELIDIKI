@@ -272,6 +272,42 @@ export type UniversalSearchResult = MerchantLookup & {
   dataFreshness: string;
 };
 
+export type ScamDirectoryItem = {
+  id: string;
+  entityType: 'bank_account' | 'phone' | 'url_domain' | 'illegal_entity' | string;
+  maskedValue: string;
+  bankCode: string | null;
+  category: string;
+  categoryLabel: string;
+  reportsCount: number;
+  velocity24h: number;
+  linkedEntitiesCount: number;
+  linkedEntityTypes: string[];
+  source: string;
+  statusLabel: string;
+  riskScore: number;
+  updatedAt: string;
+  disputeUrl: string;
+};
+
+export type ScamDirectoryResponse = {
+  total: number;
+  limit: number;
+  offset: number;
+  type: string;
+  queryMatchedByHash: boolean;
+  countsByType: {
+    all: number;
+    bank_account: number;
+    phone: number;
+    url_domain: number;
+    illegal_entity: number;
+  };
+  items: ScamDirectoryItem[];
+  privacyNotice: string;
+  disclaimer: string;
+};
+
 export const banks = [
   ['BCA','BCA'], ['BRI','BRI'], ['BNI','BNI'], ['MANDIRI','Mandiri'], ['BSI','BSI'], ['CIMB','CIMB Niaga'],
   ['PERMATA','Permata'], ['SEABANK','SeaBank'], ['JAGO','Bank Jago'], ['DANA','DANA'], ['OVO','OVO'],

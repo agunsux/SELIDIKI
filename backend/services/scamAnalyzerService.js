@@ -96,6 +96,61 @@ const SCAM_RULES = [
     explanation: 'Terdeteksi pola tawaran komisi mudah, tugas like/subscribe berbayar, misi top-up, atau janji profit pasti yang umum dipakai dalam skema penipuan bertahap.',
   },
   {
+    code: 'TASK_DRAMA_WALK_TO_EARN',
+    category: 'fake_investment',
+    weight: 30,
+    patterns: [
+      /\b(?:nonton|menonton|review)\s+(?:drama\s+(?:china|cina|korea|pendek)|dracin)\b/i,
+      /\bwalk[\s\-]*to[\s\-]*earn\b/i,
+      /\b(?:jalan\s+kaki|langkah\s+harian)\s+(?:dibayar|berhadiah|dapat\s+uang|cair)\b/i,
+      /\b(?:tugas|misi)\s+(?:tebak\s+gambar|nonton\s+drama|dracin|deposit)\b/i,
+    ],
+    explanation: 'Terdeteksi pola tugas deposit berkedok menonton drama China (dracin), walk-to-earn, atau tebak gambar berimbalan (peringatan Satgas PASTI OJK akhir 2026).',
+  },
+  {
+    code: 'FAKE_OJK_PROCESSING_CLAIM',
+    category: 'illegal_loan',
+    weight: 25,
+    patterns: [
+      /\bizin\s+ojk\s+(?:sedang|dalam)\s+(?:di)?proses\b/i,
+      /\b(?:sedang|dalam)\s+proses\s+(?:perizinan|izin|verifikasi|terdaftar)\s+ojk\b/i,
+      /\bpengurusan\s+izin\s+(?:di\s+)?ojk\b/i,
+    ],
+    explanation: 'Terdeteksi klaim "izin OJK sedang diproses". Satgas PASTI menegaskan entitas yang belum resmi berizin tidak boleh menghimpun dana atau memasarkan produk.',
+  },
+  {
+    code: 'FAKE_IPO_SHARE_ALLOCATION',
+    category: 'fake_investment',
+    weight: 30,
+    patterns: [
+      /\b(?:alokasi|jatah|lot|kuota)\s+(?:saham|ipo)\b/i,
+      /\bipo\s+(?:khusus|eksklusif|vip|institusi|pasti\s+cair|tanpa\s+undi)\b/i,
+      /\b(?:beli|pesan)\s+saham\s+(?:ipo|perdana)\s+(?:lewat|via)\s+(?:aplikasi|link|grup|wa|telegram)\b/i,
+    ],
+    explanation: 'Terdeteksi pola tawaran alokasi saham atau IPO fiktif di luar sistem resmi e-IPO Bursa Efek Indonesia / sekuritas berizin.',
+  },
+  {
+    code: 'FAKE_COOP_SHARIA_FIXED_RETURN',
+    category: 'fake_investment',
+    weight: 30,
+    patterns: [
+      /\b(?:koperasi|ksp|kspps|syariah|modal\s+usaha)\b[\s\S]{0,80}\b(?:imbal\s*hasil|profit|bunga|bagi\s*hasil|return|keuntungan)\s+(?:pasti|tetap|dijamin)?\s*(?:2\d|3\d|4\d|5\d)%/i,
+      /\b(?:imbal\s*hasil|profit|return|bagi\s*hasil)\s+(?:pasti|tetap|dijamin)?\s*(?:2\d|3\d|4\d|5\d)%\s*(?:dalam|per)\s*(?:\d+\s*(?:hari|minggu)|10\s*[\-–]\s*15\s*hari)\b/i,
+      /\b(?:koperasi|syariah)\b[\s\S]{0,60}\b(?:10\s*[\-–]\s*15\s*hari|modal\s+usaha\s+pasti)\b/i,
+    ],
+    explanation: 'Terdeteksi pencatutan nama Koperasi atau label Syariah dengan janji imbal hasil tetap tinggi (20%–35%+ dalam hitungan hari) tanpa dasar usaha wajar.',
+  },
+  {
+    code: 'CORPORATE_BANKING_OTP_PHISHING',
+    category: 'phishing',
+    weight: 35,
+    patterns: [
+      /\b(?:corporate\s*banking|perbankan\s*bisnis|bisnis\s*banking|mcm|qlola|kopra|klikbisnis|keybca\s*bisnis|token\s*bisnis)\b[\s\S]{0,80}\b(?:otp|pin|token|verifikasi|login|aktivasi|blokir|update|perbarui)\b/i,
+      /\b(?:otp|kode\s+token|appli\s*[12]|respon\s*token)\s+(?:corporate|bisnis|perusahaan|payroll|giro)\b/i,
+    ],
+    explanation: 'Terdeteksi indikasi phishing OTP/token pada layanan perbankan bisnis (corporate banking). Jangan masukkan kode respons token pada tautan eksternal.',
+  },
+  {
     code: 'NON_ESCROW_DP_PRESSURE_COD_REFUSAL',
     category: 'marketplace_scam',
     weight: 25,

@@ -40,6 +40,7 @@ const SocialSignalService = require('../services/socialSignalService');
 const MonthlyMaintenanceService = require('../services/monthlyMaintenanceService');
 const PreTransferCheckService = require('../services/preTransferCheckService');
 const VerifiedSellerService = require('../services/verifiedSellerService');
+const ScamDirectoryService = require('../services/scamDirectoryService');
 const { isInternalSsrPublicRead } = require('../middleware/internalApiAuth');
 const { ValidationError } = require('../utils/errors');
 
@@ -215,6 +216,29 @@ router.get('/public/verified-entities', publicStatsLimiter, cachedPublic(300, (q
 router.get('/public/banks', publicStatsLimiter, cachedPublic(3600, (query) => VerifiedEntityService.list({ ...query, category: 'bank_id' })));
 router.get('/public/config', publicStatsLimiter, (_req, res) => res.set('Cache-Control', 'no-store').json({ support: getSupportConfig() }));
 router.get('/mobile/bootstrap-meta', publicStatsLimiter, cachedPublic(300, () => MobileBootstrapService.read()));
+
+/**
+ * GET /api/v1/public/scam-directory
+ * Auth: Public (rate-limited, cached 60s)
+ * Curated public scam directory — UU PDP masked display only, zero raw PII, zero pending reports.
+ */
+router.get('/public/scam-directory', publicStatsLimiter, async (req, res, next) => {
+  try {
+    const result = await ScamDirectoryService.listPublicDirectory({
+      type: req.query.type,
+      category: req.query.category,
+      q: req.query.q,
+      limit: req.query.limit,
+      offset: req.query.offset,
+    });
+    return res
+      .set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300')
+      .status(200)
+      .json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
 
 router.get('/public/ojk-entities', publicStatsLimiter, (req, res, next) => {
   try {
@@ -511,6 +535,26 @@ router.get('/admin/reports', ...adminAuth, async (req, res, next) => {
   }
 });
 
+/**
+ * POST /api/v1/admin/reports/bulk-import
+ * Auth: Admin Role JWT / Admin session
+ * Curated batch import (JSON array) -> normalize, HMAC-SHA256 hash, mask, deduplicate, audit log.
+ */
+router.post('/admin/reports/bulk-import', ...adminAuth, async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const items = Array.isArray(body) ? body : body.items;
+    const moderatorId = req.user?.uid || req.user?.phoneHash || 'admin';
+    const result = await ScamDirectoryService.bulkImport(items, {
+      moderatorId,
+      defaultAutoApprove: body.autoApprove === true,
+    });
+    return res.set('Cache-Control', 'no-store').status(200).json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/admin/disputes', ...adminAuth, async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store').json({ disputes: await DisputeService.listForModeration(req.query) });
@@ -655,6 +699,7 @@ router.post('/reports', reportsLimiter, requireReporter, publicDailyQuotaGuard, 
       evidenceRef: body.evidenceRef || body.evidence_url || null,
       evidenceMetadata: body.evidenceMetadata || body.evidence || null,
       province: body.province || null,
+      linkedEntities: Array.isArray(body.linkedEntities) ? body.linkedEntities : null,
       reporterId,
       reporterSession: req.reporterSession,
     });

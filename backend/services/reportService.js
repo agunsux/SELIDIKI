@@ -15,7 +15,7 @@ const {
 const EntityNormalizer = require('../utils/entityNormalizer');
 const { ValidationError, UnprocessableEntityError } = require('../utils/errors');
 const parseQueueQuery = require('../utils/adminQueueQuery');
-const { createHash } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 
 const VALID_CATEGORIES = Object.freeze([
   'marketplace_scam',
@@ -93,6 +93,10 @@ class ReportService {
     reporterSession,
     createdAt = null,
     hashOnly = false,
+    linkedEntities = null,
+    caseGroupId = null,
+    sourceLabel = null,
+    evidenceSummary = null,
   }) {
     if (!reporterId || String(reporterId).trim().length === 0) {
       throw new ValidationError('Identitas pelapor diperlukan', 'MISSING_REPORTER_ID');
@@ -128,6 +132,37 @@ class ReportService {
       value,
       bankCode,
     });
+    const directoryMaskedValue = hashOnly
+      ? normalized.type
+      : EntityNormalizer.formatDirectoryMask(normalized.type, normalized.canonical, normalized.bankCode);
+
+    // Optional linked entities (1-step multi-entity scam report sharing case_group_id)
+    const normalizedLinked = [];
+    if (Array.isArray(linkedEntities) && linkedEntities.length > 0) {
+      if (linkedEntities.length > 5) {
+        throw new UnprocessableEntityError(
+          'Maksimal 5 entitas terkait dalam satu laporan.',
+          'TOO_MANY_LINKED_ENTITIES'
+        );
+      }
+      const seenHashes = new Set([normalized.lookupHash]);
+      for (const item of linkedEntities) {
+        if (!item || typeof item !== 'object') continue;
+        const itemVal = item.value ?? item.target ?? item.rawValue;
+        if (!itemVal || !String(itemVal).trim()) continue;
+        const normItem = EntityNormalizer.normalizeEntity({
+          type: item.entityType || item.type,
+          value: String(itemVal).trim(),
+          bankCode: item.bankCode || item.bank_code || null,
+        });
+        if (!seenHashes.has(normItem.lookupHash)) {
+          seenHashes.add(normItem.lookupHash);
+          normalizedLinked.push(normItem);
+        }
+      }
+    }
+
+    const effectiveCaseGroupId = caseGroupId || (normalizedLinked.length > 0 ? randomUUID() : null);
 
     // Hash reporter identifier for privacy & deduplication
     const reporterHash = EntityNormalizer.computeScopedHash('reporter', String(reporterId));
@@ -138,6 +173,8 @@ class ReportService {
       lookupHash: normalized.lookupHash,
       bankCode: normalized.bankCode,
       maskedDisplay: hashOnly ? normalized.type : normalized.maskedDisplay,
+      maskedValue: directoryMaskedValue,
+      caseGroupId: effectiveCaseGroupId,
     });
 
     const trackingId = `SLD-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
@@ -157,8 +194,66 @@ class ReportService {
       evidenceUrl: evidenceRef || null,
       province: province ? String(province).trim() : null,
       confidence: 50,
+      caseGroupId: effectiveCaseGroupId,
+      linkedRole: 'primary',
+      maskedValue: directoryMaskedValue,
+      evidenceSummary: evidenceSummary ? String(evidenceSummary).trim().slice(0, 500) : null,
+      sourceLabel: sourceLabel || 'community_report',
       createdAt,
     });
+
+    const savedLinked = [];
+    for (const normItem of normalizedLinked) {
+      const linkedMasked = hashOnly
+        ? normItem.type
+        : EntityNormalizer.formatDirectoryMask(normItem.type, normItem.canonical, normItem.bankCode);
+      const linkedEntity = await entityRepo.findOrCreate({
+        entityType: normItem.type,
+        lookupHash: normItem.lookupHash,
+        bankCode: normItem.bankCode,
+        maskedDisplay: hashOnly ? normItem.type : normItem.maskedDisplay,
+        maskedValue: linkedMasked,
+        caseGroupId: effectiveCaseGroupId,
+      });
+      try {
+        const linkedTrackingId = `SLD-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+        const linkedReport = await communityReportRepo.insertPendingReport({
+          trackingId: linkedTrackingId,
+          entityId: linkedEntity.id,
+          reporterId: reporterHash,
+          reporterSession,
+          targetHash: normItem.lookupHash,
+          targetType: normItem.type,
+          bankCode: normItem.bankCode,
+          category: normalizedCategory,
+          description: description ? description.trim() : null,
+          evidence: {
+            ...(evidenceMetadata && typeof evidenceMetadata === 'object' ? evidenceMetadata : {}),
+            linkedToPrimaryReportId: report.id,
+            caseGroupId: effectiveCaseGroupId,
+          },
+          evidenceUrl: evidenceRef || null,
+          province: province ? String(province).trim() : null,
+          confidence: 50,
+          caseGroupId: effectiveCaseGroupId,
+          linkedRole: 'linked',
+          maskedValue: linkedMasked,
+          evidenceSummary: evidenceSummary ? String(evidenceSummary).trim().slice(0, 500) : null,
+          sourceLabel: sourceLabel || 'community_report',
+          createdAt,
+        });
+        savedLinked.push({
+          reportId: linkedReport.id,
+          entityId: linkedEntity.id,
+          type: normItem.type,
+          bankCode: normItem.bankCode,
+          maskedDisplay: linkedMasked,
+          status: linkedReport.status,
+        });
+      } catch (err) {
+        if (err?.code !== 'DUPLICATE_REPORT') throw err;
+      }
+    }
 
     return {
       reportId: report.id,
@@ -172,6 +267,8 @@ class ReportService {
         maskedDisplay: normalized.maskedDisplay,
       },
       submittedAt: report.createdAt,
+      ...(effectiveCaseGroupId ? { caseGroupId: effectiveCaseGroupId } : {}),
+      ...(savedLinked.length > 0 ? { linkedEntities: savedLinked } : {}),
     };
   }
 

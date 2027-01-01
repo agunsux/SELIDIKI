@@ -4,6 +4,7 @@ import { AccountLogoutButton } from '@/components/account-actions';
 import { AdminPasswordCard } from '@/components/admin-password-card';
 import { AdminUsersPanel } from '@/components/admin-users-panel';
 import { BlogLogin } from '@/components/blog-editor';
+import { BulkImportPanel } from '@/components/bulk-import-panel';
 import { Moderation } from '@/components/moderation';
 import { SellerModeration } from '@/components/seller-moderation';
 import { VerifiedSellerModeration } from '@/components/verified-seller-moderation';
@@ -262,6 +263,8 @@ export default async function AdminPage() {
       </section>
 
       <WhatsAppMonitor />
+
+      <BulkImportPanel />
 
       <AdminUsersPanel currentAdminEmail={admin.email} />
 
